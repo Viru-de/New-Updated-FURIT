@@ -52,7 +52,7 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
 
   useEffect(() => {
     if (isOpen) {
-      const initial = getLastSelectedPaperSize(defaultSize);
+      const initial = getLastSelectedPaperSize(defaultSize === 'compact' ? 'a5' : defaultSize);
       setSelectedSize(initial);
       setErrorMessage(null);
       setDownloadSuccess(false);
@@ -142,8 +142,7 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
         dimensionsMm: '105 × 148.5 mm',
         widthMm: 105,
         heightMm: 148.5,
-        description:
-          'Compact portrait bill format (105 × 148.5 mm). Suitable for small wholesale bills and compact records.',
+        description: '',
         warning: `${resolvedName} (105 × 148.5 mm) has compact space. Longer bills may require multiple pages or a larger paper size.`,
       };
     }
@@ -156,7 +155,7 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
     return base;
   };
   const currentSpec = getDisplaySpec(selectedSize);
-  const sizeKeys: BillPaperSize[] = ['compact', 'b7', 'b6', 'a5', 'a4'];
+  const sizeKeys: BillPaperSize[] = ['b7', 'b6', 'a5', 'a4'];
 
   return (
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/70 p-2 sm:p-4 backdrop-blur-xs overflow-hidden no-print print:hidden">
@@ -243,9 +242,11 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        {spec.description}
-                      </p>
+                      {spec.description ? (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          {spec.description}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="pt-0.5 shrink-0">

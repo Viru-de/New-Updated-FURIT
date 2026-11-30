@@ -3,7 +3,7 @@ import { db } from '../../services/db';
 import { getCustomerCrateStatement, getCustomerCrateBalanceByType } from '../../services/accounting';
 import { formatDate, toIsoDate, getTodayIso, formatCompanySignature } from '../../utils/formatters';
 import { DatePickerInput } from '../common/DatePickerInput';
-import { CrateTransaction, CrateLedgerEntry } from '../../types';
+import { CrateTransaction, CrateLedgerEntry, CrateTypeBalance } from '../../types';
 import { Box, Download, Printer, Plus, ArrowDownLeft, ArrowUpRight, Building2, AlertTriangle } from 'lucide-react';
 import { exportCrateStatement } from '../../utils/excelEngine';
 import { BillShareButtons } from '../common/BillShareButtons';
@@ -15,6 +15,161 @@ import { QuantityInput } from '../common/QuantityInput';
 import { formatCustomerContactsInline } from '../../utils/customerContactUtils';
 import { stripLedgerCrateInOut } from '../../utils/shortPrintUtils';
 import { CrateAdjustmentPrintModal } from '../print/CrateAdjustmentPrintModal';
+
+export interface CrateSizeBreakdownRow {
+  sizeKey: string;
+  weightKg: number;
+  sizeLabel: string;
+  quantity: number;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function formatCrateStatementPrintParticulars(
+  raw?: string | null,
+  crateName?: string | null
+): string {
+  const base = stripLedgerCrateInOut(raw);
+  if (!base) return '';
+
+  let cleaned = base;
+  const trimmedCrateName = (crateName || '').trim();
+  if (trimmedCrateName) {
+    cleaned = cleaned.replace(
+      new RegExp(`\\(\\s*${escapeRegExp(trimmedCrateName)}\\s*\\)`, 'gi'),
+      ''
+    );
+  }
+
+  return cleaned
+    .replace(/\(\s*\d+(?:\.\d+)?\s*(?:kg|kgs|kilo|kilos)\b[^)]*\)/gi, '')
+    .replace(/\(\s*[^)]*\bcrates?\b[^)]*\)/gi, '')
+    .replace(/\breturned\s+to\s+Mandi\s*yard\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,;|):])/g, '$1')
+    .replace(/([(|])\s+/g, '$1')
+    .replace(/^[,\s;|:\-]+|[,\s;|:\-]+$/g, '')
+    .trim();
+}
+
+export function buildCrateSizeBreakdownRows(
+  typeBalances: CrateTypeBalance[] = []
+): { rows: CrateSizeBreakdownRow[]; totalCrates: number } {
+  const sizeMap = new Map<string, CrateSizeBreakdownRow>();
+
+  for (const tb of typeBalances) {
+    const qty = Number(tb.balance) || 0;
+    if (qty === 0) continue;
+
+    let parsedWeight = Number(tb.weightKg) || 0;
+    if (parsedWeight <= 0 && tb.crateName) {
+      const m = tb.crateName.match(/(\d+(?:\.\d+)?)\s*(?:kg|kilo)?/i);
+      if (m) parsedWeight = Number(m[1]) || 0;
+    }
+
+    const hasNumericWeight = parsedWeight > 0;
+    const sizeKey = hasNumericWeight
+      ? `kg-${parsedWeight}`
+      : `name-${(tb.crateName || tb.crateTypeId || 'crate').trim().toLowerCase()}`;
+    const sizeLabel = hasNumericWeight
+      ? `${parsedWeight} kg`
+      : (tb.crateName || 'Crate').trim();
+
+    const existing = sizeMap.get(sizeKey);
+    if (existing) {
+      existing.quantity += qty;
+    } else {
+      sizeMap.set(sizeKey, {
+        sizeKey,
+        weightKg: hasNumericWeight ? parsedWeight : Number.MAX_SAFE_INTEGER,
+        sizeLabel,
+        quantity: qty,
+      });
+    }
+  }
+
+  const rows = Array.from(sizeMap.values())
+    .filter((row) => row.quantity !== 0)
+    .sort((a, b) => {
+      if (a.weightKg !== b.weightKg) return a.weightKg - b.weightKg;
+      return a.sizeLabel.localeCompare(b.sizeLabel);
+    });
+
+  const totalCrates = rows.reduce((sum, row) => sum + row.quantity, 0);
+  return { rows, totalCrates };
+}
+
+export const ReturnAdjustmentCrateDetailsTable: React.FC<{
+  typeBalances: CrateTypeBalance[];
+}> = ({ typeBalances }) => {
+  const { rows, totalCrates } = buildCrateSizeBreakdownRows(typeBalances);
+
+  return (
+    <div
+      data-crate-return-details="true"
+      className="rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800/70"
+    >
+      <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-2 dark:border-slate-700">
+        <span className="text-sm font-bold text-slate-900 dark:text-white">
+          Crate
+        </span>
+        <span className="font-mono-numbers text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+          {totalCrates}
+        </span>
+      </div>
+      <table className="w-full border-collapse text-xs">
+        <thead>
+          <tr className="border-b border-slate-200 dark:border-slate-700">
+            <th className="py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              SIZE
+            </th>
+            <th className="py-1.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              QUANTITY
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr>
+              <td
+                colSpan={2}
+                className="py-2.5 text-center text-xs text-slate-500 dark:text-slate-400"
+              >
+                No active crates
+              </td>
+            </tr>
+          ) : (
+            rows.map((row) => (
+              <tr
+                key={row.sizeKey}
+                className="border-b border-slate-100 last:border-b-0 dark:border-slate-700/60"
+              >
+                <td className="py-2 text-left text-xs font-medium text-slate-800 dark:text-slate-200">
+                  {row.sizeLabel}
+                </td>
+                <td className="py-2 text-right font-mono-numbers text-xs font-semibold text-slate-900 dark:text-white tabular-nums">
+                  {row.quantity}
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-slate-300 dark:border-slate-600">
+            <td className="pt-2.5 pb-0.5 text-left text-xs font-bold uppercase tracking-wide text-slate-900 dark:text-white">
+              TOTAL CRATES
+            </td>
+            <td className="pt-2.5 pb-0.5 text-right font-mono-numbers text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">
+              {totalCrates}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+};
 
 interface CrateStatementViewProps {
   initialCustomerId?: string;
@@ -94,6 +249,11 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
       })
     : { customer: undefined, entries: [], closingCrates: 0, crateWeightKg: 20, closingTotalKg: 0, typeBalances: [] };
 
+  const liveStatementForAdjustment =
+    selectedCustomerId && (filterStartDate || filterEndDate)
+      ? getCustomerCrateStatement(selectedCustomerId)
+      : statement;
+
   const activeTypeBalances = (statement.typeBalances || []).filter(
     (tb) => tb.issued > 0 || tb.returned > 0 || tb.balance !== 0
   );
@@ -112,10 +272,6 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   }
   const customerAddressLine = customerAddressParts.join(', ');
   const customerContactLine = activeCustomer ? formatCustomerContactsInline(activeCustomer) : '';
-  const statementPeriodLabel =
-    filterStartDate || filterEndDate
-      ? `${filterStartDate ? formatDate(filterStartDate) : 'Opening'} to ${filterEndDate ? formatDate(filterEndDate) : 'Today'}`
-      : 'Complete Statement (All Transactions)';
 
   const effectiveAdjustCrateTypeId = adjustCrateTypeId || activeCustomer?.crateTypeId || crateTypes[0]?.id || '';
   const selectedAdjustCrateType = crateTypes.find((c) => c.id === effectiveAdjustCrateTypeId) || crateTypes[0];
@@ -511,15 +667,8 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
               )}
             </div>
 
-            <div className="crate-stmt-summary-col col-span-5 p-2.5 pl-3 border-l border-slate-300 bg-slate-50 flex flex-col justify-between gap-1">
-              <div className="crate-stmt-info-eyebrow text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-slate-600">
-                STATEMENT SUMMARY
-              </div>
-              <div className="crate-stmt-summary-row flex items-baseline justify-between gap-2 text-[11.5px] text-black">
-                <span className="font-semibold">Period:</span>
-                <span className="font-bold text-right tabular-nums">{statementPeriodLabel}</span>
-              </div>
-              <div className="crate-stmt-summary-row flex items-baseline justify-between gap-2 text-[12px] text-black pt-1 border-t border-slate-300">
+            <div className="crate-stmt-summary-col col-span-5 p-2.5 pl-3 border-l border-slate-300 bg-slate-50 flex flex-col justify-center gap-1.5">
+              <div className="crate-stmt-summary-row flex items-baseline justify-between gap-2 text-[12px] text-black">
                 <span className="font-bold">Closing Crate Balance:</span>
                 <span className="crate-stmt-summary-highlight font-black text-[13.5px] text-right tabular-nums">
                   {statement.closingCrates} {statement.closingCrates === 1 ? 'Crate' : 'Crates'}
@@ -596,11 +745,11 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                         >
                           <span className="print:hidden">{entry.particulars}</span>
                           <span className="hidden print:inline">
-                            {stripLedgerCrateInOut(entry.particulars) || entry.particulars}
+                            {formatCrateStatementPrintParticulars(entry.particulars, entry.crateName)}
                           </span>
                         </div>
                         {((entry.referenceNo && entry.referenceNo !== 'OB') || manualTx) && (
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <div className="print:hidden no-print mt-1 flex flex-wrap items-center gap-2">
                             {entry.referenceNo && entry.referenceNo !== 'OB' && (
                               <span className="crate-stmt-ref text-[11px] text-slate-500 font-mono">
                                 Ref: {entry.referenceNo}
@@ -821,6 +970,10 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 </div>
               </div>
 
+              <ReturnAdjustmentCrateDetailsTable
+                typeBalances={liveStatementForAdjustment.typeBalances || []}
+              />
+
               {sortedManualCrateTxs.length > 0 && (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60 space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -848,8 +1001,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                   >
                     <option value="">
                       Current Form Entry (or Latest Saved:{' '}
-                      {formatDate(sortedManualCrateTxs[0].date)} ·{' '}
-                      {sortedManualCrateTxs[0].referenceNo || 'CR'})
+                      {formatDate(sortedManualCrateTxs[0].date)})
                     </option>
                     {sortedManualCrateTxs.map((tx) => {
                       const txQty =
@@ -864,7 +1016,6 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                         <option key={tx.id} value={tx.id}>
                           {formatDate(tx.date)} — {txLabel} —{' '}
                           {tx.crateName || 'Crate'} ({txQty})
-                          {tx.referenceNo ? ` — Ref: ${tx.referenceNo}` : ''}
                         </option>
                       );
                     })}
@@ -886,11 +1037,6 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                           ? `${selectedModalTx.inQuantity} Returned`
                           : `${selectedModalTx.outQuantity} Adjusted`}
                       </span>
-                      {selectedModalTx.referenceNo && (
-                        <span>
-                          <strong>Ref:</strong> {selectedModalTx.referenceNo}
-                        </span>
-                      )}
                     </div>
                   )}
                 </div>

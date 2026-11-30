@@ -7,6 +7,7 @@ import { db } from '../src/services/db';
 import { getCustomerCrateStatement } from '../src/services/accounting';
 import { CrateStatementView } from '../src/components/accounts/CrateStatementView';
 import { CrateAdjustmentPrintModal } from '../src/components/print/CrateAdjustmentPrintModal';
+import { PrintBusinessHeader } from '../src/components/common/PrintBusinessHeader';
 import { CrateTransaction } from '../src/types';
 
 function runTests() {
@@ -189,7 +190,9 @@ function runTests() {
   const expectedLogo = defaultProfile.logo || '/assets/hfc_circle_logo.png';
 
   check(
-    returnAreaHtml.includes(expectedLogo) &&
+    !returnAreaHtml.includes('<img') &&
+      !returnAreaHtml.includes(expectedLogo) &&
+      !returnAreaHtml.includes('crate-adj-header-logo') &&
       returnAreaHtml.includes('HariKripa Fruit Company') &&
       returnAreaHtml.includes('श्री हरि कृपा') &&
       returnAreaHtml.includes('Shop-A/6 Wholesale Fruit Market, Camp 2, Power House') &&
@@ -197,7 +200,7 @@ function runTests() {
       returnAreaHtml.includes('Vishal: 7566996333') &&
       returnAreaHtml.includes('Ranjeet: 9329599950') &&
       returnAreaHtml.includes('Dhirumal: 9300910015'),
-    'Individual Crate Return statement renders centered HKC logo and full company header & contacts'
+    'Individual Crate Return statement omits HKC logo while keeping full company header & contacts'
   );
 
   check(
@@ -207,10 +210,12 @@ function runTests() {
       returnAreaHtml.includes('9826111222') &&
       returnAreaHtml.includes('20kg Crate') &&
       returnAreaHtml.includes('5 Crates') &&
-      returnAreaHtml.includes('CR-5101') &&
+      !returnAreaHtml.includes('Ref No:') &&
+      !returnAreaHtml.includes('Reference No.') &&
+      !returnAreaHtml.includes('CR-5101') &&
       returnAreaHtml.includes('Returned empty crates via Chota Hathi') &&
       returnAreaHtml.includes('15 Crates'), // 12 + 8 - 5 = 15 right after returnTx
-    'Crate Return print statement includes customer, date, type, crate type, qty (5 Crates), ref CR-5101, remarks, and updated balance (15 Crates)'
+    'Crate Return print statement includes customer, date, type, crate type, qty (5 Crates), remarks, and updated balance (15 Crates) without Ref No clutter'
   );
 
   check(
@@ -237,16 +242,33 @@ function runTests() {
   );
 
   check(
-    adjustAreaHtml.includes('CRATE ADJUSTMENT STATEMENT') &&
+    !adjustAreaHtml.includes('<img') &&
+      !adjustAreaHtml.includes(expectedLogo) &&
+      adjustAreaHtml.includes('CRATE ADJUSTMENT STATEMENT') &&
       adjustAreaHtml.includes('Crate Adjustment') &&
       adjustAreaHtml.includes('10kg Crate') &&
       adjustAreaHtml.includes('3 Crates') &&
-      adjustAreaHtml.includes('CR-5202') &&
+      !adjustAreaHtml.includes('Ref No:') &&
+      !adjustAreaHtml.includes('Reference No.') &&
+      !adjustAreaHtml.includes('CR-5202') &&
       adjustAreaHtml.includes('Manual extra issue for evening load') &&
       adjustAreaHtml.includes('18 Crates') &&
       !adjustAreaHtml.includes('CR-5101') &&
       !adjustAreaHtml.includes('Returned empty crates via Chota Hathi'),
-    'Crate Adjustment print statement renders independently with exact transaction details and updated balance (18 Crates)'
+    'Crate Adjustment print statement omits logo while rendering exact transaction details and updated balance (18 Crates) without Ref No clutter'
+  );
+
+  // Verify other ERP ledger headers (variant="ledger") still preserve company logo unchanged
+  const ledgerHeaderHtml = renderToStaticMarkup(
+    React.createElement(PrintBusinessHeader, {
+      profile: defaultProfile,
+      variant: 'ledger',
+      paperSize: 'a4',
+    })
+  );
+  check(
+    ledgerHeaderHtml.includes('<img') && ledgerHeaderHtml.includes(expectedLogo),
+    'Other ERP print headers (variant="ledger") preserve company logo unchanged'
   );
 
   // 4. Verify zero duplicate transactions or calculation mutations

@@ -1605,9 +1605,9 @@ input.no-spinners {
 }
 [data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-business-header {
   border-bottom: 1.5px solid #000000 !important;
-}
-[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-header-logo {
-  display: block !important;
+  padding-top: 0 !important;
+  padding-bottom: 6px !important;
+  margin-bottom: 8px !important;
 }
 [data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-title-band {
   background-color: #f1f5f9 !important;
@@ -1674,6 +1674,18 @@ input.no-spinners {
   margin-top: 4px !important;
   padding-top: 4px !important;
   text-align: left !important;
+}
+
+/* Receipts / Cash A/C PDF Export: crisp thin 4-sided outer border & balanced internal margins */
+[data-pdf-export="true"]#receipt-print-area,
+[data-pdf-export="true"]#receipt-print-area.receipt-framed-print {
+  border: 1px solid #000000 !important;
+  border-color: #000000 !important;
+  box-sizing: border-box !important;
+  border-radius: 0 !important;
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
 }
 
 /* Screen mode: hide isolated print mount completely */
@@ -2177,6 +2189,42 @@ input.no-spinners {
   #erp-isolated-print-mount #crate-receipt-print-area[data-paper-size="b6"],
   #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="b6"] {
     padding: 0.5mm 1.5mm 1mm 1.5mm !important;
+  }
+
+  /* Receipts / Cash A/C Print: thin, straight, 4-sided outer border with comfortable margins & higher vertical placement */
+  #receipt-print-area,
+  #receipt-print-area.receipt-framed-print,
+  #erp-isolated-print-mount #receipt-print-area,
+  #erp-isolated-print-mount #receipt-print-area.receipt-framed-print {
+    border: 1px solid #000000 !important;
+    border-color: #000000 !important;
+    box-sizing: border-box !important;
+    width: calc(100% - 1px) !important;
+    max-width: calc(100% - 1px) !important;
+    margin: 0 auto !important;
+    margin-top: 0 !important;
+    padding: 2.5mm 4mm 3mm 4mm !important;
+    border-radius: 0 !important;
+  }
+
+  #receipt-print-area[data-paper-size="a4"],
+  #erp-isolated-print-mount #receipt-print-area[data-paper-size="a4"] {
+    padding: 3mm 4.5mm 3.5mm 4.5mm !important;
+  }
+
+  #receipt-print-area[data-paper-size="a5"],
+  #erp-isolated-print-mount #receipt-print-area[data-paper-size="a5"] {
+    padding: 2.5mm 3.5mm 3mm 3.5mm !important;
+  }
+
+  #receipt-print-area[data-paper-size="b6"],
+  #erp-isolated-print-mount #receipt-print-area[data-paper-size="b6"] {
+    padding: 2mm 2.5mm 2mm 2.5mm !important;
+  }
+
+  #receipt-print-area[data-paper-size="b7"],
+  #erp-isolated-print-mount #receipt-print-area[data-paper-size="b7"] {
+    padding: 1.5mm 2mm 1.5mm 2mm !important;
   }
 
   /* Multi-page table support: repeat headers and keep rows together */
@@ -4060,14 +4108,10 @@ input.no-spinners {
   #crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-business-header,
   #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-business-header {
     border-bottom: 1.5px solid #000000 !important;
+    padding-top: 0 !important;
     padding-bottom: 6px !important;
     margin-bottom: 8px !important;
     background: transparent !important;
-  }
-
-  #crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-header-logo,
-  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-header-logo {
-    display: block !important;
   }
 
   #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-title-band,

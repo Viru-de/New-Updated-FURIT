@@ -13,12 +13,14 @@ interface SaleProceedPrintModalProps {
   isOpen: boolean;
   onClose: () => void;
   proceeds: SaleProceeds;
+  isDraftPreview?: boolean;
 }
 
 export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
   isOpen,
   onClose,
   proceeds: initialProceeds,
+  isDraftPreview = false,
 }) => {
   const profiles = db.getCompanyProfiles();
   const defaultProfile = db.getDefaultProfile();
@@ -38,8 +40,12 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Always fetch latest proceeds from database if it exists to ensure fresh saved values
-  const proceeds = (initialProceeds?.id ? db.getSaleProceeds().find((s) => s.id === initialProceeds.id) : null) || initialProceeds;
+  // Always fetch latest proceeds from database for saved records (keep unsaved draft edits intact)
+  const savedRecord =
+    !isDraftPreview && initialProceeds?.id
+      ? db.getSaleProceeds().find((s) => s.id === initialProceeds.id)
+      : undefined;
+  const proceeds = savedRecord || initialProceeds;
 
   const currentProfile: CompanyProfile =
     profiles.find((p) => p.id === selectedProfileId) || defaultProfile || profiles[0];
@@ -48,9 +54,17 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
     setIsFormatModalOpen(true);
   };
 
-  // Vendor / Consignor information (print shows name only)
+  // Customer / Buyer information (strictly from saved transaction / customer record; blank if not selected)
+  const customer = proceeds.customerId ? db.getCustomerById(proceeds.customerId) : undefined;
+  const customerName = (
+    (proceeds.customerId ? customer?.name || proceeds.customerName : proceeds.customerName) || ''
+  ).trim();
+
+  // Whole Sale Vendor / Consignor information (strictly from saved transaction / vendor record; blank if not selected)
   const vendor = proceeds.vendorId ? db.getVendorById(proceeds.vendorId) : undefined;
-  const vendorName = proceeds.vendorName || vendor?.name || 'RAFAT RANA TRADERS';
+  const vendorName = (
+    (proceeds.vendorId ? vendor?.name || proceeds.vendorName : proceeds.vendorName) || ''
+  ).trim();
 
   // Items formatting
   const effectiveWeight = proceeds.weight !== undefined && proceeds.weight !== null ? proceeds.weight : proceeds.kg;
@@ -247,10 +261,13 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
 
       {/* Metadata Section: Customer Left, Bill No. & Date Right */}
       <div className={`flex justify-between items-start gap-2 ${isB7 ? 'text-[8.5px]' : isA5 ? 'text-[10.5px]' : 'text-xs'} pt-0 font-medium`}>
-        {/* Left Side: M/s: Customer / Vendor Name only */}
+        {/* Left Side: Customer / Buyer Name and Wholesale Vendor Name */}
         <div className="min-w-0 max-w-[62%] break-words">
           <div className={`font-bold uppercase text-black ${isB7 ? 'text-[9px] sm:text-[10px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
-            M/s: {vendorName}
+            M/s:{customerName ? ` ${customerName}` : ''}
+          </div>
+          <div className={`font-semibold uppercase text-black ${isB7 ? 'text-[8px] mt-0.5' : isB6 ? 'text-[10px] mt-0.5' : isA5 ? 'text-[10px] mt-0.5' : 'text-[11px] mt-0.5'}`}>
+            Vendor:{vendorName ? ` ${vendorName}` : ''}
           </div>
         </div>
 
@@ -451,7 +468,7 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
               </select>
             </div>
             <div className="flex flex-wrap items-center gap-1 text-xs">
-              {(['compact', 'b7', 'b6', 'a5', 'a4'] as BillPaperSize[]).map((sizeKey) => (
+              {(['b7', 'b6', 'a5', 'a4'] as BillPaperSize[]).map((sizeKey) => (
                 <button
                   key={sizeKey}
                   type="button"
@@ -462,7 +479,7 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
                       : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                   }`}
                 >
-                  {sizeKey === 'compact' ? 'Small Bill' : sizeKey.toUpperCase()}
+                  {sizeKey === 'b7' ? 'Small Bill' : sizeKey === 'a5' ? 'A5 Medium Bill' : sizeKey.toUpperCase()}
                 </button>
               ))}
             </div>
@@ -472,13 +489,21 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
             <BillShareButtons
               elementId="mandi-print-area"
               filename={`Sale-Proceeds-${proceeds.proceedsNo.replace(/\s+/g, '-')}`}
-              customerMobile={vendor?.contact}
+              customerMobile={customer?.mobile || proceeds.customerMobile || vendor?.contact}
               title={`Sale Proceeds Bill ${proceeds.proceedsNo}`}
-              summaryText={`Sale Proceeds No: ${proceeds.proceedsNo}\nDate: ${proceeds.date}\nConsignor: ${vendorName}\nNet Amount: ₹${proceeds.netAmount.toLocaleString('en-IN')}`}
+              summaryText={[
+                `Sale Proceeds No: ${proceeds.proceedsNo}`,
+                `Date: ${proceeds.date}`,
+                customerName ? `Customer: ${customerName}` : '',
+                vendorName ? `Vendor: ${vendorName}` : '',
+                `Net Amount: ₹${proceeds.netAmount.toLocaleString('en-IN')}`,
+              ]
+                .filter(Boolean)
+                .join('\n')}
               defaultPaperSize={pageSize}
               onPaperSizeChange={setPageSize}
               useCompatB7={true}
-              optionLabelOverrides={{ compact: 'Small Bill', b7: 'B7' }}
+              optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
             />
             <button
               type="button"
@@ -670,7 +695,7 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
         initialAction="print"
         onPaperSizeChange={setPageSize}
         useCompatB7={true}
-        optionLabelOverrides={{ compact: 'Small Bill', b7: 'B7' }}
+        optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
       />
     </div>
   );

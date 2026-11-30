@@ -1242,6 +1242,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
             }
           }}
           proceeds={savedProceedsForPrint || currentProceedsRecord}
+          isDraftPreview={!savedProceedsForPrint}
         />
       )}
     </>

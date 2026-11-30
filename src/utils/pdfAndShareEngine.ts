@@ -21,7 +21,7 @@ export const PAPER_SIZE_SPECS: Record<BillPaperSize, PaperSizeSpec> = {
     dimensionsMm: '140 × 210 mm',
     widthMm: 140,
     heightMm: 210,
-    description: 'Designed for fruit mandi & wholesale billing. Compact layout with minimal unnecessary whitespace, keeping all line items, rates, crates, and totals crisp.',
+    description: '',
     defaultFor: 'bill',
   },
   a4: {
@@ -30,16 +30,16 @@ export const PAPER_SIZE_SPECS: Record<BillPaperSize, PaperSizeSpec> = {
     dimensionsMm: '210 × 297 mm',
     widthMm: 210,
     heightMm: 297,
-    description: 'Standard office & filing paper size. Full-page width with professional margins, suitable for all laser and inkjet office printers.',
+    description: '',
     defaultFor: 'statement',
   },
   a5: {
     id: 'a5',
-    name: 'A5',
+    name: 'A5 Medium Bill',
     dimensionsMm: '148 × 210 mm',
     widthMm: 148,
     heightMm: 210,
-    description: 'Standard A5 dimensions (half of A4). Suitable for smaller invoices, half-sheet printing, and reduced paper consumption.',
+    description: '',
     defaultFor: 'bill',
   },
   b6: {
@@ -48,17 +48,17 @@ export const PAPER_SIZE_SPECS: Record<BillPaperSize, PaperSizeSpec> = {
     dimensionsMm: '125 × 176 mm',
     widthMm: 125,
     heightMm: 176,
-    description: 'ISO B6 standard. Small-format invoices where the printer supports this size, maintaining readable text without content clipping.',
+    description: '',
     defaultFor: 'bill',
   },
   b7: {
     id: 'b7',
-    name: 'B7',
+    name: 'Small Bill',
     dimensionsMm: '88 × 125 mm',
     widthMm: 88,
     heightMm: 125,
     description: 'ISO B7 standard pocket format. Suitable only for very small receipts or compact records.',
-    warning: 'B7 (88 × 125 mm) has very limited space. Longer bills may require multiple pages or a larger paper size.',
+    warning: 'Small Bill (88 × 125 mm) has very limited space. Longer bills may require multiple pages or a larger paper size.',
     defaultFor: 'bill',
   },
 };
@@ -66,22 +66,24 @@ export const PAPER_SIZE_SPECS: Record<BillPaperSize, PaperSizeSpec> = {
 const SESSION_STORAGE_KEY = 'hari_kripa_last_paper_size';
 
 export function getLastSelectedPaperSize(defaultSize: BillPaperSize = 'a5'): BillPaperSize {
-  if (typeof window === 'undefined') return defaultSize;
+  const safeDefault: BillPaperSize = defaultSize === 'compact' ? 'a5' : defaultSize;
+  if (typeof window === 'undefined') return safeDefault;
   try {
     const saved = sessionStorage.getItem(SESSION_STORAGE_KEY) as BillPaperSize | null;
-    if (saved && PAPER_SIZE_SPECS[saved]) {
+    if (saved && saved !== 'compact' && PAPER_SIZE_SPECS[saved]) {
       return saved;
     }
   } catch {
     // sessionStorage unavailable
   }
-  return defaultSize;
+  return safeDefault;
 }
 
 export function saveLastSelectedPaperSize(size: BillPaperSize): void {
   if (typeof window === 'undefined') return;
   try {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, size);
+    const safeSize: BillPaperSize = size === 'compact' ? 'a5' : size;
+    sessionStorage.setItem(SESSION_STORAGE_KEY, safeSize);
   } catch {
     // sessionStorage unavailable
   }
@@ -115,8 +117,7 @@ export function resolvePaperSizeSpec(
       dimensionsMm: '105 × 148.5 mm',
       widthMm: 105,
       heightMm: 148.5,
-      description:
-        'Compact portrait bill format (105 × 148.5 mm). Suitable for small wholesale bills and compact records.',
+      description: '',
       warning:
         'Small Bill (105 × 148.5 mm) has compact space. Longer bills may require multiple pages or a larger paper size.',
     };
@@ -152,13 +153,22 @@ export function applyPrintPageSize(size: BillPaperSize = 'a5', targetElementId?:
       ].includes(targetElementId)
   );
 
-  const margins: Record<BillPaperSize, string> = {
-    b7: spec.widthMm === 105 ? '2mm 2.5mm 2mm 2.5mm' : '1.5mm 2.5mm 1.5mm 2.5mm',
-    b6: '2mm 3mm 2mm 3mm',
-    a5: '2mm 4mm 2mm 4mm',
-    compact: '2mm 4mm 2.5mm 4mm',
-    a4: isMultiPageLedgerOrReport ? '7mm 6mm 9mm 6mm' : '3mm 5mm 3.5mm 5mm',
-  };
+  const isReceiptPrint = targetElementId === 'receipt-print-area';
+  const margins: Record<BillPaperSize, string> = isReceiptPrint
+    ? {
+        b7: spec.widthMm === 105 ? '1.5mm 2.5mm 1.5mm 2.5mm' : '1.5mm 2.5mm 1.5mm 2.5mm',
+        b6: '1.5mm 3mm 2mm 3mm',
+        a5: '1.5mm 4mm 2.5mm 4mm',
+        compact: '1.5mm 4mm 2.5mm 4mm',
+        a4: '2mm 5mm 3.5mm 5mm',
+      }
+    : {
+        b7: spec.widthMm === 105 ? '2mm 2.5mm 2mm 2.5mm' : '1.5mm 2.5mm 1.5mm 2.5mm',
+        b6: '2mm 3mm 2mm 3mm',
+        a5: '2mm 4mm 2mm 4mm',
+        compact: '2mm 4mm 2.5mm 4mm',
+        a4: isMultiPageLedgerOrReport ? '7mm 6mm 9mm 6mm' : '3mm 5mm 3.5mm 5mm',
+      };
   const margin = margins[size] || margins.a5;
 
   styleEl.textContent = `
@@ -483,9 +493,20 @@ export async function triggerPrint(
   clone.style.minHeight = '0';
   clone.style.maxHeight = 'none';
   clone.style.margin = '0 auto';
+  const isReceiptClone = clone.id === 'receipt-print-area';
   // Provide print-safe internal padding so content never cuts at physical sheet boundaries
   const safePad = isCompat105
     ? '0'
+    : isReceiptClone
+    ? chosenSize === 'b7'
+      ? '1.5mm 2mm 1.5mm 2mm'
+      : chosenSize === 'b6'
+      ? '2mm 2.5mm 2mm 2.5mm'
+      : chosenSize === 'a5'
+      ? '2.5mm 3.5mm 3mm 3.5mm'
+      : chosenSize === 'compact'
+      ? '2.5mm 3.5mm 3mm 3.5mm'
+      : '3mm 4.5mm 3.5mm 4.5mm'
     : chosenSize === 'b7'
     ? '0.5mm 1mm 0.5mm 1mm'
     : chosenSize === 'b6'
@@ -519,7 +540,7 @@ export async function triggerPrint(
   clone.style.backgroundColor = '#ffffff';
   clone.style.color = '#000000';
   clone.style.boxShadow = 'none';
-  clone.style.border = 'none';
+  clone.style.border = isReceiptClone ? '1px solid #000000' : 'none';
   clone.style.pageBreakAfter = 'auto';
   (clone.style as any).breakAfter = 'auto';
 
@@ -787,9 +808,10 @@ export async function generatePdfDoc(
         clonedDoc.documentElement.style.colorScheme = 'light';
         clonedDoc.body.style.colorScheme = 'light';
         clonedElement.style.colorScheme = 'light';
+        const isReceiptPdfClone = clonedElement.id === 'receipt-print-area';
         clonedElement.style.backgroundColor = '#ffffff';
         clonedElement.style.color = '#000000';
-        clonedElement.style.border = 'none';
+        clonedElement.style.border = isReceiptPdfClone ? '1px solid #000000' : 'none';
         clonedElement.style.boxShadow = 'none';
         clonedElement.style.overflow = 'visible';
         // Keep safe compact PDF margins without clipping Company Short Name
@@ -808,6 +830,16 @@ export async function generatePdfDoc(
             pageEl.style.borderBottom = 'none';
             pageEl.style.marginBottom = '0';
           });
+        } else if (isReceiptPdfClone) {
+          if (paperSize === 'b7') {
+            clonedElement.style.padding = '5px 7px 6px 7px';
+          } else if (paperSize === 'b6') {
+            clonedElement.style.padding = '7px 10px 8px 10px';
+          } else if (paperSize === 'a5' || paperSize === 'compact') {
+            clonedElement.style.padding = '8px 12px 11px 12px';
+          } else {
+            clonedElement.style.padding = '10px 15px 13px 15px';
+          }
         } else {
           clonedElement.style.paddingTop =
             paperSize === 'b7' ? (spec.widthMm === 105 ? '6px' : '4px') : paperSize === 'b6' ? '5px' : '8px';
@@ -985,12 +1017,31 @@ export async function generatePdfDoc(
       pageCount = b7PageCssBounds.length;
     } else {
       // Case 1: Fits cleanly on a single page (reserve bottom margin when dynamic footer is stamped)
+      const isReceiptPdf = elementId === 'receipt-print-area';
       const singlePageTolerance = paperSize === 'b7' || paperSize === 'b6' ? 1.03 : 1.04;
       const effectiveSinglePageHeightMm = hasDynamicPageNumbers ? pageHeightMm - 10 : pageHeightMm;
       if (totalContentHeightMm <= effectiveSinglePageHeightMm * singlePageTolerance) {
-        const fitHeightMm = Math.min(totalContentHeightMm, effectiveSinglePageHeightMm);
-        const imgData = canvas.toDataURL('image/jpeg', 0.95);
-        doc.addImage(imgData, 'JPEG', 0, 0, pageWidthMm, fitHeightMm, undefined, 'FAST');
+        if (isReceiptPdf) {
+          // Inset Receipt PDF slightly from page edges so all 4 sides of its thin outer border remain crisp and unclipped
+          const sideMarginMm = paperSize === 'b7' ? 2 : paperSize === 'b6' ? 2.5 : paperSize === 'a5' || paperSize === 'compact' ? 3.5 : 4.5;
+          const topMarginMm = paperSize === 'b7' || paperSize === 'b6' || paperSize === 'a5' || paperSize === 'compact' ? 1.5 : 2;
+          const bottomMarginMm = paperSize === 'b7' ? 1.5 : 2.5;
+          let renderWidthMm = pageWidthMm - sideMarginMm * 2;
+          let renderHeightMm = (canvas.height * renderWidthMm) / canvas.width;
+          const maxRenderHeightMm = effectiveSinglePageHeightMm - topMarginMm - bottomMarginMm;
+          if (renderHeightMm > maxRenderHeightMm && renderHeightMm > 0) {
+            const fitRatio = maxRenderHeightMm / renderHeightMm;
+            renderHeightMm = maxRenderHeightMm;
+            renderWidthMm = renderWidthMm * fitRatio;
+          }
+          const xOffsetMm = (pageWidthMm - renderWidthMm) / 2;
+          const imgData = canvas.toDataURL('image/jpeg', 0.95);
+          doc.addImage(imgData, 'JPEG', xOffsetMm, topMarginMm, renderWidthMm, renderHeightMm, undefined, 'FAST');
+        } else {
+          const fitHeightMm = Math.min(totalContentHeightMm, effectiveSinglePageHeightMm);
+          const imgData = canvas.toDataURL('image/jpeg', 0.95);
+          doc.addImage(imgData, 'JPEG', 0, 0, pageWidthMm, fitHeightMm, undefined, 'FAST');
+        }
       } else {
       // Case 2: Multi-page document — slice canvas at clean row/footer boundaries, repeat table headers on continuation pages, and reserve safe top/bottom margins
       const canvasScaleY =
@@ -1219,7 +1270,7 @@ export function formatWhatsAppPhone(mobile?: string): string {
  * 2. If direct attachment sharing is unsupported, downloads PDF and opens WhatsApp with formatted summary.
  */
 export async function shareToWhatsApp(options: ShareOptions): Promise<void> {
-  const { elementId, filename, customerMobile, title, summaryText, paperSize = 'compact' } = options;
+  const { elementId, filename, customerMobile, title, summaryText, paperSize = 'a5' } = options;
   const cleanFilename = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
 
   let pdfFile: File | null = null;

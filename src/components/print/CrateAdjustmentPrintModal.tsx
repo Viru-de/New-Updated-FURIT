@@ -74,12 +74,6 @@ export const CrateAdjustmentPrintModal: React.FC<
     defaultProfile ||
     profiles[0];
 
-  const headerLogo = (
-    currentProfile?.logo ||
-    defaultProfile?.logo ||
-    '/assets/hfc_circle_logo.png'
-  ).trim();
-
   const resolvedCustomer =
     customer ||
     (transaction.customerId
@@ -181,7 +175,6 @@ export const CrateAdjustmentPrintModal: React.FC<
     issuedQty > 0
       ? `Adjusted / Issued: ${issuedQty} ${issuedQty === 1 ? 'Crate' : 'Crates'}`
       : '',
-    referenceNumber ? `Ref No: ${referenceNumber}` : '',
     remarksText ? `Remarks: ${remarksText}` : '',
     updatedTotalBalance !== undefined
       ? `Updated Balance: ${updatedTotalBalance} ${
@@ -224,7 +217,7 @@ export const CrateAdjustmentPrintModal: React.FC<
             </div>
 
             <div className="flex flex-wrap items-center gap-1 text-xs">
-              {(['compact', 'b7', 'b6', 'a5', 'a4'] as BillPaperSize[]).map(
+              {(['b7', 'b6', 'a5', 'a4'] as BillPaperSize[]).map(
                 (sizeKey) => (
                   <button
                     key={sizeKey}
@@ -236,7 +229,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                         : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                     }`}
                   >
-                    {sizeKey === 'compact' ? 'Compact' : sizeKey.toUpperCase()}
+                    {sizeKey === 'b7' ? 'Small Bill' : sizeKey === 'a5' ? 'A5 Medium Bill' : sizeKey.toUpperCase()}
                   </button>
                 )
               )}
@@ -294,30 +287,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                 "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif",
             }}
           >
-            {/* Centered HKC Company Header with Logo */}
-            <div className="crate-adj-business-header text-center border-b border-black pb-2 mb-2">
-              {headerLogo && (
-                <div className="flex justify-center mb-1">
-                  <img
-                    src={headerLogo}
-                    alt={
-                      currentProfile?.shortName ||
-                      currentProfile?.shortCode ||
-                      currentProfile?.name ||
-                      'HKC Logo'
-                    }
-                    className={`crate-adj-header-logo block object-contain rounded-full ${
-                      pageSize === 'b7'
-                        ? 'w-8 h-8'
-                        : pageSize === 'b6'
-                        ? 'w-10 h-10'
-                        : pageSize === 'a5'
-                        ? 'w-11 h-11'
-                        : 'w-12 h-12'
-                    }`}
-                  />
-                </div>
-              )}
+            {/* Centered HKC Company Header (No Logo) */}
+            <div className="crate-adj-business-header text-center border-b border-black pb-1.5 mb-2 pt-0">
               <PrintBusinessHeader
                 profile={currentProfile}
                 variant="ledger-centered"
@@ -445,18 +416,6 @@ export const CrateAdjustmentPrintModal: React.FC<
                   <span className="font-semibold">Type:</span>
                   <span className="font-bold text-right">{txTypeLabel}</span>
                 </div>
-                {referenceNumber && (
-                  <div
-                    className={`crate-stmt-summary-row flex items-baseline justify-between gap-2 text-black ${
-                      pageSize === 'b7' ? 'text-[7.5px]' : 'text-[11px]'
-                    }`}
-                  >
-                    <span className="font-semibold">Ref No:</span>
-                    <span className="font-bold text-right tabular-nums">
-                      {referenceNumber}
-                    </span>
-                  </div>
-                )}
                 {updatedTotalBalance !== undefined && (
                   <div
                     className={`crate-stmt-summary-row flex items-baseline justify-between gap-2 text-black pt-1 border-t border-slate-300 ${
@@ -595,26 +554,6 @@ export const CrateAdjustmentPrintModal: React.FC<
                       : '-'}
                   </td>
                 </tr>
-
-                {referenceNumber && (
-                  <tr className="bg-white border-b border-slate-300">
-                    <td
-                      className={`font-bold uppercase text-slate-700 print:text-black border-r border-slate-400 align-middle ${
-                        pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
-                      }`}
-                    >
-                      Reference No.
-                    </td>
-                    <td
-                      colSpan={3}
-                      className={`font-bold text-black align-middle tabular-nums ${
-                        pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
-                      }`}
-                    >
-                      {referenceNumber}
-                    </td>
-                  </tr>
-                )}
 
                 {remarksText && (
                   <tr className="bg-white border-b border-black">

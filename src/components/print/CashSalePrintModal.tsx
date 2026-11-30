@@ -82,7 +82,7 @@ export const CashSalePrintModal: React.FC<CashSalePrintModalProps> = ({
               </select>
             </div>
             <div className="flex flex-wrap items-center gap-1 text-xs">
-              {(['compact', 'b7', 'b6', 'a5', 'a4'] as BillPaperSize[]).map((sizeKey) => (
+              {(['b7', 'b6', 'a5', 'a4'] as BillPaperSize[]).map((sizeKey) => (
                 <button
                   key={sizeKey}
                   type="button"
@@ -96,7 +96,7 @@ export const CashSalePrintModal: React.FC<CashSalePrintModalProps> = ({
                       : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                   }`}
                 >
-                  {sizeKey === 'compact' ? 'Small Bill' : sizeKey.toUpperCase()}
+                  {sizeKey === 'b7' ? 'Small Bill' : sizeKey === 'a5' ? 'A5 Medium Bill' : sizeKey.toUpperCase()}
                 </button>
               ))}
             </div>
@@ -112,7 +112,7 @@ export const CashSalePrintModal: React.FC<CashSalePrintModalProps> = ({
               defaultPaperSize={pageSize}
               onPaperSizeChange={setPageSize}
               useCompatB7={true}
-              optionLabelOverrides={{ compact: 'Small Bill', b7: 'B7' }}
+              optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
             />
             <button
               type="button"
@@ -169,7 +169,7 @@ export const CashSalePrintModal: React.FC<CashSalePrintModalProps> = ({
         initialAction="print"
         onPaperSizeChange={setPageSize}
         useCompatB7={true}
-        optionLabelOverrides={{ compact: 'Small Bill', b7: 'B7' }}
+        optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
       />
     </div>
   );
