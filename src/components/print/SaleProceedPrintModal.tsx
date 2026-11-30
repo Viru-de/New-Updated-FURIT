@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { CompanyProfile, SaleProceeds } from '../../types';
 import { db } from '../../services/db';
-import { formatDate, formatBillAmount, numberToWordsIndian, formatCompanySignature, formatCleanBillNumber } from '../../utils/formatters';
+import { formatDate, formatBillAmount, formatCompanySignature, formatCleanBillNumber } from '../../utils/formatters';
 import { Printer, Download, X, Building2 } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
+import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
 import { BillPaperSize, getLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import { formatBillQtyWithUnit, getBillItemNameCellClass } from '../../utils/billingCalculations';
 
@@ -228,9 +229,6 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
   const netTotal = proceeds.netAmount;
   const expenseDisplay = totalExpense !== 0 ? `-${formatBillAmount(totalExpense)}` : '0.00';
 
-  // Amount in words
-  const words = numberToWordsIndian(netTotal);
-
   const renderTableColGroup = () => (
     <colgroup>
       <col style={{ width: colWidths.no }} />
@@ -425,14 +423,11 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
       className="bill-bottom-footer"
       style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
     >
-      <div className={`${isB7 ? 'mt-1.5 pt-1 text-[8px] print:text-[8.5px]' : isB6 || isA5 ? `mt-0.5 pt-0.5 ${isB6 ? 'text-[9.5px] print:text-[10.5px]' : 'text-[9.5px] print:text-[9.5px]'}` : 'mt-1.5 pt-1 text-xs print:text-[12px]'} flex justify-between items-end gap-2 text-slate-950 dark:text-slate-950 print:text-black`}>
-        {/* Amount in words */}
-        <div className="font-bold italic min-w-0 max-w-[60%] break-words leading-tight text-slate-950 dark:text-slate-950 print:text-black">
-          {words}
-        </div>
+      <div className={`${isB7 ? 'mt-1 pt-0.5' : isB6 || isA5 ? 'mt-0.5 pt-0.5' : 'mt-1.5 pt-1'} text-slate-950 dark:text-slate-950 print:text-black`}>
+        <BillWordsAndTermsBlock amount={netTotal} pageSize={pageSize} />
 
         {/* Signatory for company profile */}
-        <div className="shrink-0 max-w-[38%] text-right font-bold uppercase break-words leading-tight text-slate-950 dark:text-slate-950 print:text-black">
+        <div className={`${isB7 ? 'mt-1 text-[8px] print:text-[8.5px]' : isB6 ? 'mt-1 text-[9.5px] print:text-[10.5px]' : isA5 ? 'mt-1 text-[9.5px] print:text-[9.5px]' : 'mt-1.5 text-xs print:text-[12px]'} text-right font-bold uppercase break-words leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
           <div>{formatCompanySignature(currentProfile)}</div>
         </div>
       </div>

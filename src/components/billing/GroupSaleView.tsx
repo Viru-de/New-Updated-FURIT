@@ -23,6 +23,7 @@ import { CustomerAutocomplete } from '../common/CustomerAutocomplete';
 import { FruitAutocomplete } from '../common/FruitAutocomplete';
 import { QuantityInput } from '../common/QuantityInput';
 import { ExcelActionBar } from '../common/ExcelActionBar';
+import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
 import { exportCreditSales } from '../../utils/excelEngine';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { CreditSalePrintModal } from '../print/CreditSalePrintModal';
@@ -1619,9 +1620,16 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           </tfoot>
         </table>
 
-        <div className="bill-bottom-footer mt-8 flex justify-between text-xs pt-8 border-t border-dashed border-gray-400">
-          <div>Prepared By: Mandi Accountant</div>
-          <div>Authorized Signature: {formatCompanySignature(currentProfile)}</div>
+        <div className="bill-bottom-footer mt-4 pt-3 border-t border-dashed border-gray-400">
+          <BillWordsAndTermsBlock
+            amount={summary.totalSalesAmount}
+            pageSize="a4"
+            className="mb-4"
+          />
+          <div className="flex justify-between text-xs pt-2">
+            <div>Prepared By: Mandi Accountant</div>
+            <div>Authorized Signature: {formatCompanySignature(currentProfile)}</div>
+          </div>
         </div>
       </div>
     </div>

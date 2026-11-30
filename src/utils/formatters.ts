@@ -100,51 +100,75 @@ export function formatSequence(seq: number | string, digits: number = 3): string
   return String(num).padStart(digits, '0');
 }
 
-/**
- * Convert number to Indian English words: e.g. Rs Four Thousand Seventy Only
- */
-export function numberToWordsIndian(amount: number): string {
-  if (isNaN(amount) || amount === 0) return 'Rs Zero Only';
-  const isNegative = amount < 0;
-  const abs = Math.round(Math.abs(amount));
+const INDIAN_ONES = [
+  '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+  'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'
+];
+const INDIAN_TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
-  const ones = [
-    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
-    'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'
-  ];
-  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+function convertTwoDigitsIndian(num: number): string {
+  if (num < 20) return INDIAN_ONES[num];
+  const t = INDIAN_TENS[Math.floor(num / 10)];
+  const o = INDIAN_ONES[num % 10];
+  return o ? `${t} ${o}` : t;
+}
 
-  function convertTwoDigits(num: number): string {
-    if (num < 20) return ones[num];
-    const t = tens[Math.floor(num / 10)];
-    const o = ones[num % 10];
-    return o ? `${t} ${o}` : t;
-  }
+function convertThreeDigitsIndian(num: number): string {
+  const h = Math.floor(num / 100);
+  const rest = num % 100;
+  if (h > 0 && rest > 0) return `${INDIAN_ONES[h]} Hundred ${convertTwoDigitsIndian(rest)}`;
+  if (h > 0) return `${INDIAN_ONES[h]} Hundred`;
+  return convertTwoDigitsIndian(rest);
+}
 
-  function convertThreeDigits(num: number): string {
-    const h = Math.floor(num / 100);
-    const rest = num % 100;
-    if (h > 0 && rest > 0) return `${ones[h]} Hundred ${convertTwoDigits(rest)}`;
-    if (h > 0) return `${ones[h]} Hundred`;
-    return convertTwoDigits(rest);
-  }
-
-  const crore = Math.floor(abs / 10000000);
-  let remainder = abs % 10000000;
+function convertIntegerToIndianWords(num: number): string {
+  if (!Number.isFinite(num) || num <= 0) return 'Zero';
+  const crore = Math.floor(num / 10000000);
+  let remainder = num % 10000000;
   const lakh = Math.floor(remainder / 100000);
   remainder = remainder % 100000;
   const thousand = Math.floor(remainder / 1000);
   remainder = remainder % 1000;
   const hundreds = remainder;
 
-  let words = '';
-  if (crore > 0) words += `${convertTwoDigits(crore)} Crore `;
-  if (lakh > 0) words += `${convertTwoDigits(lakh)} Lakh `;
-  if (thousand > 0) words += `${convertTwoDigits(thousand)} Thousand `;
-  if (hundreds > 0) words += `${convertThreeDigits(hundreds)} `;
+  const parts: string[] = [];
+  if (crore > 0) {
+    parts.push(`${crore >= 100 ? convertIntegerToIndianWords(crore) : convertTwoDigitsIndian(crore)} Crore`);
+  }
+  if (lakh > 0) parts.push(`${convertTwoDigitsIndian(lakh)} Lakh`);
+  if (thousand > 0) parts.push(`${convertTwoDigitsIndian(thousand)} Thousand`);
+  if (hundreds > 0) parts.push(convertThreeDigitsIndian(hundreds));
 
-  words = words.trim();
-  return `${isNegative ? 'Minus ' : ''}Rs ${words} Only`;
+  return parts.join(' ').trim() || 'Zero';
+}
+
+/**
+ * Convert number to Indian English words: e.g. Rupees Two Thousand Five Hundred Only.
+ */
+export function numberToWordsIndian(amount: number): string {
+  if (amount === null || amount === undefined || isNaN(amount) || !Number.isFinite(amount)) {
+    return 'Rupees Zero Only.';
+  }
+
+  const isNegative = amount < 0;
+  const totalPaise = Math.round(Math.abs(amount) * 100);
+  if (totalPaise === 0) return 'Rupees Zero Only.';
+
+  const rupees = Math.floor(totalPaise / 100);
+  const paise = totalPaise % 100;
+
+  const rupeeWords = convertIntegerToIndianWords(rupees);
+  const paisePart = paise > 0 ? ` and ${convertTwoDigitsIndian(paise)} Paise` : '';
+
+  return `${isNegative ? 'Minus ' : ''}Rupees ${rupeeWords}${paisePart} Only.`;
+}
+
+/**
+ * Full labeled English amount in words for bills:
+ * e.g. "Amount in Words: Rupees Two Thousand Five Hundred Only."
+ */
+export function formatAmountInWordsEnglish(amount: number): string {
+  return `Amount in Words: ${numberToWordsIndian(amount)}`;
 }
 
 /**

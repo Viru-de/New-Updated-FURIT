@@ -84,14 +84,29 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
   const [obType, setObType] = useState<'credit' | 'debit'>(currentOb.type || 'credit');
 
   // Filters
-  const [filterStartDate, setFilterStartDate] = useState('');
-  const [filterEndDate, setFilterEndDate] = useState('');
+  const [filterStartDate, setFilterStartDate] = useState(() => getTodayIso());
+  const [filterEndDate, setFilterEndDate] = useState(() => getTodayIso());
 
   const ledger = getSaleProceedsLedger({
     startDate: filterStartDate ? toIsoDate(filterStartDate) : undefined,
     endDate: filterEndDate ? toIsoDate(filterEndDate) : undefined,
     customerId: selectedCustomerId || undefined,
   });
+
+  const startIso = filterStartDate ? toIsoDate(filterStartDate) : '';
+  const endIso = filterEndDate ? toIsoDate(filterEndDate) : '';
+  const isSameSingleDay = Boolean(startIso && endIso && startIso === endIso);
+  const printedDateLabel = isSameSingleDay
+    ? formatDate(startIso)
+    : startIso && endIso
+    ? `${formatDate(startIso)} To ${formatDate(endIso)}`
+    : startIso
+    ? `From ${formatDate(startIso)}`
+    : endIso
+    ? `Up to ${formatDate(endIso)}`
+    : ledger.entries.length > 0
+    ? `${formatDate(ledger.entries[0].date)} To ${formatDate(ledger.entries[ledger.entries.length - 1].date)}`
+    : 'All Transactions';
 
   const allSaleProceeds = useMemo(() => db.getSaleProceeds(), [refreshKey]);
   const saleProceedsMap = useMemo(() => {
@@ -378,9 +393,9 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
           </div>
           <BillShareButtons
             elementId="sale-proceeds-print-area"
-            filename={`Sale_Proceeds_Ledger_${selectedCustomer ? `${selectedCustomer.name.replace(/\s+/g, '_')}_` : ''}${formatDate(getTodayIso()).replace(/\//g, '_')}`}
+            filename={`Sale_Proceeds_Ledger_${selectedCustomer ? `${selectedCustomer.name.replace(/\s+/g, '_')}_` : ''}${printedDateLabel.replace(/[^a-zA-Z0-9-]+/g, '_')}`}
             title={selectedCustomer ? `Sale Proceeds Ledger — ${selectedCustomer.name}` : "Sale Proceeds Ledger Statement"}
-            summaryText={`Account: Sale Proceeds Ledger${selectedCustomer ? `\nCustomer: ${selectedCustomer.name}` : ''}\nDate: ${formatDate(getTodayIso())}\nTotal Debit: ₹${ledger.totalDebit.toLocaleString('en-IN')}\nTotal Credit: ₹${ledger.totalCredit.toLocaleString('en-IN')}\nClosing Balance: ₹${ledger.closingBalance.toLocaleString('en-IN')}`}
+            summaryText={`Account: Sale Proceeds Ledger${selectedCustomer ? `\nCustomer: ${selectedCustomer.name}` : ''}\nDate: ${printedDateLabel}\nTotal Debit: ₹${ledger.totalDebit.toLocaleString('en-IN')}\nTotal Credit: ₹${ledger.totalCredit.toLocaleString('en-IN')}\nClosing Balance: ₹${ledger.closingBalance.toLocaleString('en-IN')}`}
           />
           <button
             type="button"
@@ -460,18 +475,37 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
               onChange={setFilterEndDate}
             />
           </div>
-          {(filterStartDate || filterEndDate) && (
+          <div className="flex items-center gap-1.5 pb-0.5">
             <button
               type="button"
               onClick={() => {
-                setFilterStartDate('');
-                setFilterEndDate('');
+                const today = getTodayIso();
+                setFilterStartDate(today);
+                setFilterEndDate(today);
               }}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-colors"
+              className={`rounded-lg px-2.5 py-2 text-xs font-semibold border cursor-pointer transition-colors ${
+                filterStartDate === getTodayIso() && filterEndDate === getTodayIso()
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+              title="View today's transactions and single-day ledger"
             >
-              Clear Dates
+              Today
             </button>
-          )}
+            {(filterStartDate || filterEndDate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterStartDate('');
+                  setFilterEndDate('');
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-colors"
+                title="Clear date filter and view all-time ledger"
+              >
+                All Time
+              </button>
+            )}
+          </div>
 
           {/* Crate Balance Quick Summary on screen */}
           <div className="sm:ml-auto rounded-lg border border-slate-200 bg-slate-50/80 erp-dark-panel px-3 py-1.5 text-xs">
@@ -990,15 +1024,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                 ACCOUNT DETAILS
               </div>
               <div className="sp-ledger-date-range text-[13px] font-bold text-black mt-0.5">
-                {filterStartDate && filterEndDate ? (
-                  <span>{formatDate(filterStartDate)} To {formatDate(filterEndDate)}</span>
-                ) : filterStartDate ? (
-                  <span>From {formatDate(filterStartDate)} To Today</span>
-                ) : filterEndDate ? (
-                  <span>Up to {formatDate(filterEndDate)}</span>
-                ) : (
-                  <span>01-04-2026 To {formatDate(getTodayIso())}</span>
-                )}
+                <span>{printedDateLabel}</span>
               </div>
             </div>
           </div>
@@ -1183,15 +1209,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                 ACCOUNT DETAILS
               </div>
               <div className="sp-ledger-date-range text-[13px] font-bold text-black mt-0.5">
-                {filterStartDate && filterEndDate ? (
-                  <span>{formatDate(filterStartDate)} To {formatDate(filterEndDate)}</span>
-                ) : filterStartDate ? (
-                  <span>From {formatDate(filterStartDate)} To Today</span>
-                ) : filterEndDate ? (
-                  <span>Up to {formatDate(filterEndDate)}</span>
-                ) : (
-                  <span>01-04-2026 To {formatDate(getTodayIso())}</span>
-                )}
+                <span>{printedDateLabel}</span>
               </div>
             </div>
           </div>

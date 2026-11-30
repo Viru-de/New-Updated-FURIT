@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bill, BillItem, CompanyProfile, Customer, ExpenseItem, Fruit, SaleProceeds } from '../../types';
 import { db } from '../../services/db';
-import { formatCurrency, formatSequence, getTodayIso, formatDate, formatBillAmount, numberToWordsIndian, formatCompanySignature } from '../../utils/formatters';
+import { formatCurrency, formatSequence, getTodayIso, formatDate, formatBillAmount, formatCompanySignature } from '../../utils/formatters';
 import { getFruitEffectivePrice } from '../../utils/fruitUtils';
 import { calculateWholesaleItemAmount, getBillItemNameCellClass } from '../../utils/billingCalculations';
 import { maskAadhaar } from '../../utils/aadhaarUtils';
@@ -11,6 +11,7 @@ import { FruitBadge } from '../common/FruitIconHelper';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { triggerPrint, BillPaperSize, getLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
+import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
 import { CustomerAvatar } from '../common/CustomerAvatar';
 import { CustomerAutocomplete } from '../common/CustomerAutocomplete';
@@ -911,12 +912,10 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
                   className="bill-bottom-footer"
                   style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
                 >
-                  <div className={`${pageSize === 'b7' || pageSize === 'b6' ? 'mt-1 pt-0.5' : 'mt-2 pt-1'} flex justify-between items-end ${pageSize === 'b7' ? 'text-[7.5px] print:text-[8.5px]' : pageSize === 'b6' ? 'text-[9.5px] print:text-[10.5px]' : 'text-xs print:text-[12.5px]'} text-slate-950 dark:text-slate-950 print:text-black`}>
-                    <div className="font-bold italic max-w-[60%] leading-tight text-slate-950 dark:text-slate-950 print:text-black">
-                      {numberToWordsIndian(totalAmount)}
-                    </div>
+                  <div className={`${pageSize === 'b7' || pageSize === 'b6' ? 'mt-1 pt-0.5' : 'mt-2 pt-1'} text-slate-950 dark:text-slate-950 print:text-black`}>
+                    <BillWordsAndTermsBlock amount={totalAmount} pageSize={pageSize} />
 
-                    <div className="text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black">
+                    <div className={`${pageSize === 'b7' ? 'mt-1 text-[7.5px] print:text-[8.5px]' : pageSize === 'b6' ? 'mt-1 text-[9.5px] print:text-[10.5px]' : 'mt-1.5 text-xs print:text-[12.5px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
                       <div>{formatCompanySignature(activeProfile)}</div>
                     </div>
                   </div>

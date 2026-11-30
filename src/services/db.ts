@@ -806,6 +806,8 @@ const INITIAL_SETTINGS: GeneralSettings = {
   defaultCrateWeightKg: 20,
   allowManualAmounts: true,
   defaultPaymentMode: 'Cash',
+  enableTermsOnAllBills: false,
+  globalTermsAndConditions: INITIAL_PROFILES[0]?.termsAndConditions || '',
 };
 
 const INITIAL_USER: User = {
@@ -1250,9 +1252,14 @@ export const db = {
   },
   saveCompanyProfile(profile: CompanyProfile): void {
     let list = this.getCompanyProfiles();
+    const currentGlobal = this.getGlobalTermsConfig();
     const safeProfile: CompanyProfile = {
       ...profile,
       id: profile.id || `cp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      enableTermsOnAllBills:
+        typeof profile.enableTermsOnAllBills === 'boolean'
+          ? profile.enableTermsOnAllBills
+          : currentGlobal.enabled,
     };
     if (safeProfile.isDefault) {
       list = list.map((p) => ({ ...p, isDefault: p.id === safeProfile.id }));
@@ -1264,6 +1271,18 @@ export const db = {
       list.push(safeProfile);
     }
     persistCompanyProfilesSafely(list);
+
+    // Keep global settings synced when default profile terms or toggle are updated
+    const defaultProf = list.find((p) => p.isDefault) || list[0];
+    if (defaultProf && safeProfile.id === defaultProf.id) {
+      const settings = this.getSettings();
+      const normalizedTerms = (safeProfile.termsAndConditions ?? '').replace(/\r\n/g, '\n');
+      setItem(STORAGE_KEYS.SETTINGS, {
+        ...settings,
+        enableTermsOnAllBills: safeProfile.enableTermsOnAllBills ?? currentGlobal.enabled,
+        globalTermsAndConditions: normalizedTerms,
+      });
+    }
     notifyListeners();
   },
   deleteCompanyProfile(id: string): void {
@@ -1611,6 +1630,50 @@ export const db = {
   },
   saveSettings(settings: GeneralSettings): void {
     setItem(STORAGE_KEYS.SETTINGS, settings);
+    notifyListeners();
+  },
+
+  // Global Terms & Conditions (centrally managed in Company Bill Profiles)
+  getGlobalTermsConfig(): { enabled: boolean; terms: string } {
+    const settings = this.getSettings();
+    const profiles = this.getCompanyProfiles();
+    const defaultProfile = profiles.find((p) => p.isDefault) || profiles[0];
+    const enabled =
+      typeof settings.enableTermsOnAllBills === 'boolean'
+        ? settings.enableTermsOnAllBills
+        : typeof defaultProfile?.enableTermsOnAllBills === 'boolean'
+        ? defaultProfile.enableTermsOnAllBills
+        : false;
+    const rawTerms =
+      settings.globalTermsAndConditions !== undefined
+        ? settings.globalTermsAndConditions
+        : defaultProfile?.termsAndConditions || '';
+    return {
+      enabled,
+      terms: rawTerms.replace(/\r\n/g, '\n'),
+    };
+  },
+  saveGlobalTermsConfig(config: { enabled: boolean; terms: string }): void {
+    const normalizedTerms = (config.terms ?? '').replace(/\r\n/g, '\n');
+    const settings = this.getSettings();
+    setItem(STORAGE_KEYS.SETTINGS, {
+      ...settings,
+      enableTermsOnAllBills: Boolean(config.enabled),
+      globalTermsAndConditions: normalizedTerms,
+    });
+
+    const profiles = this.getCompanyProfiles();
+    if (profiles.length > 0) {
+      const defaultIdx = profiles.findIndex((p) => p.isDefault);
+      const targetIdx = defaultIdx >= 0 ? defaultIdx : 0;
+      const updatedProfiles = profiles.map((p, idx) => ({
+        ...p,
+        enableTermsOnAllBills: Boolean(config.enabled),
+        ...(idx === targetIdx ? { termsAndConditions: normalizedTerms } : {}),
+      }));
+      persistCompanyProfilesSafely(updatedProfiles);
+    }
+    notifyListeners();
   },
 
   // Backup & Restore

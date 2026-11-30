@@ -56,8 +56,8 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
     }
   }, [initialCustomerId]);
 
-  const [filterStartDate, setFilterStartDate] = useState('');
-  const [filterEndDate, setFilterEndDate] = useState('');
+  const [filterStartDate, setFilterStartDate] = useState(() => getTodayIso());
+  const [filterEndDate, setFilterEndDate] = useState(() => getTodayIso());
 
   // Modals from ledger
   const [isCreditSaleOpen, setIsCreditSaleOpen] = useState(false);
@@ -90,6 +90,21 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         endDate: filterEndDate ? toIsoDate(filterEndDate) : undefined,
       })
     : { customer: undefined, entries: [], closingBalance: 0, totalDebit: 0, totalCredit: 0 };
+
+  const startIso = filterStartDate ? toIsoDate(filterStartDate) : '';
+  const endIso = filterEndDate ? toIsoDate(filterEndDate) : '';
+  const isSameSingleDay = Boolean(startIso && endIso && startIso === endIso);
+  const printedDateLabel = isSameSingleDay
+    ? formatDate(startIso)
+    : startIso && endIso
+    ? `${formatDate(startIso)} To ${formatDate(endIso)}`
+    : startIso
+    ? `From ${formatDate(startIso)}`
+    : endIso
+    ? `Up to ${formatDate(endIso)}`
+    : ledger.entries.length > 0
+    ? `${formatDate(ledger.entries[0].date)} To ${formatDate(ledger.entries[ledger.entries.length - 1].date)}`
+    : 'All Transactions';
 
   const crateStatement = activeCustomer
     ? getCustomerCrateStatement(activeCustomer.id, {
@@ -302,11 +317,11 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
           {activeCustomer && (
             <BillShareButtons
               elementId="customer-ledger-detailed-print-area"
-              filename={`Customer_Ledger_${activeCustomer.name.replace(/\s+/g, '_')}`}
+              filename={`Customer_Ledger_${activeCustomer.name.replace(/\s+/g, '_')}_${printedDateLabel.replace(/[^a-zA-Z0-9-]+/g, '_')}`}
               customerMobile={activeCustomer.mobile}
               title={`Customer Ledger - ${activeCustomer.name}`}
               defaultPaperSize="a4"
-              summaryText={`Customer: ${activeCustomer.name}\nDate: ${formatDate(getTodayIso())}\nTotal Debit: ₹${ledger.totalDebit.toLocaleString('en-IN')}\nTotal Credit: ₹${ledger.totalCredit.toLocaleString('en-IN')}\nClosing Balance: ₹${ledger.closingBalance.toLocaleString('en-IN')} ${ledger.closingBalance > 0 ? '(Dr - Due)' : ledger.closingBalance < 0 ? '(Cr - Advance)' : '(Settled)'}`}
+              summaryText={`Customer: ${activeCustomer.name}\nDate: ${printedDateLabel}\nTotal Debit: ₹${ledger.totalDebit.toLocaleString('en-IN')}\nTotal Credit: ₹${ledger.totalCredit.toLocaleString('en-IN')}\nClosing Balance: ₹${ledger.closingBalance.toLocaleString('en-IN')} ${ledger.closingBalance > 0 ? '(Dr - Due)' : ledger.closingBalance < 0 ? '(Cr - Advance)' : '(Settled)'}`}
             />
           )}
           <button
@@ -681,9 +696,9 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
               <div className="font-bold text-sm uppercase">M/s: {activeCustomer?.name || 'Customer'}</div>
             </div>
             <div className="text-right">
-              <div>DATE: <strong>{formatDate(getTodayIso())}</strong></div>
-              {(filterStartDate || filterEndDate) ? (
-                <div className="text-[11px]">Period: {filterStartDate ? formatDate(filterStartDate) : 'Opening'} to {filterEndDate ? formatDate(filterEndDate) : 'Today'}</div>
+              <div>DATE: <strong>{printedDateLabel}</strong></div>
+              {(startIso || endIso) ? (
+                <div className="text-[11px]">Period: {printedDateLabel}</div>
               ) : (
                 <div className="text-[11px]">Period: Complete Statement (All Transactions)</div>
               )}
@@ -899,17 +914,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                 ACCOUNT DETAILS
               </div>
               <div className="sp-ledger-date-range text-[13px] font-bold text-black mt-0.5">
-                {filterStartDate && filterEndDate ? (
-                  <span>{formatDate(filterStartDate)} To {formatDate(filterEndDate)}</span>
-                ) : filterStartDate ? (
-                  <span>From {formatDate(filterStartDate)} To Today</span>
-                ) : filterEndDate ? (
-                  <span>Up to {formatDate(filterEndDate)}</span>
-                ) : ledger.entries.length > 0 ? (
-                  <span>{formatDate(ledger.entries[0].date)} To {formatDate(getTodayIso())}</span>
-                ) : (
-                  <span>01-04-2026 To {formatDate(getTodayIso())}</span>
-                )}
+                <span>{printedDateLabel}</span>
               </div>
             </div>
           </div>
@@ -1318,17 +1323,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                 ACCOUNT DETAILS
               </div>
               <div className="sp-ledger-date-range text-[13px] font-bold text-black mt-0.5">
-                {filterStartDate && filterEndDate ? (
-                  <span>{formatDate(filterStartDate)} To {formatDate(filterEndDate)}</span>
-                ) : filterStartDate ? (
-                  <span>From {formatDate(filterStartDate)} To Today</span>
-                ) : filterEndDate ? (
-                  <span>Up to {formatDate(filterEndDate)}</span>
-                ) : ledger.entries.length > 0 ? (
-                  <span>{formatDate(ledger.entries[0].date)} To {formatDate(getTodayIso())}</span>
-                ) : (
-                  <span>01-04-2026 To {formatDate(getTodayIso())}</span>
-                )}
+                <span>{printedDateLabel}</span>
               </div>
             </div>
           </div>

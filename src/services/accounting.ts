@@ -165,14 +165,50 @@ export function getSaleProceedsLedger(filter?: DateFilterRange): {
       if (endIso && eDate > endIso) return false;
       return true;
     });
+
+    if (startIso) {
+      const hasObInFiltered = filteredEntries.some((e) => e.referenceType === 'Opening Balance');
+      const hasPriorActivity = entries.some((e) => toIsoDate(e.date) < startIso);
+      if (!hasObInFiltered && (hasPriorActivity || (periodOpeningBalance || 0) !== 0)) {
+        const priorBal = periodOpeningBalance || 0;
+        const isCr = priorBal > 0;
+        const isDr = priorBal < 0;
+        filteredEntries = [
+          {
+            id: `sp-ob-period-${targetCustomerId || 'all'}`,
+            date: startIso,
+            particulars: `Opening Balance (b/f as on ${formatDate(startIso)})`,
+            referenceType: 'Opening Balance',
+            debit: isDr ? Math.abs(priorBal) : null,
+            credit: isCr ? priorBal : null,
+            balance: priorBal,
+          },
+          ...filteredEntries,
+        ];
+      }
+    }
   }
 
   // Recalculate totals strictly from the applicable transactions in date range
-  const totalCredit = filteredEntries.reduce((sum, e) => sum + (e.credit || 0), 0);
-  const totalDebit = filteredEntries.reduce((sum, e) => sum + (e.debit || 0), 0);
-  const closingBalance = filteredEntries.length > 0
-    ? filteredEntries[filteredEntries.length - 1].balance
-    : (entries.length > 0 ? entries[entries.length - 1].balance : customerObSigned);
+  const periodTxEntries = filteredEntries.filter((e) => !e.id.startsWith('sp-ob-period-'));
+  const totalCredit = periodTxEntries.reduce((sum, e) => sum + (e.credit || 0), 0);
+  const totalDebit = periodTxEntries.reduce((sum, e) => sum + (e.debit || 0), 0);
+
+  let closingBalance: number;
+  if (filteredEntries.length > 0) {
+    closingBalance = filteredEntries[filteredEntries.length - 1].balance;
+  } else if (filter?.startDate || filter?.endDate) {
+    const endIso = filter.endDate ? toIsoDate(filter.endDate) : undefined;
+    let balUpToEnd = 0;
+    for (const e of entries) {
+      if (!endIso || toIsoDate(e.date) <= endIso) {
+        balUpToEnd = e.balance;
+      }
+    }
+    closingBalance = balUpToEnd;
+  } else {
+    closingBalance = entries.length > 0 ? entries[entries.length - 1].balance : customerObSigned;
+  }
 
   return {
     entries: filteredEntries,

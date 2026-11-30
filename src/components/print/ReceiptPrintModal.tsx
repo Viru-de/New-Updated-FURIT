@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { CompanyProfile, Receipt } from '../../types';
 import { db } from '../../services/db';
 import { getCustomerLedger } from '../../services/accounting';
-import { formatDate, formatCurrency, formatBillAmount, numberToWordsIndian, formatCompanySignature } from '../../utils/formatters';
+import { formatDate, formatCurrency, formatBillAmount, formatCompanySignature } from '../../utils/formatters';
 import { Printer, X, Building2, CheckCircle2 } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
+import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
 import { BillPaperSize, getLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import { getCustomerPrintContactLines, formatCustomerContactsInline } from '../../utils/customerContactUtils';
 
@@ -58,8 +59,6 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
   // Customer outstanding balance calculation
   const ledger = receipt.customerId ? getCustomerLedger(receipt.customerId) : null;
   const closingBalance = ledger?.closingBalance || 0;
-
-  const words = numberToWordsIndian(receipt.amount);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-2 sm:p-4 md:p-6 backdrop-blur-xs overflow-hidden">
@@ -209,9 +208,6 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                   <span className={`${pageSize === 'b7' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[11px] print:text-[12px]'} font-bold text-slate-600 print:text-black uppercase block`}>
                     Amount Received
                   </span>
-                  <div className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-[11px] print:text-[12px]'} italic text-slate-700 print:text-black font-medium print:font-semibold mt-0.5 leading-tight`}>
-                    {words}
-                  </div>
                 </div>
                 <div className="text-right">
                   <div className={`font-mono font-black text-slate-900 print:text-black ${pageSize === 'b7' ? 'text-base print:text-[17px]' : 'text-lg sm:text-xl'}`}>
@@ -222,7 +218,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             </div>
 
             {/* Balance Information */}
-            <div className={`border-t border-b border-slate-200 print:border-black/40 ${pageSize === 'b7' ? 'py-1 mb-2 text-[8px] print:text-[9.5px] space-y-1' : pageSize === 'b6' ? 'py-1.5 mb-2.5 text-[9.5px] print:text-[11px] space-y-1' : 'py-2.5 mb-4 text-xs print:text-[13.5px] space-y-1.5'}`}>
+            <div className={`border-t border-b border-slate-200 print:border-black/40 ${pageSize === 'b7' ? 'py-1 mb-1.5 text-[8px] print:text-[9.5px] space-y-1' : pageSize === 'b6' ? 'py-1.5 mb-2 text-[9.5px] print:text-[11px] space-y-1' : 'py-2.5 mb-3 text-xs print:text-[13.5px] space-y-1.5'}`}>
               <div className="flex justify-between">
                 <span className="text-slate-600 print:text-black font-medium print:font-semibold">Customer Current Balance:</span>
                 <span className="font-mono font-bold text-slate-900 print:text-black">
@@ -234,17 +230,26 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
               </div>
             </div>
 
-            {/* Signature Footer */}
-            <div className={`${pageSize === 'b7' ? 'mt-1.5 text-[8.5px] print:text-[9.5px]' : pageSize === 'b6' ? 'mt-2.5 text-[9.5px] print:text-[10.5px]' : 'mt-6 text-xs print:text-[12.5px]'} flex justify-between items-end`}>
-              <div className="text-center">
-                <div className={`${pageSize === 'b7' ? 'w-20' : 'w-28'} border-b border-slate-400 print:border-black mb-1`}></div>
-                <span className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-[10px] print:text-[11px]'} text-slate-500 print:text-black print:font-semibold`}>Customer Signature</span>
-              </div>
-              <div className="text-right">
-                <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9px] print:text-[10px]' : 'text-[11px] print:text-[12px]'}`}>
-                  {formatCompanySignature(currentProfile)}
+            {/* Amount in Words + Global Terms & Conditions */}
+            <div className="bill-bottom-footer" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+              <BillWordsAndTermsBlock
+                amount={receipt.amount}
+                pageSize={pageSize}
+                className={pageSize === 'b7' ? 'mb-1.5' : pageSize === 'b6' ? 'mb-2' : 'mb-3'}
+              />
+
+              {/* Signature Footer */}
+              <div className={`${pageSize === 'b7' ? 'mt-1.5 text-[8.5px] print:text-[9.5px]' : pageSize === 'b6' ? 'mt-2.5 text-[9.5px] print:text-[10.5px]' : 'mt-4 text-xs print:text-[12.5px]'} flex justify-between items-end`}>
+                <div className="text-center">
+                  <div className={`${pageSize === 'b7' ? 'w-20' : 'w-28'} border-b border-slate-400 print:border-black mb-1`}></div>
+                  <span className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-[10px] print:text-[11px]'} text-slate-500 print:text-black print:font-semibold`}>Customer Signature</span>
                 </div>
-                <div className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px] mt-2' : 'text-[10px] print:text-[11px] mt-4'} text-slate-500 print:text-black print:font-semibold`}>Authorized Signatory</div>
+                <div className="text-right">
+                  <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9px] print:text-[10px]' : 'text-[11px] print:text-[12px]'}`}>
+                    {formatCompanySignature(currentProfile)}
+                  </div>
+                  <div className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px] mt-2' : 'text-[10px] print:text-[11px] mt-4'} text-slate-500 print:text-black print:font-semibold`}>Authorized Signatory</div>
+                </div>
               </div>
             </div>
 

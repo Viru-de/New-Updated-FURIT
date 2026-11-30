@@ -33,6 +33,7 @@ export interface CompanyProfile {
   ifsc?: string;
   branch?: string;
   termsAndConditions?: string;
+  enableTermsOnAllBills?: boolean;
   footerText?: string;
   signatureTitle?: string;
   softwareDevelopedBy?: string;
@@ -404,6 +405,8 @@ export interface GeneralSettings {
   defaultCrateWeightKg: number;
   allowManualAmounts: boolean;
   defaultPaymentMode: string;
+  enableTermsOnAllBills?: boolean;
+  globalTermsAndConditions?: string;
 }
 
 export interface TrashItem {

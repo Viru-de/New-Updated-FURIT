@@ -26,6 +26,12 @@ import { HfcLogoExportModal } from '../modals/HfcLogoExportModal';
 
 export const CompanyBillProfilesView: React.FC = () => {
   const [profiles, setProfiles] = useState<CompanyProfile[]>(db.getCompanyProfiles());
+  const initialGlobalTerms = db.getGlobalTermsConfig();
+  const [enableTermsOnAllBills, setEnableTermsOnAllBills] = useState<boolean>(
+    initialGlobalTerms.enabled
+  );
+  const [globalTerms, setGlobalTerms] = useState<string>(initialGlobalTerms.terms);
+  const [termsSavedToast, setTermsSavedToast] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isHfcLogoModalOpen, setIsHfcLogoModalOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState<CompanyProfile | null>(null);
@@ -70,11 +76,27 @@ export const CompanyBillProfilesView: React.FC = () => {
 
   const refreshList = () => {
     setProfiles(db.getCompanyProfiles());
+    const cfg = db.getGlobalTermsConfig();
+    setEnableTermsOnAllBills(cfg.enabled);
+    setGlobalTerms(cfg.terms);
   };
 
   React.useEffect(() => {
     return db.subscribe(refreshList);
   }, []);
+
+  const handleToggleEnableTerms = (checked: boolean) => {
+    setEnableTermsOnAllBills(checked);
+    db.saveGlobalTermsConfig({ enabled: checked, terms: globalTerms });
+    setTermsSavedToast(true);
+    setTimeout(() => setTermsSavedToast(false), 1800);
+  };
+
+  const handleSaveGlobalTerms = (nextTerms: string = globalTerms, nextEnabled: boolean = enableTermsOnAllBills) => {
+    db.saveGlobalTermsConfig({ enabled: nextEnabled, terms: nextTerms });
+    setTermsSavedToast(true);
+    setTimeout(() => setTermsSavedToast(false), 1800);
+  };
 
   const openAdd = () => {
     setEditingProfile(null);
@@ -185,7 +207,8 @@ export const CompanyBillProfilesView: React.FC = () => {
       accountNumber: accountNumber.trim() || undefined,
       ifsc: ifsc.trim() || undefined,
       branch: branch.trim() || undefined,
-      termsAndConditions: terms.trim() || undefined,
+      termsAndConditions: terms.replace(/\r\n/g, '\n') || undefined,
+      enableTermsOnAllBills,
       footerText: footerText.trim() || undefined,
       signatureTitle: signatureTitle.trim() || undefined,
       logo,
@@ -251,6 +274,76 @@ export const CompanyBillProfilesView: React.FC = () => {
           >
             <Plus className="h-4 w-4" /> + Add Billing Profile
           </button>
+        </div>
+      </div>
+
+      {/* Global Terms & Conditions Setting (Controls all bill types & paper formats) */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+              <FileText className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Bill Terms &amp; Conditions (Global Setting)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Manage Terms &amp; Conditions centrally for Cash Sale, Credit Sale, Group Sale, Sale Proceeds, Receipts, and Invoices across all paper formats.
+              </p>
+            </div>
+          </div>
+
+          <label
+            htmlFor="enableTermsOnAllBills"
+            className="inline-flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 cursor-pointer shrink-0 select-none"
+          >
+            <input
+              type="checkbox"
+              id="enableTermsOnAllBills"
+              checked={enableTermsOnAllBills}
+              onChange={(e) => handleToggleEnableTerms(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+            />
+            <span>Enable Terms &amp; Conditions on All Bills</span>
+          </label>
+        </div>
+
+        <div className="mt-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="globalTermsAndConditions"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
+              Terms &amp; Conditions
+            </label>
+            {termsSavedToast && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Saved
+              </span>
+            )}
+          </div>
+          <textarea
+            id="globalTermsAndConditions"
+            rows={4}
+            value={globalTerms}
+            onChange={(e) => setGlobalTerms(e.target.value)}
+            onBlur={() => handleSaveGlobalTerms(globalTerms, enableTermsOnAllBills)}
+            placeholder={'Payment within 7 days.\nGoods once sold will not be returned.\nSubject to Bhilai jurisdiction.'}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white leading-relaxed"
+          />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Line breaks and order entered here are preserved exactly on printed bills and PDF downloads.
+            </p>
+            <button
+              type="button"
+              onClick={() => handleSaveGlobalTerms(globalTerms, enableTermsOnAllBills)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer shadow-2xs shrink-0"
+            >
+              Save Terms &amp; Conditions
+            </button>
+          </div>
         </div>
       </div>
 
@@ -732,11 +825,22 @@ export const CompanyBillProfilesView: React.FC = () => {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Terms & Conditions
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Terms &amp; Conditions
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={enableTermsOnAllBills}
+                      onChange={(e) => handleToggleEnableTerms(e.target.checked)}
+                      className="rounded text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span>Enable Terms &amp; Conditions on All Bills</span>
+                  </label>
+                </div>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={terms}
                   onChange={(e) => setTerms(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"

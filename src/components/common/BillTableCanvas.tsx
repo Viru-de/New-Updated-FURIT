@@ -1,6 +1,6 @@
 import React from 'react';
 import { CompanyProfile, CrateMovementItem } from '../../types';
-import { formatDate, formatBillAmount, numberToWordsIndian, formatCompanySignature, formatCleanBillNumber } from '../../utils/formatters';
+import { formatDate, formatBillAmount, formatCompanySignature, formatCleanBillNumber } from '../../utils/formatters';
 import {
   BillingLineItem,
   formatBillQtyWithUnit,
@@ -11,6 +11,7 @@ import {
 } from '../../utils/billingCalculations';
 import { db } from '../../services/db';
 import { PrintBusinessHeader } from './PrintBusinessHeader';
+import { BillWordsAndTermsBlock } from './BillWordsAndTermsBlock';
 import { BillPaperSize } from '../../utils/pdfAndShareEngine';
 import { formatBillCrateMovementText } from '../../utils/shortPrintUtils';
 
@@ -92,7 +93,6 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
     passedTotalBalance !== undefined
       ? passedTotalBalance
       : (oldBalance !== undefined ? Math.round((netTotal + oldBalance - numCashReceipt) * 100) / 100 : netTotal);
-  const words = numberToWordsIndian(netTotal);
 
   // Balance Crate calculation
   const crateSummary = calculateSaleCrateSummary(items, crateOut, crateIn, crateWeightKg);
@@ -639,11 +639,9 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
       className="bill-bottom-footer"
       style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
     >
-      <div className={`${isB7 ? 'mt-1.5 pt-1' : isB6 || isA5 ? 'mt-0.5 pt-0.5' : 'mt-1.5 pt-1'} flex justify-between items-end ${isB7 ? 'text-[8px] print:text-[8.5px]' : isB6 ? 'text-[9.5px] print:text-[10.5px]' : isA5 ? 'text-[9.5px] print:text-[9.5px]' : 'text-xs print:text-[12px]'} border-t border-slate-100 print:border-none text-slate-950 dark:text-slate-950 print:text-black`}>
-        <div className="font-bold italic max-w-[60%] leading-tight text-slate-950 dark:text-slate-950 print:text-black">
-          {words}
-        </div>
-        <div className="text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black">
+      <div className={`${isB7 ? 'mt-1 pt-0.5' : isB6 || isA5 ? 'mt-0.5 pt-0.5' : 'mt-1.5 pt-1'} border-t border-slate-100 print:border-none text-slate-950 dark:text-slate-950 print:text-black`}>
+        <BillWordsAndTermsBlock amount={netTotal} pageSize={pageSize} />
+        <div className={`${isB7 ? 'mt-1 text-[8px] print:text-[8.5px]' : isB6 ? 'mt-1 text-[9.5px] print:text-[10.5px]' : isA5 ? 'mt-1 text-[9.5px] print:text-[9.5px]' : 'mt-1.5 text-xs print:text-[12px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
           <div>{formatCompanySignature(currentProfile)}</div>
         </div>
       </div>

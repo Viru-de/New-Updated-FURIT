@@ -287,12 +287,13 @@ export const CrateAdjustmentPrintModal: React.FC<
                 "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif",
             }}
           >
-            {/* Centered HKC Company Header (No Logo) */}
-            <div className="crate-adj-business-header text-center border-b border-black pb-1.5 mb-2 pt-0">
+            {/* Centered HKC Company Header (No Logo, Compact Sizing) */}
+            <div className={`crate-adj-business-header text-center border-b border-black ${pageSize === 'b7' ? 'pb-0.5 mb-1' : 'pb-1 mb-1.5'} pt-0`}>
               <PrintBusinessHeader
                 profile={currentProfile}
                 variant="ledger-centered"
                 paperSize={pageSize}
+                compactCrateAdjustment={true}
                 className="border-b-0 pb-0 mb-0 pt-0"
               />
             </div>

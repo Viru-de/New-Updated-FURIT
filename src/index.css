@@ -948,6 +948,49 @@ input.no-spinners {
   padding-top: 2px !important;
 }
 
+/* Compact company header font sizing strictly for B7 Bills and Crate Return/Adjustment individual print */
+[data-paper-size="b7"] .print-business-header--bill .print-business-short-name,
+[data-pdf-export="true"][data-paper-size="b7"] .print-business-header--bill .print-business-short-name,
+[data-pdf-export="true"] [data-paper-size="b7"] .print-business-header--bill .print-business-short-name {
+  font-size: 9.5px !important;
+  line-height: 1.12 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+[data-paper-size="b7"] .print-business-header--bill h1,
+[data-pdf-export="true"][data-paper-size="b7"] .print-business-header--bill h1,
+[data-pdf-export="true"] [data-paper-size="b7"] .print-business-header--bill h1 {
+  font-size: 9.5px !important;
+  line-height: 1.08 !important;
+}
+
+#crate-adjustment-print-area .print-business-header--crate-adj-compact .print-business-short-name,
+[data-pdf-export="true"]#crate-adjustment-print-area .print-business-header--crate-adj-compact .print-business-short-name {
+  font-size: 12.5px !important;
+  line-height: 1.12 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+#crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name,
+[data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name {
+  font-size: 14px !important;
+}
+#crate-adjustment-print-area[data-paper-size="b6"] .print-business-header--crate-adj-compact .print-business-short-name,
+[data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="b6"] .print-business-header--crate-adj-compact .print-business-short-name {
+  font-size: 11px !important;
+}
+#crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name,
+[data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name {
+  font-size: 9.5px !important;
+}
+
+/* Preserve exact line breaks for Terms & Conditions across preview and PDF exports */
+.bill-terms-line {
+  white-space: pre-wrap !important;
+  overflow-wrap: break-word !important;
+}
+
 /* Standardized uniform font family, bold inside text & readable scaled sizing across Sale Proceeds & Customer Ledger (PDF export & canvas) */
 .sp-ledger-uniform-font,
 .sp-ledger-uniform-font *,
@@ -3310,6 +3353,25 @@ input.no-spinners {
     padding-top: 2px !important;
   }
 
+  /* Compact company header sizing strictly for B7 Bills in browser print */
+  [data-paper-size="b7"] .print-business-header--bill .print-business-short-name,
+  #erp-isolated-print-mount [data-paper-size="b7"] .print-business-header--bill .print-business-short-name {
+    font-size: 9.5px !important;
+    line-height: 1.12 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  [data-paper-size="b7"] .print-business-header--bill h1,
+  #erp-isolated-print-mount [data-paper-size="b7"] .print-business-header--bill h1 {
+    font-size: 9.5px !important;
+    line-height: 1.08 !important;
+  }
+  .bill-terms-line,
+  #erp-isolated-print-mount .bill-terms-line {
+    white-space: pre-wrap !important;
+    overflow-wrap: break-word !important;
+  }
+
   /* Standardized uniform font family, bold inside text & scaled readable print typography across Sale Proceeds & Customer Ledger (Detailed + Short) */
   .sp-ledger-uniform-font,
   .sp-ledger-uniform-font *,
@@ -4109,9 +4171,29 @@ input.no-spinners {
   #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-business-header {
     border-bottom: 1.5px solid #000000 !important;
     padding-top: 0 !important;
-    padding-bottom: 6px !important;
-    margin-bottom: 8px !important;
+    padding-bottom: 4px !important;
+    margin-bottom: 6px !important;
     background: transparent !important;
+  }
+
+  #crate-adjustment-print-area .print-business-header--crate-adj-compact .print-business-short-name,
+  #erp-isolated-print-mount #crate-adjustment-print-area .print-business-header--crate-adj-compact .print-business-short-name {
+    font-size: 12.5px !important;
+    line-height: 1.12 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  #crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name,
+  #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name {
+    font-size: 14px !important;
+  }
+  #crate-adjustment-print-area[data-paper-size="b6"] .print-business-header--crate-adj-compact .print-business-short-name,
+  #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="b6"] .print-business-header--crate-adj-compact .print-business-short-name {
+    font-size: 11px !important;
+  }
+  #crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name,
+  #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name {
+    font-size: 9.5px !important;
   }
 
   #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-title-band,
