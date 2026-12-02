@@ -852,16 +852,42 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
         id="sale-proceeds-screen-table"
         className="rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden"
       >
+        {/* Printable Traditional Mandi Statement Header (matches Customer Ledger print header) */}
+        <div className="hidden print:block px-3 pt-1 pb-1.5 text-center mb-1">
+          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" />
+          <div className="my-1 text-xs font-bold uppercase tracking-widest border-b border-t border-black py-0.5 inline-block">
+            SALE PROCEEDS LEDGER STATEMENT
+          </div>
+          <div className="flex justify-between items-start text-xs mt-1.5 text-left pt-1">
+            <div>
+              <div className="font-bold text-sm uppercase">
+                M/s: {resolvedPrintCustomer ? resolvedPrintCustomer.name || 'Customer' : 'All Customers'}
+              </div>
+            </div>
+            <div className="text-right">
+              <div>DATE: <strong>{printedDateLabel}</strong></div>
+              {(startIso || endIso) ? (
+                <div className="text-[11px]">Period: {printedDateLabel}</div>
+              ) : (
+                <div className="text-[11px]">Period: Complete Statement (All Transactions)</div>
+              )}
+              <div className="mt-1 font-bold">
+                Closing Balance: <strong>{formatCurrency(ledger.closingBalance)}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse bg-white dark:bg-slate-900">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-100 text-[11px] print:text-[13.5px] font-bold print:font-extrabold uppercase tracking-wider text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-                <th className="px-5 py-3.5 w-32 text-slate-800 dark:text-slate-100 font-bold print:font-extrabold">Date</th>
-                <th className="px-5 py-3.5 text-slate-800 dark:text-slate-100 font-bold print:font-extrabold">Particulars</th>
-                <th className="px-5 py-3.5 text-right w-36 text-slate-800 dark:text-slate-100 font-bold print:font-extrabold">Debit (Dr)</th>
-                <th className="px-5 py-3.5 text-right w-36 text-slate-800 dark:text-slate-100 font-bold print:font-extrabold">Credit (Cr)</th>
-                <th className="px-5 py-3.5 text-right w-44 text-slate-800 dark:text-slate-100 font-bold print:font-extrabold">Balance (₹)</th>
-                <th className="px-4 py-3.5 text-center w-24 text-slate-800 dark:text-slate-100 font-bold no-print">Actions</th>
+                <th className="px-3 py-3 print:px-2 print:py-2 w-24 print:w-[94px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold whitespace-nowrap">Date</th>
+                <th className="px-3.5 py-3 print:px-2.5 print:py-2 min-w-[260px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold">Particulars / Transaction</th>
+                <th className="px-3 py-3 print:px-2 print:py-2 text-right w-24 print:w-[104px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold whitespace-nowrap">Debit (Dr)</th>
+                <th className="px-3 py-3 print:px-2 print:py-2 text-right w-24 print:w-[104px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold whitespace-nowrap">Credit (Cr)</th>
+                <th className="px-3 py-3 print:px-2 print:py-2 text-right w-28 print:w-[116px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold whitespace-nowrap">Balance (₹)</th>
+                <th className="px-3 py-3 text-center w-20 text-slate-800 dark:text-slate-100 font-bold no-print whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -876,7 +902,36 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
               ) : (
                 ledger.entries.map((entry) => {
                   const isOb = entry.referenceType === 'Opening Balance';
-                  const details = getSaleProceedsDetails(entry);
+                  let sp: SaleProceeds | undefined;
+                  if (entry.referenceId) sp = saleProceedsMap.get(entry.referenceId);
+                  if (!sp && entry.id) sp = saleProceedsMap.get(entry.id);
+                  if (!sp && entry.referenceNo) sp = saleProceedsMap.get(entry.referenceNo.trim().toLowerCase());
+                  if (!sp && entry.particulars) sp = saleProceedsMap.get(entry.particulars.trim().toLowerCase());
+
+                  const cleanPrintParticulars = stripLedgerCrateInOut(entry.particulars) || entry.particulars;
+                  const entryNotes = entry.notes || sp?.notes || '';
+                  const cleanPrintNotes = entryNotes ? stripLedgerCrateInOut(entryNotes) : '';
+                  const screenItems =
+                    sp?.items && sp.items.length > 0
+                      ? sp.items.map((it) => ({
+                          name: it.fruitName,
+                          qty: it.quantity,
+                          unit: it.unit || 'Box',
+                          weight: it.weight ?? it.kg,
+                          rate: it.rate,
+                        }))
+                      : (entry.subDetails?.items || []).map((it) => ({
+                          name: it.name,
+                          qty: it.qty,
+                          unit: it.unit || 'Box',
+                          weight: undefined as number | undefined,
+                          rate: it.rate,
+                        }));
+                  const screenExpenses =
+                    sp?.expenses && sp.expenses.length > 0
+                      ? sp.expenses
+                      : entry.subDetails?.expenses || [];
+
                   return (
                     <tr
                       key={entry.id}
@@ -884,37 +939,75 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                         isOb ? 'bg-amber-50/40 font-medium print:font-bold dark:bg-amber-950/30' : ''
                       }`}
                     >
-                      <td className="px-5 py-3 font-mono-numbers text-xs print:text-[13px] print:font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      <td className="px-3 py-3 print:px-2 print:py-2 font-mono-numbers text-xs print:text-[13px] print:font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap align-top tabular-nums">
                         {formatDate(entry.date)}
                       </td>
-                      <td className="px-5 py-3 text-slate-900 dark:text-slate-100">
-                        <div className={`font-semibold print:font-bold text-xs sm:text-sm print:text-[13px] ${isOb ? 'text-amber-900 dark:text-amber-300 font-bold' : 'text-slate-900 dark:text-slate-100'}`}>
+                      <td className="px-3.5 py-3 print:px-2.5 print:py-2 text-slate-900 dark:text-slate-100 align-top min-w-[260px]">
+                        <div
+                          className={`font-bold text-sm sm:text-[15px] print:text-[13px] tracking-tight leading-snug ${
+                            !isOb && entry.particulars.length <= 32 ? 'whitespace-nowrap' : ''
+                          } ${isOb ? 'text-amber-900 dark:text-amber-200 font-bold' : 'text-slate-950 dark:text-slate-100'}`}
+                        >
                           <span className="print:hidden">{entry.particulars}</span>
-                          <span className="hidden print:inline">{stripLedgerCrateInOut(entry.particulars) || entry.particulars}</span>
+                          <span className="hidden print:inline">{cleanPrintParticulars}</span>
+                          {!isOb && !resolvedPrintCustomer && (sp?.customerName || entry.customerName) && (
+                            <span className="ml-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 print:text-black">
+                              ({sp?.customerName || entry.customerName})
+                            </span>
+                          )}
                         </div>
-                        {!isOb && (
-                          <div className="text-[11px] print:text-[13px] font-semibold print:font-bold text-slate-700 dark:text-slate-300 print:text-black mt-0.5 whitespace-nowrap">
-                            <span>Qty: {details.qty}</span>
-                            <span className="mx-1.5 opacity-60">|</span>
-                            <span>Weight: {details.weight > 0 ? `${details.weight} Kg` : '0 Kg'}</span>
-                            <span className="mx-1.5 opacity-60">|</span>
-                            <span>Total: {formatCurrency(details.total)}</span>
+                        {!isOb && screenItems.length > 0 ? (
+                          <div className="mt-1 space-y-0.5 print:space-y-0.5">
+                            {screenItems.map((it, itemIdx) => (
+                              <div
+                                key={itemIdx}
+                                className="text-xs sm:text-[13px] print:text-[13px] font-medium print:font-bold text-slate-800 dark:text-slate-200 leading-snug break-words"
+                              >
+                                <span className="font-semibold print:font-bold text-slate-900 dark:text-slate-100">{it.name}</span>{' '}
+                                <span className="whitespace-nowrap">
+                                  <span className="text-slate-400 dark:text-slate-500 mr-1">—</span>
+                                  <span className="font-mono-numbers print:font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                                    {it.qty} {it.unit}
+                                    {it.weight && Number(it.weight) > 0 ? ` (${it.weight}kg)` : ''} / ₹{it.rate}
+                                  </span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : !isOb && sp && (sp.quantity > 0 || sp.rate > 0) ? (
+                          <div className="mt-1 text-xs sm:text-[13px] print:text-[13px] font-medium print:font-bold text-slate-800 dark:text-slate-200 leading-snug">
+                            <span className="font-mono-numbers print:font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                              {sp.quantity} {sp.unit || 'Crate'}
+                              {(sp.weight ?? sp.kg) ? ` (${sp.weight ?? sp.kg}kg)` : ''} / ₹{sp.rate}
+                            </span>
+                          </div>
+                        ) : null}
+                        {!isOb && screenExpenses.length > 0 && (
+                          <div className="mt-1 text-xs sm:text-[12.5px] print:text-[13px] font-medium print:font-bold text-slate-700 dark:text-slate-300 leading-snug">
+                            <span className="font-semibold print:font-bold text-rose-700 dark:text-rose-400">Expenses:</span>{' '}
+                            {screenExpenses.map((e) => `${e.name} ₹${e.amount}`).join(' · ')}
+                          </div>
+                        )}
+                        {entryNotes && (
+                          <div className="mt-1 text-xs print:text-[13px] print:font-bold text-slate-600 dark:text-slate-400 italic">
+                            <span className="print:hidden">Note: {entryNotes}</span>
+                            {cleanPrintNotes && <span className="hidden print:inline">Note: {cleanPrintNotes}</span>}
                           </div>
                         )}
                       </td>
                       {/* Debit cell - blank if null */}
-                      <td className="px-5 py-3 text-right font-mono-numbers text-xs sm:text-sm print:text-[13px] text-rose-600 dark:text-rose-400 font-semibold print:font-bold whitespace-nowrap">
+                      <td className="px-3 py-3 print:px-2 print:py-2 text-right font-mono-numbers text-xs sm:text-sm print:text-[13px] text-rose-600 dark:text-rose-400 font-semibold print:font-bold whitespace-nowrap align-top">
                         {entry.debit !== null ? formatCurrency(entry.debit) : ''}
                       </td>
                       {/* Credit cell - blank if null */}
-                      <td className="px-5 py-3 text-right font-mono-numbers text-xs sm:text-sm print:text-[13px] text-emerald-600 dark:text-emerald-400 font-semibold print:font-bold whitespace-nowrap">
+                      <td className="px-3 py-3 print:px-2 print:py-2 text-right font-mono-numbers text-xs sm:text-sm print:text-[13px] text-emerald-600 dark:text-emerald-400 font-semibold print:font-bold whitespace-nowrap align-top">
                         {entry.credit !== null ? formatCurrency(entry.credit) : ''}
                       </td>
                       {/* Balance cell */}
-                      <td className="px-5 py-3 text-right font-mono-numbers text-xs sm:text-sm print:text-[13px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                      <td className="px-3 py-3 print:px-2 print:py-2 text-right font-mono-numbers text-xs sm:text-sm print:text-[13px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap align-top">
                         {formatCurrency(entry.balance)}
                       </td>
-                      <td className="px-4 py-3 text-center no-print whitespace-nowrap">
+                      <td className="px-3 py-3 text-center no-print whitespace-nowrap align-top">
                         <button
                           type="button"
                           onClick={() => handleEditEntry(entry)}
@@ -932,26 +1025,51 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-slate-300 bg-slate-100 font-bold print:font-extrabold dark:border-slate-700 dark:bg-slate-800">
-                <td colSpan={2} className="px-5 py-3.5 text-xs print:text-[13.5px] uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                  Total & Closing Balance
+                <td colSpan={2} className="px-3.5 py-3 print:px-2 print:py-2 text-xs print:text-[13.5px] uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                  Total Debits & Credits
                 </td>
-                <td className="px-5 py-3.5 text-right font-mono-numbers text-sm print:text-[13.5px] text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                <td className="px-3 py-3 print:px-2 print:py-2 text-right font-mono-numbers text-sm print:text-[13.5px] text-rose-600 dark:text-rose-400 whitespace-nowrap tabular-nums">
                   {ledger.totalDebit > 0 ? formatCurrency(ledger.totalDebit) : ''}
                 </td>
-                <td className="px-5 py-3.5 text-right font-mono-numbers text-sm print:text-[13.5px] text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                <td className="px-3 py-3 print:px-2 print:py-2 text-right font-mono-numbers text-sm print:text-[13.5px] text-emerald-600 dark:text-emerald-400 whitespace-nowrap tabular-nums">
                   {ledger.totalCredit > 0 ? formatCurrency(ledger.totalCredit) : ''}
                 </td>
-                <td className="px-5 py-3.5 text-right font-mono-numbers text-base print:text-[15px] text-emerald-700 dark:text-emerald-300 font-extrabold print:font-black whitespace-nowrap">
+                <td className="px-3 py-3 print:px-2 print:py-2 text-right font-mono-numbers text-base print:text-[15px] text-emerald-700 dark:text-emerald-300 font-extrabold print:font-black whitespace-nowrap tabular-nums">
                   {formatCurrency(ledger.closingBalance)}
                 </td>
                 <td className="no-print"></td>
+              </tr>
+              <tr className="hidden print:table-row ledger-closing-meta-row bg-white text-black">
+                <td colSpan={5} className="ledger-closing-meta-cell px-2 pt-2 pb-1 bg-white text-black">
+                  <div className="flex justify-end items-baseline gap-6 pb-1.5">
+                    <span className="sp-closing-label text-[14.5px] font-extrabold uppercase tracking-wide text-black">
+                      CLOSING BALANCE :
+                    </span>
+                    <span className="sp-closing-value text-[16px] font-black text-black whitespace-nowrap tabular-nums">
+                      {Math.abs(ledger.closingBalance).toFixed(2)} {ledger.closingBalance < 0 ? 'Dr' : ledger.closingBalance > 0 ? 'Cr' : ''}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-end text-[10.5px] border-t border-black pt-1.5">
+                    <div className="text-[10.5px] font-medium text-black">
+                      Software Developed by: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[10.5px] font-bold uppercase text-black">
+                        {formatCompanySignature(currentProfile)}
+                      </div>
+                      <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
+                        AUTHORISED SIGNATURE
+                      </div>
+                    </div>
+                  </div>
+                </td>
               </tr>
             </tfoot>
           </table>
         </div>
 
-        {/* Bottom Closing Balance Banner */}
-        <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 bg-emerald-50/70 erp-dark-panel px-6 py-4">
+        {/* Bottom Closing Balance Banner (On-screen) */}
+        <div className="no-print flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 bg-emerald-50/70 erp-dark-panel px-6 py-4">
           <div>
             <div className="text-xs font-medium text-emerald-950 dark:text-emerald-100">
               {selectedCustomer ? (
@@ -962,12 +1080,12 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
             </div>
             {/* Crate Balance Information */}
             <div className="mt-2 text-xs">
-              <div className="font-bold text-slate-900 dark:text-white print:text-black">
+              <div className="font-bold text-slate-900 dark:text-white">
                 Balance Crate: {crateSummary.balanceCrate}
               </div>
               {crateSummary.typeBalances.map((tb, idx) => (
-                <div key={idx} className="font-bold text-slate-800 dark:text-slate-200 print:text-black">
-                  {tb.crateName}: {tb.issued}<span className="print:hidden"> Out</span> ({tb.balance} Bal)
+                <div key={idx} className="font-bold text-slate-800 dark:text-slate-200">
+                  {tb.crateName}: {tb.issued} Out ({tb.balance} Bal)
                 </div>
               ))}
             </div>
@@ -982,13 +1100,10 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
           </div>
         </div>
 
-        {/* Software attribution & Signatory */}
-        <div className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 print:border-black flex justify-between items-center text-xs">
-          <div className="text-[8px] sm:text-[8.5px] text-left text-slate-500 dark:text-slate-400 print:text-black font-mono">
+        {/* Software attribution (On-screen) */}
+        <div className="no-print p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
+          <div className="text-[8px] sm:text-[8.5px] text-left text-slate-500 dark:text-slate-400 font-mono">
             Software Developed by: {defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
-          </div>
-          <div className="hidden print:block text-right font-bold uppercase text-[11px]">
-            {formatCompanySignature(defaultProfile)}
           </div>
         </div>
       </div>
@@ -1090,9 +1205,16 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                           </span>
                         ) : (
                           <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black">
-                            <span className="font-bold text-black whitespace-nowrap">
-                              {cleanPrimaryRef}
-                            </span>
+                            <div className="flex flex-wrap items-baseline gap-1.5">
+                              <span className="font-bold text-black whitespace-nowrap">
+                                {cleanPrimaryRef}
+                              </span>
+                              {!resolvedPrintCustomer && (sp?.customerName || entry.customerName) && (
+                                <span className="font-bold text-black">
+                                  ({sp?.customerName || entry.customerName})
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-baseline gap-2.5 shrink-0 font-bold text-black tabular-nums">
                               {cleanAccountRef && (
                                 <span className="uppercase font-bold whitespace-nowrap">
@@ -1125,7 +1247,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
             <tfoot>
               <tr className="sp-short-total-row border-t border-black text-[13.5px] bg-white text-black">
                 <td colSpan={2} className="pt-1.5 pb-0.5 px-2 text-left text-[13.5px] font-extrabold text-black align-top">
-                  Crate Balance: {crateSummary.balanceCrate}
+                  <div>Crate Balance: {crateSummary.balanceCrate}</div>
                 </td>
                 <td className="pt-1.5 pb-0.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums align-top">
                   {ledger.totalDebit > 0 ? Number(ledger.totalDebit).toFixed(2) : ''}
@@ -1161,6 +1283,14 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                     <div className="text-[10.5px] font-medium text-black">
                       Software Developed By: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
                     </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[10.5px] font-bold uppercase text-black">
+                        {formatCompanySignature(currentProfile)}
+                      </div>
+                      <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
+                        AUTHORISED SIGNATURE
+                      </div>
+                    </div>
                   </div>
                 </td>
               </tr>
@@ -1178,7 +1308,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
         </div>
       </div>
 
-      {/* Printable Account Detail Statement Layout for Sale Proceeds Ledger (Matches reference ledger print format) */}
+      {/* Printable Account Detail Statement Layout for Sale Proceeds Ledger (Matches Customer Ledger Detailed Print format) */}
       <div
         id="sale-proceeds-print-area"
         data-theme-isolated="true"
@@ -1226,18 +1356,18 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
               <col style={{ width: '116px' }} />
             </colgroup>
             <thead>
-              <tr className="border-0 bg-white text-[13.5px] font-extrabold uppercase tracking-wider text-black">
-                <th className="py-2 px-2 text-left border-t border-b border-black border-r border-r-slate-300 whitespace-nowrap">DATE</th>
-                <th className="py-2 px-2.5 text-left border-t border-b border-black border-r border-r-slate-300">PARTICULARS</th>
-                <th className="py-2 px-2 text-right border-t border-b border-black border-r border-r-slate-300 whitespace-nowrap">DEBIT</th>
-                <th className="py-2 px-2 text-right border-t border-b border-black border-r border-r-slate-300 whitespace-nowrap">CREDIT</th>
-                <th className="py-2 px-2 text-right border-t border-b border-black whitespace-nowrap">BALANCE</th>
+              <tr className="border-t border-b border-black bg-white text-[13.5px] font-extrabold uppercase tracking-wider text-black">
+                <th className="py-2 px-2 text-left border-r border-black/35 whitespace-nowrap box-border">DATE</th>
+                <th className="py-2 px-2.5 text-left border-r border-black/35 box-border">PARTICULARS</th>
+                <th className="py-2 px-2 text-right border-r border-black/35 whitespace-nowrap box-border">DEBIT</th>
+                <th className="py-2 px-2 text-right border-r border-black/35 whitespace-nowrap box-border">CREDIT</th>
+                <th className="py-2 px-2 text-right whitespace-nowrap box-border">BALANCE</th>
               </tr>
             </thead>
             <tbody className="bg-white text-black">
               {ledger.entries.length === 0 ? (
-                <tr className="border-0">
-                  <td colSpan={5} className="py-8 text-center text-[13px] font-bold text-black border-b border-slate-300">
+                <tr className="border-b border-black/35">
+                  <td colSpan={5} className="py-8 text-center text-[13px] font-bold text-black">
                     No transactions found in this period.
                   </td>
                 </tr>
@@ -1250,22 +1380,59 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                   if (!sp && entry.referenceNo) sp = saleProceedsMap.get(entry.referenceNo.trim().toLowerCase());
                   if (!sp && entry.particulars) sp = saleProceedsMap.get(entry.particulars.trim().toLowerCase());
 
-                  const rawNo = stripLedgerCrateInOut(entry.referenceNo || entry.particulars || '');
-                  const numMatch = rawNo.match(/\d+/);
-                  const formattedNo = numMatch ? numMatch[0].padStart(3, '0') : '001';
-
-                  const items = sp?.items && sp.items.length > 0
-                    ? sp.items
-                    : (entry.subDetails?.items || []);
-
-                  const expenses = sp?.expenses && sp.expenses.length > 0
-                    ? sp.expenses
-                    : (entry.subDetails?.expenses || []);
-
                   const details = getSaleProceedsDetails(entry);
+                  const shortInfo = formatSaleProceedShortParticulars(entry, sp, details.qty);
+                  const cleanPrimaryRef = stripLedgerCrateInOut(shortInfo.primaryRef);
+                  const cleanAccountRef = stripLedgerCrateInOut(shortInfo.accountRef);
                   const topWeight = sp?.weight !== undefined && sp.weight !== null ? sp.weight : sp?.kg;
 
-                  const totalExpenseSum = sp?.totalExpense ?? expenses.reduce((s: number, e: any) => s + (Number(e.amount) || 0), 0);
+                  const rawItems: Array<{
+                    name: string;
+                    qty: number;
+                    unit: string;
+                    weight?: number;
+                    rate: number;
+                    amount: number;
+                  }> = [];
+
+                  if (sp?.items && sp.items.length > 0) {
+                    for (const it of sp.items) {
+                      rawItems.push({
+                        name: it.fruitName,
+                        qty: it.quantity,
+                        unit: it.unit || 'Box',
+                        weight: it.weight ?? it.kg ?? (sp.items.length === 1 && topWeight ? topWeight : undefined),
+                        rate: it.rate,
+                        amount: it.amount,
+                      });
+                    }
+                  } else if (entry.subDetails?.items && entry.subDetails.items.length > 0) {
+                    for (const it of entry.subDetails.items) {
+                      rawItems.push({
+                        name: it.name,
+                        qty: it.qty,
+                        unit: it.unit || 'Box',
+                        weight: entry.subDetails.items.length === 1 && topWeight ? topWeight : undefined,
+                        rate: it.rate,
+                        amount: it.amount,
+                      });
+                    }
+                  }
+
+                  const txQty =
+                    rawItems.length > 0
+                      ? Math.round(rawItems.reduce((s, it) => s + (Number(it.qty) || 0), 0) * 1000) / 1000
+                      : sp
+                      ? sp.quantity
+                      : entry.subDetails?.qty || 0;
+
+                  const txExpenses =
+                    sp?.expenses && sp.expenses.length > 0
+                      ? sp.expenses
+                      : entry.subDetails?.expenses || [];
+
+                  const totalExpenseSum =
+                    sp?.totalExpense ?? txExpenses.reduce((s: number, e: any) => s + (Number(e.amount) || 0), 0);
 
                   const debitVal = entry.debit !== null && entry.debit !== undefined && entry.debit > 0 ? Number(entry.debit).toFixed(2) : '';
                   const creditVal = entry.credit !== null && entry.credit !== undefined && entry.credit > 0 ? Number(entry.credit).toFixed(2) : '';
@@ -1275,13 +1442,13 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                   // Keep every normal transaction together as an unbroken block; chunk only if >24 items (exceeds one full A4 page)
                   const ITEM_CHUNK_LIMIT = 24;
                   const ITEM_CHUNK_SIZE = 22;
-                  const itemChunks: any[][] =
-                    items.length > ITEM_CHUNK_LIMIT
+                  const itemChunks: typeof rawItems[] =
+                    rawItems.length > ITEM_CHUNK_LIMIT
                       ? Array.from(
-                          { length: Math.ceil(items.length / ITEM_CHUNK_SIZE) },
-                          (_, cIdx) => items.slice(cIdx * ITEM_CHUNK_SIZE, (cIdx + 1) * ITEM_CHUNK_SIZE)
+                          { length: Math.ceil(rawItems.length / ITEM_CHUNK_SIZE) },
+                          (_, cIdx) => rawItems.slice(cIdx * ITEM_CHUNK_SIZE, (cIdx + 1) * ITEM_CHUNK_SIZE)
                         )
-                      : [items];
+                      : [rawItems];
 
                   return (
                     <React.Fragment key={`print-full-grp-${entry.id}`}>
@@ -1291,60 +1458,73 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                         return (
                           <tr
                             key={`print-full-${entry.id}${itemChunks.length > 1 ? `-c${chunkIdx}` : ''}`}
-                            className="ledger-tx-row border-0"
+                            className="ledger-tx-row border-b border-black/35"
                           >
                             {/* DATE */}
-                            <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-b border-slate-300 border-r border-r-slate-300">
+                            <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35">
                               {isFirstChunk ? formatDate(entry.date) : ''}
                             </td>
 
                             {/* PARTICULARS */}
-                            <td className="py-1.5 px-2.5 text-[13px] font-bold text-black align-top border-b border-slate-300 border-r border-r-slate-300">
+                            <td className="py-1.5 px-2.5 text-[13px] font-bold text-black align-top border-r border-black/35">
                               {isOb ? (
                                 <div className="ledger-tx-block font-bold text-[13px] text-black uppercase">
                                   {cleanObLabel}
                                 </div>
                               ) : (
                                 <div className="ledger-tx-block space-y-0.5">
-                                  {/* Line 1: Transaction number on Left, Qty on Right */}
+                                  {/* Line 1: Transaction number on Left, Account Ref / Qty on Right */}
                                   <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black">
                                     <div className="flex flex-wrap items-baseline gap-1.5">
                                       <span className="font-bold text-black whitespace-nowrap">
-                                        Sale Proceed No. {formattedNo}{!isFirstChunk ? ' (contd.)' : ''}
+                                        {cleanPrimaryRef}
+                                        {!isFirstChunk ? ' (contd.)' : ''}
                                       </span>
                                       {isFirstChunk && sp?.challanDate && sp.challanDate !== sp.date && (
                                         <span className="text-[13px] font-bold text-black">
                                           Challan Dt: {formatDate(sp.challanDate)}
                                         </span>
                                       )}
+                                      {isFirstChunk && !resolvedPrintCustomer && (sp?.customerName || entry.customerName) && (
+                                        <span className="text-[13px] font-bold text-black">
+                                          ({sp?.customerName || entry.customerName})
+                                        </span>
+                                      )}
                                     </div>
-                                    {isFirstChunk && details.qty > 0 && (
-                                      <span className="font-bold text-black whitespace-nowrap shrink-0 tabular-nums">
-                                        Qty:{details.qty}
-                                      </span>
-                                    )}
+                                    <div className="flex items-baseline gap-2.5 shrink-0 font-bold text-black tabular-nums">
+                                      {cleanAccountRef && (
+                                        <span className="uppercase font-bold whitespace-nowrap">
+                                          {cleanAccountRef}
+                                        </span>
+                                      )}
+                                      {isFirstChunk && txQty > 0 && (
+                                        <span className="font-bold whitespace-nowrap">
+                                          Qty:{txQty}
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
 
                                   {/* Item details: Name on Left, Qty Unit [Weight] @ Rate = Amount on Right */}
                                   {chunkItems.length > 0 ? (
                                     <div className="space-y-0.5 text-black">
-                                      {chunkItems.map((it: any, iIdx: number) => {
-                                        const itQty = it.quantity ?? it.qty ?? 0;
-                                        const itUnit = it.unit || 'Box';
-                                        const itWeight = it.weight ?? it.kg ?? (items.length === 1 && topWeight ? topWeight : undefined);
+                                      {chunkItems.map((it, iIdx) => {
                                         const itRate = Number(it.rate ?? 0);
-                                        const itAmount = Number(it.amount ?? (itQty * itRate));
+                                        const itAmount = Number(it.amount ?? (it.qty * itRate));
 
                                         return (
-                                          <div key={iIdx} className="sp-detail-line flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black">
+                                          <div
+                                            key={iIdx}
+                                            className="sp-detail-line flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black"
+                                          >
                                             <span className="font-bold text-black uppercase">
-                                              {it.fruitName || it.name || 'Item'}
+                                              {it.name || 'Item'}
                                             </span>
                                             <span className="font-bold text-black text-right shrink-0 tabular-nums">
                                               <span className="whitespace-nowrap sp-qty-nowrap">
-                                                {itQty} {itUnit}
+                                                {it.qty} {it.unit}
                                               </span>
-                                              {itWeight !== undefined && Number(itWeight) > 0 ? ` ${itWeight}kg` : ''}
+                                              {it.weight && Number(it.weight) > 0 ? ` ${it.weight}kg` : ''}
                                               {` @ ${Number(itRate.toFixed(2))}`}
                                               {itAmount > 0 ? ` = ${Number(itAmount.toFixed(2))}` : ''}
                                             </span>
@@ -1352,25 +1532,25 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                                         );
                                       })}
                                     </div>
-                                  ) : isFirstChunk ? (
+                                  ) : isFirstChunk && sp && (sp.quantity > 0 || sp.rate > 0) ? (
                                     <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold text-black tabular-nums">
                                       <span>&nbsp;</span>
                                       <span>
                                         <span className="whitespace-nowrap sp-qty-nowrap">
-                                          {sp?.quantity ?? entry.subDetails?.qty ?? 0}
-                                          {sp?.unit ? ` ${sp.unit}` : ''}
+                                          {sp.quantity} {sp.unit || 'Crate'}
                                         </span>
                                         {topWeight ? ` ${topWeight}kg` : ''}
-                                        {sp?.rate ? ` @ ${sp.rate}` : ''}
+                                        {sp.rate ? ` @ ${sp.rate}` : ''}
+                                        {sp.amount ? ` = ${Number(Number(sp.amount).toFixed(2))}` : ''}
                                       </span>
                                     </div>
                                   ) : null}
 
-                                  {/* Expenses Breakdown: items on Left, total expense on Right */}
-                                  {isLastChunk && expenses.length > 0 && (
+                                  {/* Expenses Breakdown: attached to the transaction's final chunk */}
+                                  {isLastChunk && txExpenses.length > 0 && (
                                     <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black">
                                       <span>
-                                        {expenses.map((e: any) => `${e.name} ${Number(Number(e.amount).toFixed(2))}`).join('  ')}
+                                        {txExpenses.map((e) => `${e.name} ${Number(Number(e.amount).toFixed(2))}`).join('  ')}
                                       </span>
                                       {totalExpenseSum > 0 && (
                                         <span className="font-bold shrink-0 tabular-nums">
@@ -1384,17 +1564,17 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                             </td>
 
                             {/* DEBIT */}
-                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-b border-slate-300 border-r border-r-slate-300">
+                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35">
                               {isLastChunk ? debitVal : ''}
                             </td>
 
                             {/* CREDIT */}
-                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-b border-slate-300 border-r border-r-slate-300">
+                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35">
                               {isLastChunk ? creditVal : ''}
                             </td>
 
                             {/* BALANCE */}
-                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-b border-slate-300">
+                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums">
                               {isLastChunk ? balanceVal : ''}
                             </td>
                           </tr>
@@ -1407,26 +1587,26 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
             </tbody>
             <tfoot>
               {/* Total Row with Crate Balance on Left and Debit/Credit Totals aligned under columns */}
-              <tr className="border-0 text-[13.5px] bg-white text-black">
-                <td colSpan={2} className="py-1.5 px-2 text-left text-[13.5px] font-extrabold text-black border-t border-b border-black border-r border-r-slate-300 align-top">
+              <tr className="border-t border-b border-black text-[13.5px] bg-white text-black">
+                <td colSpan={2} className="py-1.5 px-2 text-left text-[13.5px] font-extrabold text-black border-r border-black/35 align-top">
                   <div>Crate Balance: {crateSummary.balanceCrate}</div>
                   <div className="flex items-center gap-4">
                     <span>= {crateSummary.balanceCrate}</span>
                     {totalQty > 0 && <span>Total Qty: {totalQty}</span>}
                   </div>
                 </td>
-                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-t border-b border-black border-r border-r-slate-300 align-top">
+                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-r border-black/35 align-top">
                   {ledger.totalDebit > 0 ? Number(ledger.totalDebit).toFixed(2) : ''}
                 </td>
-                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-t border-b border-black border-r border-r-slate-300 align-top">
+                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-r border-black/35 align-top">
                   {ledger.totalCredit > 0 ? Number(ledger.totalCredit).toFixed(2) : ''}
                 </td>
-                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap border-t border-b border-black align-top">
+                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap align-top">
                   &nbsp;
                 </td>
               </tr>
 
-              {/* Closing Balance & Software Attribution kept together inside tfoot for final page only */}
+              {/* Closing Balance & Signature grouped inside tfoot so the entire closing section appears on the final page together */}
               <tr className="ledger-closing-meta-row bg-white text-black">
                 <td colSpan={5} className="ledger-closing-meta-cell p-0 bg-white text-black">
                   <div className="pt-2 pb-1 px-2 flex justify-end items-baseline gap-6 bg-white text-black">
@@ -1440,6 +1620,14 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                   <div className="px-2 pt-2 pb-1 flex justify-between items-end text-[10.5px] bg-white text-black">
                     <div className="text-[10.5px] font-medium text-black">
                       Software Developed By: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[10.5px] font-bold uppercase text-black">
+                        {formatCompanySignature(currentProfile)}
+                      </div>
+                      <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
+                        AUTHORISED SIGNATURE
+                      </div>
                     </div>
                   </div>
                 </td>

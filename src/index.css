@@ -3269,7 +3269,7 @@ input.no-spinners {
     border-top: 1px solid #000000 !important;
     border-bottom: 1px solid #000000 !important;
     border-left: none !important;
-    border-right: 1px solid #cbd5e1 !important;
+    border-right: 1px solid #94a3b8 !important;
   }
   #sale-proceeds-print-area table.sp-detailed-ref-table thead th:last-child,
   #erp-isolated-print-mount #sale-proceeds-print-area table.sp-detailed-ref-table thead th:last-child {
@@ -3282,8 +3282,8 @@ input.no-spinners {
     color: #000000 !important;
     border-top: none !important;
     border-left: none !important;
-    border-bottom: 1px solid #cbd5e1 !important;
-    border-right: 1px solid #cbd5e1 !important;
+    border-bottom: 1px solid #94a3b8 !important;
+    border-right: 1px solid #94a3b8 !important;
   }
   #sale-proceeds-print-area table.sp-detailed-ref-table tbody td:last-child,
   #erp-isolated-print-mount #sale-proceeds-print-area table.sp-detailed-ref-table tbody td:last-child {
@@ -3297,7 +3297,7 @@ input.no-spinners {
     border-top: 1px solid #000000 !important;
     border-bottom: 1px solid #000000 !important;
     border-left: none !important;
-    border-right: 1px solid #cbd5e1 !important;
+    border-right: 1px solid #94a3b8 !important;
   }
   #sale-proceeds-print-area table.sp-detailed-ref-table tfoot td:last-child,
   #erp-isolated-print-mount #sale-proceeds-print-area table.sp-detailed-ref-table tfoot td:last-child {

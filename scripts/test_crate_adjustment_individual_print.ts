@@ -258,6 +258,57 @@ function runTests() {
     'Crate Adjustment print statement omits logo while rendering exact transaction details and updated balance (18 Crates) without Ref No clutter'
   );
 
+  // 2.5 Verify Clean Deduplicated Layout Assertions (Request #10)
+  const countMatches = (haystack: string, needle: string) =>
+    haystack.split(needle).length - 1;
+
+  check(
+    !returnAreaHtml.includes('TRANSACTION DETAILS') &&
+      !adjustAreaHtml.includes('TRANSACTION DETAILS'),
+    'TRANSACTION DETAILS heading is completely removed from individual print'
+  );
+  check(
+    !returnAreaHtml.includes('Updated Crate Balance') &&
+      !adjustAreaHtml.includes('Updated Crate Balance') &&
+      !returnAreaHtml.includes('Total Weight:') &&
+      !adjustAreaHtml.includes('Total Weight:') &&
+      !returnAreaHtml.includes('(After Entry)') &&
+      !adjustAreaHtml.includes('(After Entry)') &&
+      !returnAreaHtml.includes('Current Balance (') &&
+      !adjustAreaHtml.includes('Current Balance ('),
+    'Duplicate Updated Crate Balance, Total Weight, After Entry, and Current Balance labels are removed'
+  );
+  check(
+    countMatches(returnAreaHtml, 'Contact:') === 1 &&
+      !returnAreaHtml.includes('Contact: Contact:') &&
+      countMatches(adjustAreaHtml, 'Contact:') === 1 &&
+      !adjustAreaHtml.includes('Contact: Contact:'),
+    'Contact label appears only once with no duplicate Contact: Contact: prefix'
+  );
+  check(
+    countMatches(returnAreaHtml, 'Date:') === 1 &&
+      countMatches(adjustAreaHtml, 'Date:') === 1 &&
+      !returnAreaHtml.includes('Type:') &&
+      !adjustAreaHtml.includes('Type:'),
+    'Date appears only once and duplicate Type: row is removed'
+  );
+  check(
+    countMatches(returnAreaHtml, 'Updated Balance') === 1 &&
+      countMatches(returnAreaHtml, '>15 Crates<') === 1 &&
+      returnAreaHtml.includes('20kg Crate: 15 Crates') &&
+      countMatches(returnAreaHtml, '20kg Crate: 15 Crates') === 1,
+    'Crate Return print shows Updated Balance (15 Crates) and 20kg Crate: 15 Crates exactly once'
+  );
+  check(
+    countMatches(adjustAreaHtml, 'Updated Balance') === 1 &&
+      countMatches(adjustAreaHtml, '18 Crates') === 1 &&
+      adjustAreaHtml.includes('10kg Crate: 3 Crates') &&
+      countMatches(adjustAreaHtml, '10kg Crate: 3 Crates') === 1 &&
+      adjustAreaHtml.includes('20kg Crate: 15 Crates') &&
+      countMatches(adjustAreaHtml, '20kg Crate: 15 Crates') === 1,
+    'Crate Adjustment print shows Updated Balance (18 Crates) and each crate-size balance (10kg Crate: 3 Crates, 20kg Crate: 15 Crates) exactly once'
+  );
+
   // Verify other ERP ledger headers (variant="ledger") still preserve company logo unchanged
   const ledgerHeaderHtml = renderToStaticMarkup(
     React.createElement(PrintBusinessHeader, {
@@ -334,13 +385,21 @@ function runTests() {
       },
     })
   );
+  const draftAreaHtml = draftModalHtml.slice(
+    draftModalHtml.indexOf('id="crate-adjustment-print-area"')
+  );
   check(
-    draftModalHtml.includes('CRATE RETURN STATEMENT') &&
-      draftModalHtml.includes('2 Crates') &&
-      draftModalHtml.includes('16 Crates') &&
-      draftModalHtml.includes('Draft return slip check') &&
+    draftAreaHtml.includes('CRATE RETURN STATEMENT') &&
+      draftAreaHtml.includes('2 Crates') &&
+      countMatches(draftAreaHtml, '16 Crates') === 1 &&
+      countMatches(draftAreaHtml, 'Updated Balance') === 1 &&
+      draftAreaHtml.includes('20kg Crate: 13 Crates') &&
+      draftAreaHtml.includes('10kg Crate: 3 Crates') &&
+      draftAreaHtml.includes('Draft return slip check') &&
+      !draftAreaHtml.includes('TRANSACTION DETAILS') &&
+      !draftAreaHtml.includes('Contact: Contact:') &&
       db.getCrateTransactions().length === txCountAfter,
-    'Draft print preview from adjustment modal renders updated balance (16 Crates) without creating duplicate DB records'
+    'Draft print preview from adjustment modal renders single updated balance (16 Crates) and per-crate-size balances without duplicates or DB changes'
   );
 
   // 7. Verify CSS rules exist for both PDF export and Print
