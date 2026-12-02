@@ -7,7 +7,7 @@ import {
 } from '../../types';
 import { db } from '../../services/db';
 import { getCustomerCrateStatement } from '../../services/accounting';
-import { formatDate, formatCompanySignature } from '../../utils/formatters';
+import { formatCompanySignature } from '../../utils/formatters';
 import {
   Printer,
   X,
@@ -22,6 +22,7 @@ import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import {
   BillPaperSize,
   getLastSelectedPaperSize,
+  saveLastSelectedPaperSize,
 } from '../../utils/pdfAndShareEngine';
 import { formatCustomerContactsInline } from '../../utils/customerContactUtils';
 
@@ -105,18 +106,20 @@ export const CrateAdjustmentPrintModal: React.FC<
   }
   const customerAddressLine = dedupedAddrParts.join(', ');
 
-  // Read-only statement & balance lookup (never mutates transactions or balances)
-  const fullStatement = transaction.customerId
-    ? getCustomerCrateStatement(transaction.customerId)
-    : null;
+  // Read-only entry lookup (never mutates transactions or balances)
   const matchedEntry =
-    fullStatement?.entries.find((e) => e.id === transaction.id) || entry;
+    entry ||
+    (transaction.customerId
+      ? getCustomerCrateStatement(transaction.customerId).entries.find(
+          (e) => e.id === transaction.id
+        )
+      : undefined);
 
   const isCrateReturn = transaction.referenceType === 'Return';
-  const txTypeLabel = isCrateReturn ? 'Crate Return' : 'Crate Adjustment';
+  const txTypeLabel = isCrateReturn ? 'Crate Return' : 'Crate Receipt';
   const statementHeading = isCrateReturn
     ? 'CRATE RETURN STATEMENT'
-    : 'CRATE ADJUSTMENT STATEMENT';
+    : 'CRATE RECEIPT';
 
   const returnedQty = Number(transaction.inQuantity) || 0;
   const issuedQty = Number(transaction.outQuantity) || 0;
@@ -140,153 +143,26 @@ export const CrateAdjustmentPrintModal: React.FC<
     'Crate'
   ).trim();
 
-  const updatedTotalBalance =
-    matchedEntry?.balance !== undefined
-      ? matchedEntry.balance
-      : fullStatement?.closingCrates;
-
   const safeRefSuffix = referenceNumber
     ? `_${referenceNumber.replace(/[^a-zA-Z0-9_-]+/g, '_')}`
     : '';
   const safeFilename = `${
-    isCrateReturn ? 'Crate_Return' : 'Crate_Adjustment'
+    isCrateReturn ? 'Crate_Return' : 'Crate_Receipt'
   }_${customerName.replace(/\s+/g, '_')}_${transaction.date}${safeRefSuffix}`;
 
   const summaryShareLines = [
-    `Type: ${txTypeLabel}`,
-    `Date: ${formatDate(transaction.date)}`,
     `Customer: ${customerName}`,
     `Crate Type: ${crateTypeName}`,
     returnedQty > 0
       ? `Returned: ${returnedQty} ${returnedQty === 1 ? 'Crate' : 'Crates'}`
       : '',
     issuedQty > 0
-      ? `Adjusted / Issued: ${issuedQty} ${issuedQty === 1 ? 'Crate' : 'Crates'}`
+      ? `Crates: ${issuedQty} ${issuedQty === 1 ? 'Crate' : 'Crates'}`
       : '',
     remarksText ? `Remarks: ${remarksText}` : '',
-    updatedTotalBalance !== undefined
-      ? `Updated Balance: ${updatedTotalBalance} ${
-          updatedTotalBalance === 1 ? 'Crate' : 'Crates'
-        }`
-      : '',
   ]
     .filter(Boolean)
     .join('\n');
-
-  const isDraftPreview = transaction.id.startsWith('preview-draft-');
-
-  const crateSizeBalanceItems: {
-    crateTypeId: string;
-    crateName: string;
-    balance: number;
-  }[] = (() => {
-    const balanceMap = new Map<
-      string,
-      { crateTypeId: string; crateName: string; balance: number }
-    >();
-
-    if (fullStatement) {
-      if (isDraftPreview) {
-        for (const tb of fullStatement.typeBalances || []) {
-          balanceMap.set(tb.crateTypeId, {
-            crateTypeId: tb.crateTypeId,
-            crateName: tb.crateName,
-            balance: Number(tb.balance) || 0,
-          });
-        }
-        const delta = issuedQty - returnedQty;
-        const targetId = transaction.crateTypeId || crateTypeName;
-        const existing = balanceMap.get(targetId);
-        if (existing) {
-          existing.balance += delta;
-        } else {
-          balanceMap.set(targetId, {
-            crateTypeId: targetId,
-            crateName: crateTypeName,
-            balance: delta,
-          });
-        }
-      } else {
-        const matchedIdx = fullStatement.entries.findIndex(
-          (e) => e.id === transaction.id
-        );
-        if (matchedIdx !== -1) {
-          const uptoEntries = fullStatement.entries.slice(0, matchedIdx + 1);
-          for (const item of uptoEntries) {
-            const tid = item.crateTypeId || item.crateName || 'crate';
-            const cname = (item.crateName || 'Crate').trim();
-            if (item.id.startsWith('ob-')) {
-              const obVal = Number(item.balance) || 0;
-              if (obVal !== 0) {
-                balanceMap.set(tid, {
-                  crateTypeId: tid,
-                  crateName: cname,
-                  balance: (balanceMap.get(tid)?.balance || 0) + obVal,
-                });
-              }
-            } else {
-              const delta =
-                (Number(item.outQuantity) || 0) -
-                (Number(item.inQuantity) || 0);
-              const existing = balanceMap.get(tid);
-              if (existing) {
-                existing.balance += delta;
-              } else {
-                balanceMap.set(tid, {
-                  crateTypeId: tid,
-                  crateName: cname,
-                  balance: delta,
-                });
-              }
-            }
-          }
-        } else {
-          for (const tb of fullStatement.typeBalances || []) {
-            balanceMap.set(tb.crateTypeId, {
-              crateTypeId: tb.crateTypeId,
-              crateName: tb.crateName,
-              balance: Number(tb.balance) || 0,
-            });
-          }
-        }
-      }
-    }
-
-    const activeItems = Array.from(balanceMap.values())
-      .filter((item) => item.balance !== 0)
-      .sort((a, b) => {
-        const aNum = parseFloat(a.crateName) || Number.MAX_SAFE_INTEGER;
-        const bNum = parseFloat(b.crateName) || Number.MAX_SAFE_INTEGER;
-        if (aNum !== bNum) return aNum - bNum;
-        return a.crateName.localeCompare(b.crateName);
-      });
-
-    if (activeItems.length > 0) {
-      return activeItems;
-    }
-
-    if (entry?.typeBalance !== undefined) {
-      return [
-        {
-          crateTypeId: transaction.crateTypeId || crateTypeName,
-          crateName: crateTypeName,
-          balance: entry.typeBalance,
-        },
-      ];
-    }
-
-    if (updatedTotalBalance !== undefined) {
-      return [
-        {
-          crateTypeId: transaction.crateTypeId || crateTypeName,
-          crateName: crateTypeName,
-          balance: updatedTotalBalance,
-        },
-      ];
-    }
-
-    return [];
-  })();
 
   return (
     <div className="fixed inset-0 z-[55] flex items-center justify-center bg-slate-900/70 p-2 sm:p-4 md:p-6 backdrop-blur-xs overflow-hidden">
@@ -323,7 +199,10 @@ export const CrateAdjustmentPrintModal: React.FC<
                   <button
                     key={sizeKey}
                     type="button"
-                    onClick={() => setPageSize(sizeKey)}
+                    onClick={() => {
+                      setPageSize(sizeKey);
+                      saveLastSelectedPaperSize(sizeKey);
+                    }}
                     className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[11px] sm:text-xs font-semibold cursor-pointer transition-all ${
                       pageSize === sizeKey
                         ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs font-bold'
@@ -342,10 +221,12 @@ export const CrateAdjustmentPrintModal: React.FC<
               elementId="crate-adjustment-print-area"
               filename={safeFilename}
               customerMobile={resolvedCustomer?.mobile}
-              title={`${txTypeLabel} Statement - ${customerName}`}
+              title={`${txTypeLabel} - ${customerName}`}
               summaryText={summaryShareLines}
               defaultPaperSize={pageSize}
               onPaperSizeChange={setPageSize}
+              useCompatB7={true}
+              optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
             />
             <button
               type="button"
@@ -370,6 +251,7 @@ export const CrateAdjustmentPrintModal: React.FC<
           <div
             id="crate-adjustment-print-area"
             data-paper-size={pageSize}
+            data-compat-105="true"
             data-theme-isolated="true"
             data-crate-tx-id={transaction.id}
             className={`crate-statement-modern-print crate-adjustment-modern-print bg-white text-slate-900 border border-slate-300 print:border-none print:shadow-none print:p-0 print:m-0 box-border shadow-sm print-bill-canvas ${
@@ -380,7 +262,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                 : pageSize === 'b6'
                 ? 'max-w-[430px] w-full text-[10px] pt-1 px-2.5 pb-2 sm:px-3'
                 : pageSize === 'b7'
-                ? 'max-w-[300px] w-full text-[8.5px] pt-0.5 px-1.5 pb-1.5'
+                ? 'max-w-[397px] w-full text-[9px] pt-1 px-2 pb-1.5'
                 : 'max-w-[490px] w-full text-[11px] pt-1 px-3.5 pb-3.5 sm:pt-1.5 sm:px-4 sm:pb-4'
             }`}
             style={{
@@ -401,7 +283,7 @@ export const CrateAdjustmentPrintModal: React.FC<
 
             {/* Statement Title Band */}
             <div
-              className={`crate-stmt-title-band border-y border-black bg-slate-100 flex items-center justify-between gap-2 ${
+              className={`crate-stmt-title-band border-y border-black bg-slate-100 flex items-center justify-center gap-2 ${
                 pageSize === 'b7'
                   ? 'py-0.5 px-1.5 mb-1.5'
                   : pageSize === 'b6'
@@ -412,24 +294,13 @@ export const CrateAdjustmentPrintModal: React.FC<
               <span
                 className={`crate-stmt-title-text font-black uppercase tracking-[0.12em] text-black ${
                   pageSize === 'b7'
-                    ? 'text-[9px]'
+                    ? 'text-[9.5px]'
                     : pageSize === 'b6'
                     ? 'text-[10.5px]'
                     : 'text-[13px]'
                 }`}
               >
                 {statementHeading}
-              </span>
-              <span
-                className={`crate-stmt-date-badge font-bold text-black tabular-nums whitespace-nowrap ${
-                  pageSize === 'b7'
-                    ? 'text-[8px]'
-                    : pageSize === 'b6'
-                    ? 'text-[9.5px]'
-                    : 'text-[11px]'
-                }`}
-              >
-                Date: {formatDate(transaction.date)}
               </span>
             </div>
 
@@ -523,7 +394,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                   >
                     {isCrateReturn
                       ? 'Returned Crates'
-                      : 'Adjusted Crates'}
+                      : 'Crates'}
                   </th>
                 </tr>
               </thead>
@@ -609,79 +480,24 @@ export const CrateAdjustmentPrintModal: React.FC<
               </tbody>
             </table>
 
-            {/* Single Updated Balance & Per-Crate-Size Summary Box (Read-only) */}
-            {updatedTotalBalance !== undefined && (
-              <div
-                className={`crate-stmt-closing-card border border-slate-400 rounded-md bg-slate-50 flex items-center justify-between gap-3 ${
-                  pageSize === 'b7'
-                    ? 'px-1.5 py-1 mb-2 text-[8px]'
-                    : pageSize === 'b6'
-                    ? 'px-2.5 py-1.5 mb-2.5 text-[10px]'
-                    : 'px-3 py-2 mb-3.5 text-xs'
-                }`}
-              >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  {crateSizeBalanceItems.map((item) => (
-                    <div
-                      key={item.crateTypeId}
-                      className={`${
-                        pageSize === 'b7' ? 'text-[7.5px]' : 'text-[11px]'
-                      } font-bold text-black tabular-nums`}
-                    >
-                      {item.crateName}: {item.balance}{' '}
-                      {item.balance === 1 ? 'Crate' : 'Crates'}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="crate-stmt-closing-totals shrink-0 text-right border-l border-slate-300 pl-3 tabular-nums">
-                  <div
-                    className={`${
-                      pageSize === 'b7' ? 'text-[7px]' : 'text-[9.5px]'
-                    } font-bold uppercase tracking-wide text-slate-700`}
-                  >
-                    Updated Balance
-                  </div>
-                  <div
-                    className={`font-black text-black ${
-                      pageSize === 'b7'
-                        ? 'text-[9.5px]'
-                        : pageSize === 'b6'
-                        ? 'text-xs'
-                        : 'text-sm'
-                    }`}
-                  >
-                    {updatedTotalBalance}{' '}
-                    {updatedTotalBalance === 1 ? 'Crate' : 'Crates'}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Signature Footer */}
+            {/* Signature Footer (Customer Signature excluded from Small Bill / B7) */}
             <div
               className={`crate-stmt-signatory-row ${
                 pageSize === 'b7'
-                  ? 'mt-2 text-[8px]'
+                  ? 'mt-2 text-[8px] justify-end'
                   : pageSize === 'b6'
-                  ? 'mt-3 text-[10px]'
-                  : 'mt-5 text-xs'
-              } flex justify-between items-end`}
+                  ? 'mt-3 text-[10px] justify-between'
+                  : 'mt-5 text-xs justify-between'
+              } flex items-end`}
             >
-              <div className="text-center">
-                <div
-                  className={`${
-                    pageSize === 'b7' ? 'w-20' : 'w-28'
-                  } border-b border-black mb-1`}
-                ></div>
-                <span
-                  className={`${
-                    pageSize === 'b7' ? 'text-[7.5px]' : 'text-[10px]'
-                  } font-semibold text-black`}
-                >
-                  Customer Signature
-                </span>
-              </div>
+              {pageSize !== 'b7' && (
+                <div className="text-center">
+                  <div className="w-28 border-b border-black mb-1"></div>
+                  <span className="text-[10px] font-semibold text-black">
+                    Customer Signature
+                  </span>
+                </div>
+              )}
               <div className="text-right">
                 <div
                   className={`font-bold uppercase text-black ${
@@ -723,12 +539,14 @@ export const CrateAdjustmentPrintModal: React.FC<
       <ChooseBillPrintFormatModal
         isOpen={isFormatModalOpen}
         onClose={() => setIsFormatModalOpen(false)}
-        documentTitle={`${txTypeLabel} Statement - ${customerName}`}
+        documentTitle={`${txTypeLabel} - ${customerName}`}
         elementId="crate-adjustment-print-area"
         filename={safeFilename}
         defaultSize={pageSize}
         initialAction="print"
         onPaperSizeChange={setPageSize}
+        useCompatB7={true}
+        optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
       />
     </div>
   );

@@ -480,6 +480,10 @@ export async function triggerPrint(
   }
 
   const isCompat105 = clone.getAttribute('data-compat-105') === 'true';
+  const compatB7Pages = isCompat105
+    ? (Array.from(clone.querySelectorAll('.b7-bill-page')) as HTMLElement[])
+    : [];
+  const hasPrepaginatedB7Pages = compatB7Pages.length > 0;
 
   // 5. Sanitize and prepare clone for pristine white-background print
   clone.classList.remove('hidden');
@@ -495,7 +499,7 @@ export async function triggerPrint(
   clone.style.margin = '0 auto';
   const isReceiptClone = clone.id === 'receipt-print-area';
   // Provide print-safe internal padding so content never cuts at physical sheet boundaries
-  const safePad = isCompat105
+  const safePad = hasPrepaginatedB7Pages
     ? '0'
     : isReceiptClone
     ? chosenSize === 'b7'
@@ -519,9 +523,8 @@ export async function triggerPrint(
   clone.style.padding = safePad;
   clone.style.marginTop = '0';
 
-  if (isCompat105) {
-    const b7Pages = Array.from(clone.querySelectorAll('.b7-bill-page')) as HTMLElement[];
-    b7Pages.forEach((pageEl, idx) => {
+  if (hasPrepaginatedB7Pages) {
+    compatB7Pages.forEach((pageEl, idx) => {
       pageEl.style.display = 'flex';
       pageEl.style.flexDirection = 'column';
       pageEl.style.justifyContent = 'space-between';
@@ -531,7 +534,7 @@ export async function triggerPrint(
       pageEl.style.boxSizing = 'border-box';
       pageEl.style.borderBottom = 'none';
       pageEl.style.marginBottom = '0';
-      const isLast = idx === b7Pages.length - 1;
+      const isLast = idx === compatB7Pages.length - 1;
       pageEl.style.pageBreakAfter = isLast ? 'auto' : 'always';
       (pageEl.style as any).breakAfter = isLast ? 'auto' : 'page';
     });
@@ -786,6 +789,10 @@ export async function generatePdfDoc(
       windowWidth: targetPxWidth,
       onclone: (clonedDoc, clonedElement) => {
         const isCompat105Clone = clonedElement.getAttribute('data-compat-105') === 'true';
+        const compatB7PageEls = isCompat105Clone
+          ? (Array.from(clonedElement.querySelectorAll('.b7-bill-page')) as HTMLElement[])
+          : [];
+        const hasPrepaginatedB7Pages = compatB7PageEls.length > 0;
         // Ensure root element is visible in clone and matches paper size width
         clonedElement.setAttribute('data-pdf-export', 'true');
         if (!clonedElement.hasAttribute('data-paper-size')) {
@@ -816,10 +823,9 @@ export async function generatePdfDoc(
         clonedElement.style.overflow = 'visible';
         // Keep safe compact PDF margins without clipping Company Short Name
         clonedElement.style.marginTop = '0';
-        if (isCompat105Clone) {
+        if (hasPrepaginatedB7Pages) {
           clonedElement.style.padding = '0';
-          const b7Pages = Array.from(clonedElement.querySelectorAll('.b7-bill-page')) as HTMLElement[];
-          b7Pages.forEach((pageEl) => {
+          compatB7PageEls.forEach((pageEl) => {
             pageEl.style.display = 'flex';
             pageEl.style.flexDirection = 'column';
             pageEl.style.justifyContent = 'space-between';
@@ -832,7 +838,7 @@ export async function generatePdfDoc(
           });
         } else if (isReceiptPdfClone) {
           if (paperSize === 'b7') {
-            clonedElement.style.padding = '5px 7px 6px 7px';
+            clonedElement.style.padding = spec.widthMm === 105 ? '6px 8px 7px 8px' : '5px 7px 6px 7px';
           } else if (paperSize === 'b6') {
             clonedElement.style.padding = '7px 10px 8px 10px';
           } else if (paperSize === 'a5' || paperSize === 'compact') {

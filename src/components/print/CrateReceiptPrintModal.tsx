@@ -7,7 +7,7 @@ import { Printer, X, Building2, Box } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
-import { BillPaperSize, getLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
+import { BillPaperSize, getLastSelectedPaperSize, saveLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import { formatCustomerContactsInline } from '../../utils/customerContactUtils';
 
 export type CrateReceiptTxType = 'Crate Received' | 'Crate Out';
@@ -116,7 +116,10 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 <button
                   key={sizeKey}
                   type="button"
-                  onClick={() => setPageSize(sizeKey)}
+                  onClick={() => {
+                    setPageSize(sizeKey);
+                    saveLastSelectedPaperSize(sizeKey);
+                  }}
                   className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[11px] sm:text-xs font-semibold cursor-pointer transition-all ${
                     pageSize === sizeKey
                       ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs font-bold'
@@ -138,6 +141,8 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
               summaryText={`Type: ${crateReceipt.transactionType}\nDate: ${formatDate(crateReceipt.date)}\nCustomer: ${customerName}\nCrate Type: ${crateReceipt.crateName}\nCrates: ${crateReceipt.quantity}`}
               defaultPaperSize={pageSize}
               onPaperSizeChange={setPageSize}
+              useCompatB7={true}
+              optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
             />
             <button
               type="button"
@@ -161,6 +166,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
           <div
             id="crate-receipt-print-area"
             data-paper-size={pageSize}
+            data-compat-105="true"
             data-theme-isolated="true"
             className={`crate-receipt-print-canvas bg-white text-slate-900 border border-slate-300 print:border-none print:shadow-none print:p-0 print:m-0 box-border shadow-sm print-bill-canvas ${
               pageSize === 'a4'
@@ -170,7 +176,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 : pageSize === 'b6'
                 ? 'max-w-[430px] w-full text-[10px] pt-1 px-2.5 pb-1.5 sm:px-3'
                 : pageSize === 'b7'
-                ? 'max-w-[300px] w-full text-[8.5px] pt-0.5 px-1.5 pb-1'
+                ? 'max-w-[397px] w-full text-[9px] pt-1 px-2.5 pb-1.5'
                 : 'max-w-[490px] w-full text-[11px] pt-0.5 px-3.5 pb-3 sm:pt-1 sm:px-4 sm:pb-4'
             }`}
             style={{ fontFamily: "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif" }}
@@ -180,6 +186,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
               profile={currentProfile}
               variant="ledger-centered"
               paperSize={pageSize}
+              compactCrateAdjustment={pageSize === 'b7'}
             />
 
             {/* Document Title */}
@@ -391,22 +398,24 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
               </div>
             )}
 
-            {/* Signature Footer */}
+            {/* Signature Footer (Customer Signature excluded from Small Bill / B7) */}
             <div
               className={`${
                 pageSize === 'b7'
-                  ? 'mt-2 text-[8.5px]'
+                  ? 'mt-2 text-[8.5px] justify-end'
                   : pageSize === 'b6'
-                  ? 'mt-3 text-[10px]'
-                  : 'mt-5 text-xs print:text-[12px]'
-              } flex justify-between items-end`}
+                  ? 'mt-3 text-[10px] justify-between'
+                  : 'mt-5 text-xs print:text-[12px] justify-between'
+              } flex items-end`}
             >
-              <div className="text-center">
-                <div className={`${pageSize === 'b7' ? 'w-20' : 'w-28'} border-b border-black mb-1`}></div>
-                <span className={`${pageSize === 'b7' ? 'text-[8px]' : 'text-[10px] print:text-[11px]'} font-semibold text-black`}>
-                  Customer Signature
-                </span>
-              </div>
+              {pageSize !== 'b7' && (
+                <div className="text-center">
+                  <div className="w-28 border-b border-black mb-1"></div>
+                  <span className="text-[10px] print:text-[11px] font-semibold text-black">
+                    Customer Signature
+                  </span>
+                </div>
+              )}
               <div className="text-right">
                 <div className={`font-bold uppercase text-black ${pageSize === 'b7' ? 'text-[8.5px]' : 'text-[11px] print:text-[12px]'}`}>
                   {formatCompanySignature(currentProfile)}
@@ -439,6 +448,8 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
         defaultSize={pageSize}
         initialAction="print"
         onPaperSizeChange={setPageSize}
+        useCompatB7={true}
+        optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
       />
     </div>
   );

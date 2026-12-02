@@ -8,7 +8,7 @@ import { BillShareButtons } from '../common/BillShareButtons';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
-import { BillPaperSize, getLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
+import { BillPaperSize, getLastSelectedPaperSize, saveLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import { getCustomerPrintContactLines, formatCustomerContactsInline } from '../../utils/customerContactUtils';
 
 interface ReceiptPrintModalProps {
@@ -88,7 +88,10 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                 <button
                   key={sizeKey}
                   type="button"
-                  onClick={() => setPageSize(sizeKey)}
+                  onClick={() => {
+                    setPageSize(sizeKey);
+                    saveLastSelectedPaperSize(sizeKey);
+                  }}
                   className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[11px] sm:text-xs font-semibold cursor-pointer transition-all ${
                     pageSize === sizeKey
                       ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs font-bold'
@@ -110,6 +113,8 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
               summaryText={`Receipt No: ${receipt.receiptNo}\nDate: ${receipt.date}\nCustomer: ${customerName}\nAmount Paid: ₹${receipt.amount.toLocaleString('en-IN')}\nMode: ${receipt.paymentMode || 'Cash'}`}
               defaultPaperSize={pageSize}
               onPaperSizeChange={setPageSize}
+              useCompatB7={true}
+              optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
             />
             <button
               type="button"
@@ -133,6 +138,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
           <div
             id="receipt-print-area"
             data-paper-size={pageSize}
+            data-compat-105="true"
             data-theme-isolated="true"
             className={`bg-white text-slate-900 receipt-framed-print border border-slate-800 print:border print:border-black print:shadow-none print:m-0 box-border shadow-sm print-bill-canvas ${
               pageSize === 'a4'
@@ -142,7 +148,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                 : pageSize === 'b6'
                 ? 'max-w-[430px] w-full text-[10px] pt-1.5 px-2.5 pb-2 sm:px-3'
                 : pageSize === 'b7'
-                ? 'max-w-[300px] w-full text-[8.5px] pt-1 px-2 pb-1.5'
+                ? 'max-w-[397px] w-full text-[9px] pt-1.5 px-2.5 pb-2'
                 : 'max-w-[490px] w-full text-[11px] pt-1.5 px-3.5 pb-3 sm:pt-1.5 sm:px-4 sm:pb-3.5'
             }`}
             style={{ fontFamily: "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif" }}
@@ -217,18 +223,20 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
               </div>
             </div>
 
-            {/* Balance Information */}
-            <div className={`border-t border-b border-slate-200 print:border-black/40 ${pageSize === 'b7' ? 'py-1 mb-1.5 text-[8px] print:text-[9.5px] space-y-1' : pageSize === 'b6' ? 'py-1.5 mb-2 text-[9.5px] print:text-[11px] space-y-1' : 'py-2.5 mb-3 text-xs print:text-[13.5px] space-y-1.5'}`}>
-              <div className="flex justify-between">
-                <span className="text-slate-600 print:text-black font-medium print:font-semibold">Customer Current Balance:</span>
-                <span className="font-mono font-bold text-slate-900 print:text-black">
-                  {formatCurrency(closingBalance)}{' '}
-                  <span className={`${pageSize === 'b7' ? 'text-[7.5px] print:text-[9px]' : 'text-[10px] print:text-[11.5px]'} font-normal print:font-semibold print:text-black`}>
-                    {closingBalance > 0 ? '(Dr - Due)' : closingBalance < 0 ? '(Cr - Advance)' : '(Settled)'}
+            {/* Balance Information (Excluded from Small Bill / B7) */}
+            {pageSize !== 'b7' && (
+              <div className={`border-t border-b border-slate-200 print:border-black/40 ${pageSize === 'b6' ? 'py-1.5 mb-2 text-[9.5px] print:text-[11px] space-y-1' : 'py-2.5 mb-3 text-xs print:text-[13.5px] space-y-1.5'}`}>
+                <div className="flex justify-between">
+                  <span className="text-slate-600 print:text-black font-medium print:font-semibold">Customer Current Balance:</span>
+                  <span className="font-mono font-bold text-slate-900 print:text-black">
+                    {formatCurrency(closingBalance)}{' '}
+                    <span className="text-[10px] print:text-[11.5px] font-normal print:font-semibold print:text-black">
+                      {closingBalance > 0 ? '(Dr - Due)' : closingBalance < 0 ? '(Cr - Advance)' : '(Settled)'}
+                    </span>
                   </span>
-                </span>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Amount in Words + Global Terms & Conditions */}
             <div className="bill-bottom-footer" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
@@ -238,12 +246,14 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                 className={pageSize === 'b7' ? 'mb-1.5' : pageSize === 'b6' ? 'mb-2' : 'mb-3'}
               />
 
-              {/* Signature Footer */}
-              <div className={`${pageSize === 'b7' ? 'mt-1.5 text-[8.5px] print:text-[9.5px]' : pageSize === 'b6' ? 'mt-2.5 text-[9.5px] print:text-[10.5px]' : 'mt-4 text-xs print:text-[12.5px]'} flex justify-between items-end`}>
-                <div className="text-center">
-                  <div className={`${pageSize === 'b7' ? 'w-20' : 'w-28'} border-b border-slate-400 print:border-black mb-1`}></div>
-                  <span className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-[10px] print:text-[11px]'} text-slate-500 print:text-black print:font-semibold`}>Customer Signature</span>
-                </div>
+              {/* Signature Footer (Customer Signature excluded from Small Bill / B7) */}
+              <div className={`${pageSize === 'b7' ? 'mt-1.5 text-[8.5px] print:text-[9.5px] justify-end' : pageSize === 'b6' ? 'mt-2.5 text-[9.5px] print:text-[10.5px] justify-between' : 'mt-4 text-xs print:text-[12.5px] justify-between'} flex items-end`}>
+                {pageSize !== 'b7' && (
+                  <div className="text-center">
+                    <div className="w-28 border-b border-slate-400 print:border-black mb-1"></div>
+                    <span className="text-[10px] print:text-[11px] text-slate-500 print:text-black print:font-semibold">Customer Signature</span>
+                  </div>
+                )}
                 <div className="text-right">
                   <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9px] print:text-[10px]' : 'text-[11px] print:text-[12px]'}`}>
                     {formatCompanySignature(currentProfile)}
@@ -270,6 +280,8 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
         defaultSize={pageSize}
         initialAction="print"
         onPaperSizeChange={setPageSize}
+        useCompatB7={true}
+        optionLabelOverrides={{ b7: 'Small Bill', a5: 'A5 Medium Bill' }}
       />
     </div>
   );

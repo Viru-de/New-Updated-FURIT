@@ -24,6 +24,10 @@ export const BillWordsAndTermsBlock: React.FC<BillWordsAndTermsBlockProps> = ({
     return db.subscribe(forceUpdate);
   }, []);
 
+  const isB7 = pageSize === 'b7';
+  const isB6 = pageSize === 'b6';
+  const isA5 = pageSize === 'a5' || pageSize === 'compact';
+
   const globalConfig = db.getGlobalTermsConfig();
   const termsEnabled =
     termsEnabledOverride !== undefined ? termsEnabledOverride : globalConfig.enabled;
@@ -31,13 +35,9 @@ export const BillWordsAndTermsBlock: React.FC<BillWordsAndTermsBlockProps> = ({
     termsTextOverride !== undefined ? termsTextOverride : globalConfig.terms;
   const normalizedTerms = (rawTerms || '').replace(/\r\n/g, '\n');
   const hasTermsContent = normalizedTerms.trim().length > 0;
-  const showTerms = Boolean(termsEnabled && hasTermsContent);
+  const showTerms = Boolean(!isB7 && termsEnabled && hasTermsContent);
 
   const wordsText = numberToWordsIndian(amount);
-
-  const isB7 = pageSize === 'b7';
-  const isB6 = pageSize === 'b6';
-  const isA5 = pageSize === 'a5' || pageSize === 'compact';
 
   const wordsSizeClass = isB7
     ? 'text-[7.5px] print:text-[8px] leading-[1.2]'
