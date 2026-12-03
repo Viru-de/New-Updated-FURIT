@@ -298,7 +298,20 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     ? manualCrateTxById.get(selectedModalTxId)
     : undefined;
 
-  const hasFormDraftQty = (Number(inQty) || 0) > 0 || (Number(outQty) || 0) > 0;
+  const selectedModalEntry = selectedModalTx
+    ? liveStatementForAdjustment.entries.find((e) => e.id === selectedModalTx.id) ||
+      statement.entries.find((e) => e.id === selectedModalTx.id)
+    : undefined;
+
+  const draftReturnVal = Number(inQty) || 0;
+  const draftIssueVal = Number(outQty) || 0;
+  const hasFormDraftQty = draftReturnVal > 0 || draftIssueVal > 0;
+  const projectedTotalBalanceAfterReceipt = hasFormDraftQty
+    ? liveStatementForAdjustment.closingCrates + draftIssueVal - draftReturnVal
+    : selectedModalEntry
+    ? selectedModalEntry.balance
+    : liveStatementForAdjustment.closingCrates;
+
   const canPrintInModal = Boolean(
     selectedModalTx || hasFormDraftQty || sortedManualCrateTxs.length > 0
   );
@@ -308,7 +321,9 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
 
     const targetSavedTx = explicitSavedTx || selectedModalTx;
     if (targetSavedTx) {
-      const matchedEntry = statement.entries.find((e) => e.id === targetSavedTx.id);
+      const matchedEntry =
+        liveStatementForAdjustment.entries.find((e) => e.id === targetSavedTx.id) ||
+        statement.entries.find((e) => e.id === targetSavedTx.id);
       setPrintingCrateTx({ tx: targetSavedTx, entry: matchedEntry });
       return;
     }
@@ -318,7 +333,8 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     if (returnVal > 0 || issueVal > 0) {
       const ct = selectedAdjustCrateType;
       const weightKg = ct?.defaultWeightKg || 20;
-      const projectedTotalBalance = statement.closingCrates + issueVal - returnVal;
+      const projectedTotalBalance =
+        liveStatementForAdjustment.closingCrates + issueVal - returnVal;
       const projectedTypeBalance = currentTypeBalance + issueVal - returnVal;
       const draftTx: CrateTransaction = {
         id: `preview-draft-${Date.now()}`,
@@ -357,7 +373,9 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
 
     if (sortedManualCrateTxs[0]) {
       const latestTx = sortedManualCrateTxs[0];
-      const matchedEntry = statement.entries.find((e) => e.id === latestTx.id);
+      const matchedEntry =
+        liveStatementForAdjustment.entries.find((e) => e.id === latestTx.id) ||
+        statement.entries.find((e) => e.id === latestTx.id);
       setPrintingCrateTx({ tx: latestTx, entry: matchedEntry });
     }
   };
@@ -1037,6 +1055,13 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                           ? `${selectedModalTx.inQuantity} Returned`
                           : `${selectedModalTx.outQuantity} Adjusted`}
                       </span>
+                      <span>
+                        <strong>Total Balance:</strong>{' '}
+                        {selectedModalEntry?.balance ?? liveStatementForAdjustment.closingCrates}{' '}
+                        {(selectedModalEntry?.balance ?? liveStatementForAdjustment.closingCrates) === 1
+                          ? 'Crate'
+                          : 'Crates'}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1137,6 +1162,20 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-numbers text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
+              </div>
+
+              {/* Total Balance after Crate Receipt transaction */}
+              <div
+                data-crate-receipt-total-balance="true"
+                className="flex items-center justify-between rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 dark:border-sky-800/70 dark:bg-sky-950/30"
+              >
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                  Total Balance
+                </span>
+                <span className="font-mono-numbers text-sm font-extrabold text-sky-900 dark:text-sky-200 tabular-nums">
+                  {projectedTotalBalanceAfterReceipt}{' '}
+                  {projectedTotalBalanceAfterReceipt === 1 ? 'Crate' : 'Crates'}
+                </span>
               </div>
 
               {/* Validation Warning Alert */}

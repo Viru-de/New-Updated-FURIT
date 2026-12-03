@@ -461,14 +461,6 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                     </div>
                   )}
                 </div>
-                {activeCustomer.active && (
-                  <span
-                    className="absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-xs border-2 border-white dark:border-slate-900"
-                    title="Active Wholesale Customer"
-                  >
-                    Active
-                  </span>
-                )}
               </div>
 
               {/* Customer Details Content */}
@@ -478,9 +470,6 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                     <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
                       {activeCustomer.name}
                     </h3>
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      Wholesale Customer
-                    </span>
                   </div>
 
                   {/* Description / Notes (only if non-empty) */}
@@ -591,7 +580,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-200">
-                    {(filterStartDate || filterEndDate) ? 'Period Balance' : 'Current Balance'}
+                    {(filterStartDate || filterEndDate) ? 'Balance' : 'Current Balance'}
                   </span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${

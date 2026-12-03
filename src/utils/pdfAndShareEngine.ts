@@ -543,7 +543,7 @@ export async function triggerPrint(
   clone.style.backgroundColor = '#ffffff';
   clone.style.color = '#000000';
   clone.style.boxShadow = 'none';
-  clone.style.border = isReceiptClone ? '1px solid #000000' : 'none';
+  clone.style.border = 'none';
   clone.style.pageBreakAfter = 'auto';
   (clone.style as any).breakAfter = 'auto';
 
@@ -818,7 +818,7 @@ export async function generatePdfDoc(
         const isReceiptPdfClone = clonedElement.id === 'receipt-print-area';
         clonedElement.style.backgroundColor = '#ffffff';
         clonedElement.style.color = '#000000';
-        clonedElement.style.border = isReceiptPdfClone ? '1px solid #000000' : 'none';
+        clonedElement.style.border = 'none';
         clonedElement.style.boxShadow = 'none';
         clonedElement.style.overflow = 'visible';
         // Keep safe compact PDF margins without clipping Company Short Name

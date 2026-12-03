@@ -106,14 +106,19 @@ export const CrateAdjustmentPrintModal: React.FC<
   }
   const customerAddressLine = dedupedAddrParts.join(', ');
 
-  // Read-only entry lookup (never mutates transactions or balances)
+  // Read-only entry & balance lookup (never mutates transactions or balances)
+  const customerCrateStatement = transaction.customerId
+    ? getCustomerCrateStatement(transaction.customerId)
+    : undefined;
   const matchedEntry =
     entry ||
-    (transaction.customerId
-      ? getCustomerCrateStatement(transaction.customerId).entries.find(
-          (e) => e.id === transaction.id
-        )
-      : undefined);
+    customerCrateStatement?.entries.find((e) => e.id === transaction.id);
+  const totalBalanceAfterTx =
+    matchedEntry?.balance !== undefined
+      ? matchedEntry.balance
+      : customerCrateStatement?.closingCrates !== undefined
+      ? customerCrateStatement.closingCrates
+      : Number(transaction.balanceQuantity) || 0;
 
   const isCrateReturn = transaction.referenceType === 'Return';
   const txTypeLabel = isCrateReturn ? 'Crate Return' : 'Crate Receipt';
@@ -159,6 +164,7 @@ export const CrateAdjustmentPrintModal: React.FC<
     issuedQty > 0
       ? `Crates: ${issuedQty} ${issuedQty === 1 ? 'Crate' : 'Crates'}`
       : '',
+    `Total Balance: ${totalBalanceAfterTx} ${totalBalanceAfterTx === 1 ? 'Crate' : 'Crates'}`,
     remarksText ? `Remarks: ${remarksText}` : '',
   ]
     .filter(Boolean)
@@ -477,6 +483,27 @@ export const CrateAdjustmentPrintModal: React.FC<
                     </td>
                   </tr>
                 )}
+
+                <tr className="crate-adj-total-balance-row bg-slate-50 border-t border-black">
+                  <td
+                    colSpan={2}
+                    className={`font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
+                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-2'
+                    }`}
+                  >
+                    Total Balance
+                  </td>
+                  <td
+                    className={`text-center font-black text-black align-middle tabular-nums ${
+                      pageSize === 'b7'
+                        ? 'px-1 py-1 text-[8.5px]'
+                        : 'px-2.5 py-2 text-[13px]'
+                    }`}
+                  >
+                    {totalBalanceAfterTx}{' '}
+                    {totalBalanceAfterTx === 1 ? 'Crate' : 'Crates'}
+                  </td>
+                </tr>
               </tbody>
             </table>
 

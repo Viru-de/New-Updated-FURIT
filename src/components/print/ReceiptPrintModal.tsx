@@ -140,7 +140,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             data-paper-size={pageSize}
             data-compat-105="true"
             data-theme-isolated="true"
-            className={`bg-white text-slate-900 receipt-framed-print border border-slate-800 print:border print:border-black print:shadow-none print:m-0 box-border shadow-sm print-bill-canvas ${
+            className={`bg-white text-slate-900 receipt-framed-print border border-slate-300 print:border-none print:shadow-none print:m-0 box-border shadow-sm print-bill-canvas ${
               pageSize === 'a4'
                 ? 'max-w-[730px] w-full text-[12px] pt-2 px-4 pb-3.5 sm:pt-2 sm:px-5 sm:pb-4'
                 : pageSize === 'a5'

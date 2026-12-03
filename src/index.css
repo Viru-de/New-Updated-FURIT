@@ -1719,11 +1719,11 @@ input.no-spinners {
   text-align: left !important;
 }
 
-/* Receipts / Cash A/C PDF Export: crisp thin 4-sided outer border & balanced internal margins */
+/* Receipts / Cash A/C PDF Export: no outer border & balanced internal margins */
 [data-pdf-export="true"]#receipt-print-area,
 [data-pdf-export="true"]#receipt-print-area.receipt-framed-print {
-  border: 1px solid #000000 !important;
-  border-color: #000000 !important;
+  border: none !important;
+  border-width: 0 !important;
   box-sizing: border-box !important;
   border-radius: 0 !important;
   background-color: #ffffff !important;
@@ -2234,13 +2234,13 @@ input.no-spinners {
     padding: 0.5mm 1.5mm 1mm 1.5mm !important;
   }
 
-  /* Receipts / Cash A/C Print: thin, straight, 4-sided outer border with comfortable margins & higher vertical placement */
+  /* Receipts / Cash A/C Print: no outer border with comfortable margins & higher vertical placement */
   #receipt-print-area,
   #receipt-print-area.receipt-framed-print,
   #erp-isolated-print-mount #receipt-print-area,
   #erp-isolated-print-mount #receipt-print-area.receipt-framed-print {
-    border: 1px solid #000000 !important;
-    border-color: #000000 !important;
+    border: none !important;
+    border-width: 0 !important;
     box-sizing: border-box !important;
     width: calc(100% - 1px) !important;
     max-width: calc(100% - 1px) !important;
