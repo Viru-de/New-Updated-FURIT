@@ -188,7 +188,7 @@ export function formatBillAmount(amount: number | string | null | undefined): st
  */
 export function formatCompanySignature(
   profile?: { name?: string; signatureTitle?: string } | null,
-  fallbackName: string = 'HariKripa Fruit Company'
+  fallbackName: string = 'HARIKRIPA FRUIT COMPANY'
 ): string {
   // Use the full company name exactly as saved in the existing Company Profile / Company Settings
   let rawName = profile?.name ? profile.name.trim() : '';

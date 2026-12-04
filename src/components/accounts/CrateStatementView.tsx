@@ -3,8 +3,8 @@ import { db } from '../../services/db';
 import { getCustomerCrateStatement, getCustomerCrateBalanceByType } from '../../services/accounting';
 import { formatDate, toIsoDate, getTodayIso, formatCompanySignature } from '../../utils/formatters';
 import { DatePickerInput } from '../common/DatePickerInput';
-import { CrateTransaction, CrateLedgerEntry, CrateTypeBalance } from '../../types';
-import { Box, Download, Printer, Plus, ArrowDownLeft, ArrowUpRight, Building2, AlertTriangle } from 'lucide-react';
+import { CrateTransaction, CrateLedgerEntry, CrateTypeBalance, CreditSale, CashSale } from '../../types';
+import { Box, Download, Printer, Plus, ArrowDownLeft, ArrowUpRight, Building2, AlertTriangle, Edit2 } from 'lucide-react';
 import { exportCrateStatement } from '../../utils/excelEngine';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { triggerPrint } from '../../utils/pdfAndShareEngine';
@@ -15,6 +15,9 @@ import { QuantityInput } from '../common/QuantityInput';
 import { formatCustomerContactsInline } from '../../utils/customerContactUtils';
 import { stripLedgerCrateInOut } from '../../utils/shortPrintUtils';
 import { CrateAdjustmentPrintModal } from '../print/CrateAdjustmentPrintModal';
+import { CrateLedgerEntryPrintModal } from '../print/CrateLedgerEntryPrintModal';
+import { CreditSaleModal } from './CreditSaleModal';
+import { CashSaleModal } from './CashSaleModal';
 
 export interface CrateSizeBreakdownRow {
   sizeKey: string;
@@ -218,6 +221,10 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     tx: CrateTransaction;
     entry?: CrateLedgerEntry;
   } | null>(null);
+  const [printingLedgerEntry, setPrintingLedgerEntry] = useState<CrateLedgerEntry | null>(null);
+  const [editingCrateTx, setEditingCrateTx] = useState<CrateTransaction | null>(null);
+  const [editingCreditSale, setEditingCreditSale] = useState<CreditSale | null>(null);
+  const [editingCashSale, setEditingCashSale] = useState<CashSale | null>(null);
   const [selectedModalTxId, setSelectedModalTxId] = useState<string>('');
 
   const activeCustomer = customers.find((c) => c.id === selectedCustomerId) || customers[0];
@@ -241,6 +248,36 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   const manualCrateTxById = new Map<string, CrateTransaction>(
     manualCrateTransactions.map((tx) => [tx.id, tx] as [string, CrateTransaction])
   );
+
+  const creditSaleByEntryId = new Map<string, CreditSale>();
+  if (selectedCustomerId) {
+    for (const cs of db.getCreditSales()) {
+      if (cs.customerId !== selectedCustomerId) continue;
+      creditSaleByEntryId.set(cs.id, cs);
+      if (cs.crateMovements && cs.crateMovements.length > 0) {
+        cs.crateMovements.forEach((mv, mIdx) => {
+          if ((mv.inQuantity || 0) > 0 || (mv.outQuantity || 0) > 0) {
+            creditSaleByEntryId.set(`${cs.id}-${mv.crateTypeId || mIdx}`, cs);
+          }
+        });
+      }
+    }
+  }
+
+  const cashSaleByEntryId = new Map<string, CashSale>();
+  if (selectedCustomerId) {
+    for (const cs of db.getCashSales()) {
+      if (cs.customerId !== selectedCustomerId) continue;
+      cashSaleByEntryId.set(cs.id, cs);
+      if (cs.crateMovements && cs.crateMovements.length > 0) {
+        cs.crateMovements.forEach((mv, mIdx) => {
+          if ((mv.inQuantity || 0) > 0 || (mv.outQuantity || 0) > 0) {
+            cashSaleByEntryId.set(`${cs.id}-${mv.crateTypeId || mIdx}`, cs);
+          }
+        });
+      }
+    }
+  }
 
   const statement = selectedCustomerId
     ? getCustomerCrateStatement(selectedCustomerId, {
@@ -281,10 +318,35 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     ? getCustomerCrateBalanceByType(selectedCustomerId, effectiveAdjustCrateTypeId).balance
     : 0;
 
+  const resolvedEditingTxCrateTypeId = editingCrateTx
+    ? crateTypes.find(
+        (c) =>
+          c.id === editingCrateTx.crateTypeId ||
+          c.name.toLowerCase() === (editingCrateTx.crateTypeId || '').toLowerCase() ||
+          (editingCrateTx.crateName &&
+            c.name.toLowerCase() === editingCrateTx.crateName.toLowerCase())
+      )?.id ||
+      editingCrateTx.crateTypeId ||
+      activeCustomer?.crateTypeId ||
+      crateTypes[0]?.id ||
+      ''
+    : '';
+
+  // When editing an existing transaction on the same crate type, restore its own impact when checking return limit
+  const availableReturnBalance =
+    editingCrateTx && resolvedEditingTxCrateTypeId === effectiveAdjustCrateTypeId
+      ? currentTypeBalance +
+        (Number(editingCrateTx.inQuantity) || 0) -
+        (Number(editingCrateTx.outQuantity) || 0)
+      : currentTypeBalance;
+
   const isReturn = adjustType === 'Return' || (Number(inQty) > 0 && Number(outQty) === 0);
-  const isExcessReturn = isReturn && Number(inQty) > currentTypeBalance;
+  const isExcessReturn = isReturn && Number(inQty) > availableReturnBalance;
 
   const handleOpenAdjustmentModal = () => {
+    setEditingCrateTx(null);
+    setAdjustType('Return');
+    setAdjustDate(getTodayIso());
     setAdjustCrateTypeId(activeCustomer?.crateTypeId || crateTypes[0]?.id || '');
     setInQty(0);
     setOutQty(0);
@@ -292,6 +354,51 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     setValidationError(null);
     setSelectedModalTxId('');
     setIsAdjustmentModalOpen(true);
+  };
+
+  const handleEditLedgerEntry = (entry: CrateLedgerEntry) => {
+    const manualTx = manualCrateTxById.get(entry.id);
+    if (manualTx) {
+      setEditingCrateTx(manualTx);
+      setAdjustType(
+        manualTx.referenceType === 'Manual Adjustment'
+          ? 'Manual Adjustment'
+          : 'Return'
+      );
+      setAdjustDate(manualTx.date || getTodayIso());
+      const matchedCt = crateTypes.find(
+        (c) =>
+          c.id === manualTx.crateTypeId ||
+          c.name.toLowerCase() === (manualTx.crateTypeId || '').toLowerCase() ||
+          (manualTx.crateName &&
+            c.name.toLowerCase() === manualTx.crateName.toLowerCase())
+      );
+      setAdjustCrateTypeId(
+        matchedCt?.id ||
+          manualTx.crateTypeId ||
+          activeCustomer?.crateTypeId ||
+          crateTypes[0]?.id ||
+          ''
+      );
+      setInQty(Number(manualTx.inQuantity) || 0);
+      setOutQty(Number(manualTx.outQuantity) || 0);
+      setAdjustNotes(manualTx.notes || '');
+      setValidationError(null);
+      setSelectedModalTxId('');
+      setIsAdjustmentModalOpen(true);
+      return;
+    }
+
+    const creditSale = creditSaleByEntryId.get(entry.id);
+    if (creditSale) {
+      setEditingCreditSale(creditSale);
+      return;
+    }
+
+    const cashSale = cashSaleByEntryId.get(entry.id);
+    if (cashSale) {
+      setEditingCashSale(cashSale);
+    }
   };
 
   const selectedModalTx = selectedModalTxId
@@ -306,7 +413,13 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   const draftReturnVal = Number(inQty) || 0;
   const draftIssueVal = Number(outQty) || 0;
   const hasFormDraftQty = draftReturnVal > 0 || draftIssueVal > 0;
-  const projectedTotalBalanceAfterReceipt = hasFormDraftQty
+  const projectedTotalBalanceAfterReceipt = editingCrateTx
+    ? liveStatementForAdjustment.closingCrates -
+      (Number(editingCrateTx.outQuantity) || 0) +
+      (Number(editingCrateTx.inQuantity) || 0) +
+      draftIssueVal -
+      draftReturnVal
+    : hasFormDraftQty
     ? liveStatementForAdjustment.closingCrates + draftIssueVal - draftReturnVal
     : selectedModalEntry
     ? selectedModalEntry.balance
@@ -333,9 +446,21 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     if (returnVal > 0 || issueVal > 0) {
       const ct = selectedAdjustCrateType;
       const weightKg = ct?.defaultWeightKg || 20;
-      const projectedTotalBalance =
-        liveStatementForAdjustment.closingCrates + issueVal - returnVal;
-      const projectedTypeBalance = currentTypeBalance + issueVal - returnVal;
+      const projectedTotalBalance = editingCrateTx
+        ? liveStatementForAdjustment.closingCrates -
+          (Number(editingCrateTx.outQuantity) || 0) +
+          (Number(editingCrateTx.inQuantity) || 0) +
+          issueVal -
+          returnVal
+        : liveStatementForAdjustment.closingCrates + issueVal - returnVal;
+      const projectedTypeBalance =
+        editingCrateTx && resolvedEditingTxCrateTypeId === effectiveAdjustCrateTypeId
+          ? currentTypeBalance -
+            (Number(editingCrateTx.outQuantity) || 0) +
+            (Number(editingCrateTx.inQuantity) || 0) +
+            issueVal -
+            returnVal
+          : currentTypeBalance + issueVal - returnVal;
       const draftTx: CrateTransaction = {
         id: `preview-draft-${Date.now()}`,
         customerId: selectedCustomerId,
@@ -420,33 +545,57 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     const issueVal = Number(outQty) || 0;
 
     // Validation: Do not silently accept returns that exceed the quantity issued for that crate type
-    if ((adjustType === 'Return' || returnVal > 0) && returnVal > currentTypeBalance) {
+    if ((adjustType === 'Return' || returnVal > 0) && returnVal > availableReturnBalance) {
       setValidationError(
-        `Validation Warning: Return quantity (${returnVal}) exceeds issued balance (${currentTypeBalance}) for ${ct?.name}. Cannot return more crates than issued for this crate type.`
+        `Validation Warning: Return quantity (${returnVal}) exceeds issued balance (${availableReturnBalance}) for ${ct?.name}. Cannot return more crates than issued for this crate type.`
       );
       return;
     }
 
-    const manualTx: CrateTransaction = {
-      id: `ct-${Date.now()}`,
-      customerId: selectedCustomerId,
-      customerName: activeCustomer ? activeCustomer.name : '',
-      date: adjustDate,
-      referenceType: adjustType,
-      referenceNo: `CR-${Date.now().toString().slice(-4)}`,
-      crateTypeId: ct?.id || 'ct_20',
-      crateName: ct?.name || 'Standard Crate',
-      inQuantity: returnVal,
-      outQuantity: issueVal,
-      balanceQuantity: 0,
-      weightKgPerCrate: ct?.defaultWeightKg || 20,
-      totalKg: 0,
-      notes: adjustNotes || 'Empty crates returned to Mandi yard',
-      createdAt: new Date().toISOString(),
-    };
+    const manualTx: CrateTransaction = editingCrateTx
+      ? {
+          ...editingCrateTx,
+          customerId: editingCrateTx.customerId || selectedCustomerId,
+          customerName:
+            editingCrateTx.customerName || (activeCustomer ? activeCustomer.name : ''),
+          date: adjustDate,
+          referenceType: adjustType,
+          referenceNo:
+            editingCrateTx.referenceNo || `CR-${Date.now().toString().slice(-4)}`,
+          crateTypeId: ct?.id || 'ct_20',
+          crateName: ct?.name || 'Standard Crate',
+          inQuantity: returnVal,
+          outQuantity: issueVal,
+          balanceQuantity: 0,
+          weightKgPerCrate: ct?.defaultWeightKg || 20,
+          totalKg: 0,
+          notes:
+            adjustNotes.trim() ||
+            (adjustType === 'Return'
+              ? 'Empty crates returned to Mandi yard'
+              : 'Manual crate adjustment'),
+        }
+      : {
+          id: `ct-${Date.now()}`,
+          customerId: selectedCustomerId,
+          customerName: activeCustomer ? activeCustomer.name : '',
+          date: adjustDate,
+          referenceType: adjustType,
+          referenceNo: `CR-${Date.now().toString().slice(-4)}`,
+          crateTypeId: ct?.id || 'ct_20',
+          crateName: ct?.name || 'Standard Crate',
+          inQuantity: returnVal,
+          outQuantity: issueVal,
+          balanceQuantity: 0,
+          weightKgPerCrate: ct?.defaultWeightKg || 20,
+          totalKg: 0,
+          notes: adjustNotes || 'Empty crates returned to Mandi yard',
+          createdAt: new Date().toISOString(),
+        };
 
     db.saveCrateTransaction(manualTx);
     setIsAdjustmentModalOpen(false);
+    setEditingCrateTx(null);
     setInQty(0);
     setOutQty(0);
     setAdjustNotes('');
@@ -705,14 +854,15 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse crate-stmt-table">
             <colgroup>
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '22%' }} />
-              <col style={{ width: '12.5%' }} />
               <col style={{ width: '10%' }} />
+              <col style={{ width: '20%' }} />
               <col style={{ width: '11.5%' }} />
+              <col style={{ width: '9.5%' }} />
               <col style={{ width: '10.5%' }} />
-              <col style={{ width: '11.5%' }} />
+              <col style={{ width: '9.5%' }} />
               <col style={{ width: '10%' }} />
+              <col style={{ width: '9%' }} />
+              <col style={{ width: '10%' }} className="print:hidden no-print" />
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
@@ -730,12 +880,13 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 <th className="px-2.5 py-3.5 text-center align-middle">Type Balance</th>
                 <th className="px-3 py-3.5 text-center align-middle">Total Balance</th>
                 <th className="px-3 py-3.5 text-center align-middle">Total KG</th>
+                <th className="px-2.5 py-3.5 text-center align-middle print:hidden no-print">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {statement.entries.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-8 text-center text-xs text-slate-500">
+                  <td colSpan={9} className="px-5 py-8 text-center text-xs text-slate-500">
                     No crate movements found for this customer.
                   </td>
                 </tr>
@@ -745,6 +896,13 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                     entry.id.startsWith('ob-') ||
                     entry.particulars.startsWith('Opening Crate Balance');
                   const manualTx = !isOb ? manualCrateTxById.get(entry.id) : undefined;
+                  const canEditRow =
+                    !isOb &&
+                    Boolean(
+                      manualTx ||
+                        creditSaleByEntryId.get(entry.id) ||
+                        cashSaleByEntryId.get(entry.id)
+                    );
                   return (
                     <tr
                       key={entry.id}
@@ -766,29 +924,11 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                             {formatCrateStatementPrintParticulars(entry.particulars, entry.crateName)}
                           </span>
                         </div>
-                        {((entry.referenceNo && entry.referenceNo !== 'OB') || manualTx) && (
+                        {entry.referenceNo && entry.referenceNo !== 'OB' && (
                           <div className="print:hidden no-print mt-1 flex flex-wrap items-center gap-2">
-                            {entry.referenceNo && entry.referenceNo !== 'OB' && (
-                              <span className="crate-stmt-ref text-[11px] text-slate-500 font-mono">
-                                Ref: {entry.referenceNo}
-                              </span>
-                            )}
-                            {manualTx && (
-                              <button
-                                type="button"
-                                data-crate-tx-print-id={manualTx.id}
-                                onClick={() => setPrintingCrateTx({ tx: manualTx, entry })}
-                                title={`Print individual ${
-                                  manualTx.referenceType === 'Return'
-                                    ? 'Crate Return'
-                                    : 'Crate Adjustment'
-                                } statement`}
-                                className="print:hidden no-print inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 hover:border-sky-400 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-200 dark:hover:bg-sky-900/70 transition-colors cursor-pointer shrink-0"
-                              >
-                                <Printer className="h-3 w-3" />
-                                <span>Print</span>
-                              </button>
-                            )}
+                            <span className="crate-stmt-ref text-[11px] text-slate-500 font-mono">
+                              Ref: {entry.referenceNo}
+                            </span>
                           </div>
                         )}
                       </td>
@@ -831,6 +971,38 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                       <td className="px-3 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 align-middle whitespace-nowrap">
                         {entry.totalKg} KG
                       </td>
+                      {/* Actions */}
+                      <td className="px-2.5 py-3 text-center align-middle whitespace-nowrap print:hidden no-print">
+                        {isOb ? (
+                          <span className="text-xs text-slate-400 dark:text-slate-600">-</span>
+                        ) : (
+                          <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                            {canEditRow && (
+                              <button
+                                type="button"
+                                data-crate-row-edit-id={entry.id}
+                                onClick={() => handleEditLedgerEntry(entry)}
+                                title="Edit Crate Transaction"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                              >
+                                <Edit2 className="h-3 w-3" />
+                                <span>Edit</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              data-crate-row-print-id={entry.id}
+                              data-crate-tx-print-id={manualTx ? manualTx.id : undefined}
+                              onClick={() => setPrintingLedgerEntry(entry)}
+                              title="Print Individual Crate Transaction"
+                              className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 hover:border-sky-400 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-200 dark:hover:bg-sky-900/70 transition-colors cursor-pointer shrink-0"
+                            >
+                              <Printer className="h-3 w-3" />
+                              <span>Print</span>
+                            </button>
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   );
                 })
@@ -869,11 +1041,12 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 <td className="px-3 py-3 text-right font-mono-numbers text-base font-black text-sky-700 dark:text-sky-300 align-middle whitespace-nowrap">
                   {statement.closingTotalKg} KG
                 </td>
+                <td className="print:hidden no-print" />
               </tr>
 
               {/* Printable Closing Crate Summary Card & Authorised Signature inside tfoot so multi-page prints keep them together on final page */}
               <tr className="ledger-closing-meta-row hidden print:table-row bg-white text-black">
-                <td colSpan={8} className="ledger-closing-meta-cell p-0 pt-2.5 bg-white text-black">
+                <td colSpan={9} className="ledger-closing-meta-cell p-0 pt-2.5 bg-white text-black">
                   <div className="crate-stmt-closing-card border border-slate-400 rounded-md p-2.5 bg-slate-50 flex items-center justify-between gap-4 text-black">
                     <div className="min-w-0 flex-1">
                       <div className="crate-stmt-closing-heading text-[10.5px] font-black uppercase tracking-[0.12em] text-black mb-1">
@@ -967,11 +1140,14 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
           <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                Record Crate Return or Adjustment
+                {editingCrateTx ? 'Edit Crate Return or Adjustment' : 'Record Crate Return or Adjustment'}
               </h3>
               <button
                 type="button"
-                onClick={() => setIsAdjustmentModalOpen(false)}
+                onClick={() => {
+                  setIsAdjustmentModalOpen(false);
+                  setEditingCrateTx(null);
+                }}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 ✕
@@ -992,7 +1168,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 typeBalances={liveStatementForAdjustment.typeBalances || []}
               />
 
-              {sortedManualCrateTxs.length > 0 && (
+              {!editingCrateTx && sortedManualCrateTxs.length > 0 && (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -1075,7 +1251,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                   </label>
                   <span className="text-[11px] font-mono text-sky-700 dark:text-sky-300">
                     Current Issued Balance:{' '}
-                    <strong className="underline">{currentTypeBalance}</strong>
+                    <strong className="underline">{availableReturnBalance}</strong>
                   </span>
                 </div>
                 <select
@@ -1135,9 +1311,9 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                     value={inQty}
                     onChange={(val) => {
                       setInQty(val);
-                      if (Number(val) > currentTypeBalance && (adjustType === 'Return' || Number(val) > 0)) {
+                      if (Number(val) > availableReturnBalance && (adjustType === 'Return' || Number(val) > 0)) {
                         setValidationError(
-                          `Validation Warning: Return quantity (${val}) exceeds issued balance (${currentTypeBalance}) for ${selectedAdjustCrateType?.name}. Cannot return more crates than issued.`
+                          `Validation Warning: Return quantity (${val}) exceeds issued balance (${availableReturnBalance}) for ${selectedAdjustCrateType?.name}. Cannot return more crates than issued.`
                         );
                       } else {
                         setValidationError(null);
@@ -1186,7 +1362,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                     <div className="font-bold">Validation Warning</div>
                     <div>
                       {validationError ||
-                        `Return quantity (${inQty}) exceeds issued balance (${currentTypeBalance}) for ${selectedAdjustCrateType?.name}. Customer only has ${currentTypeBalance} crates of this type.`}
+                        `Return quantity (${inQty}) exceeds issued balance (${availableReturnBalance}) for ${selectedAdjustCrateType?.name}. Customer only has ${availableReturnBalance} crates of this type.`}
                     </div>
                     <div className="text-[11px] text-rose-600 dark:text-rose-300 mt-1">
                       * Please correct the entry before saving. Crates cannot be returned in excess of issued balance.
@@ -1216,7 +1392,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                   onClick={() => handlePrintFromAdjustmentModal()}
                   title={
                     canPrintInModal
-                      ? 'Print individual Crate Return or Adjustment statement'
+                      ? 'Print Crate Receipt'
                       : 'Enter crate quantity or select a saved entry to print'
                   }
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
@@ -1231,7 +1407,10 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setIsAdjustmentModalOpen(false)}
+                    onClick={() => {
+                      setIsAdjustmentModalOpen(false);
+                      setEditingCrateTx(null);
+                    }}
                     className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
                   >
                     Cancel
@@ -1245,7 +1424,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                         : 'bg-sky-600 hover:bg-sky-700 cursor-pointer'
                     }`}
                   >
-                    Save Crate Entry
+                    {editingCrateTx ? 'Update Crate Entry' : 'Save Crate Entry'}
                   </button>
                 </div>
               </div>
@@ -1263,6 +1442,37 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
           entry={printingCrateTx.entry}
           customer={activeCustomer}
           initialProfileId={selectedProfileId}
+        />
+      )}
+
+      {/* Individual Crate Ledger Entry Print Modal */}
+      {printingLedgerEntry && (
+        <CrateLedgerEntryPrintModal
+          isOpen={Boolean(printingLedgerEntry)}
+          onClose={() => setPrintingLedgerEntry(null)}
+          entry={printingLedgerEntry}
+          customer={activeCustomer}
+          initialProfileId={selectedProfileId}
+        />
+      )}
+
+      {/* Edit Credit Sale Modal */}
+      {editingCreditSale && (
+        <CreditSaleModal
+          isOpen={Boolean(editingCreditSale)}
+          onClose={() => setEditingCreditSale(null)}
+          editItem={editingCreditSale}
+          onSaved={() => setEditingCreditSale(null)}
+        />
+      )}
+
+      {/* Edit Cash Sale Modal */}
+      {editingCashSale && (
+        <CashSaleModal
+          isOpen={Boolean(editingCashSale)}
+          onClose={() => setEditingCashSale(null)}
+          editItem={editingCashSale}
+          onSaved={() => setEditingCashSale(null)}
         />
       )}
     </div>

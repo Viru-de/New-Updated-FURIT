@@ -1473,6 +1473,7 @@ input.no-spinners {
 [data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table thead th:nth-child(5) {
   padding: 7px 4px !important;
 }
+[data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table thead th:nth-child(8),
 [data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table thead th:last-child {
   border-right: none !important;
 }
@@ -1509,6 +1510,7 @@ input.no-spinners {
   flex-shrink: 0 !important;
   display: inline-block !important;
 }
+[data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tbody td:nth-child(8),
 [data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tbody td:last-child {
   border-right: none !important;
 }
@@ -1533,6 +1535,7 @@ input.no-spinners {
   padding: 7px 6px !important;
   vertical-align: middle !important;
 }
+[data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tfoot tr.crate-stmt-total-row td:nth-child(6),
 [data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tfoot tr.crate-stmt-total-row td:last-child {
   border-right: none !important;
 }
@@ -1696,6 +1699,42 @@ input.no-spinners {
   border-bottom: none !important;
 }
 [data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody td:last-child {
+  border-right: none !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table {
+  table-layout: fixed !important;
+  width: 100% !important;
+  border-collapse: collapse !important;
+  border: 1.5px solid #000000 !important;
+  box-sizing: border-box !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table th,
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table td {
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table thead th {
+  background-color: #f1f5f9 !important;
+  border-bottom: 1.5px solid #000000 !important;
+  border-right: 1px solid #64748b !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table thead th:last-child {
+  border-right: none !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tbody td {
+  background-color: #ffffff !important;
+  border-bottom: 1px solid #94a3b8 !important;
+  border-right: 1px solid #94a3b8 !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tbody td:last-child {
+  border-right: none !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tfoot td {
+  background-color: #f8fafc !important;
+  border-top: 1.5px solid #000000 !important;
+  border-right: 1px solid #94a3b8 !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tfoot td:last-child {
   border-right: none !important;
 }
 [data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-closing-card {
@@ -3902,7 +3941,9 @@ input.no-spinners {
     padding: 7px 4px !important;
   }
 
+  #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table thead th:nth-child(8),
   #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table thead th:last-child,
+  #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table thead th:nth-child(8),
   #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table thead th:last-child {
     border-right: none !important;
   }
@@ -3951,7 +3992,9 @@ input.no-spinners {
     display: inline-block !important;
   }
 
+  #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tbody td:nth-child(8),
   #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tbody td:last-child,
+  #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tbody td:nth-child(8),
   #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tbody td:last-child {
     border-right: none !important;
   }
@@ -4009,7 +4052,9 @@ input.no-spinners {
     print-color-adjust: exact !important;
   }
 
+  #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tfoot tr.crate-stmt-total-row td:nth-child(6),
   #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tfoot tr.crate-stmt-total-row td:last-child,
+  #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tfoot tr.crate-stmt-total-row td:nth-child(6),
   #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print table.crate-stmt-table tfoot tr.crate-stmt-total-row td:last-child {
     border-right: none !important;
   }
@@ -4286,6 +4331,65 @@ input.no-spinners {
 
   #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody td:last-child,
   #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody td:last-child {
+    border-right: none !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table {
+    table-layout: fixed !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    border: 1.5px solid #000000 !important;
+    background-color: #ffffff !important;
+    box-sizing: border-box !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table thead th,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table thead th {
+    background-color: #f1f5f9 !important;
+    background: #f1f5f9 !important;
+    color: #000000 !important;
+    border-bottom: 1.5px solid #000000 !important;
+    border-right: 1px solid #64748b !important;
+    vertical-align: middle !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table thead th:last-child,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table thead th:last-child {
+    border-right: none !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tbody td,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tbody td {
+    background-color: #ffffff !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-bottom: 1px solid #94a3b8 !important;
+    border-right: 1px solid #94a3b8 !important;
+    vertical-align: middle !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tbody td:last-child,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tbody td:last-child {
+    border-right: none !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tfoot td,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tfoot td {
+    background-color: #f8fafc !important;
+    background: #f8fafc !important;
+    color: #000000 !important;
+    border-top: 1.5px solid #000000 !important;
+    border-right: 1px solid #94a3b8 !important;
+    vertical-align: middle !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tfoot td:last-child,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-size-table tfoot td:last-child {
     border-right: none !important;
   }
 

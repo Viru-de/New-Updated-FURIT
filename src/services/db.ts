@@ -218,11 +218,11 @@ const INITIAL_CRATE_TYPES: CrateType[] = [
 const INITIAL_PROFILES: CompanyProfile[] = [
   {
     id: 'cp1',
-    name: 'HariKripa Fruit Company',
-    tradeName: 'HariKripa Fruit Company',
+    name: 'HARIKRIPA FRUIT COMPANY',
+    tradeName: 'HARIKRIPA FRUIT COMPANY',
     shortCode: 'HFC',
     shortName: 'HFC',
-    hindiName: 'श्री हरि कृपा',
+    hindiName: 'हरिकृपा फ्रूट कंपनी',
     address: 'Shop-A/6 Wholesale Fruit Market, Camp 2, Power House',
     city: 'Bhilai (C.G.)',
     state: '',
@@ -243,8 +243,8 @@ const INITIAL_PROFILES: CompanyProfile[] = [
     ifsc: 'HDFC0000123',
     branch: 'APMC Vashi Branch',
     termsAndConditions: '1. Goods once sold will not be taken back.\n2. Crate return due within 15 days.\n3. Subject to local mandi jurisdiction.',
-    footerText: 'Thank you for your business with HariKripa Fruit Company!',
-    signatureTitle: 'FOR, HariKripa Fruit Company',
+    footerText: 'Thank you for your business with HARIKRIPA FRUIT COMPANY!',
+    signatureTitle: 'FOR, HARIKRIPA FRUIT COMPANY',
     softwareDevelopedBy: 'Klyia Technology',
     logo: '/assets/hfc_circle_logo.png',
     isDefault: true,
@@ -818,6 +818,114 @@ const INITIAL_USER: User = {
   pin: '1234',
 };
 
+const LEGACY_CP1_ENGLISH_NAMES = new Set([
+  'Hari Kripa',
+  'Hari Kripa Fruit Company',
+  'HARI KRIPA FRUIT COMPANY',
+  'Hari Kripa Wholesale Fruits',
+  'HariKripa Fruit Company',
+]);
+
+const LEGACY_CP1_HINDI_NAMES = new Set(['श्री हरि कृपा']);
+
+function normalizeAndMigrateCompanyProfiles(profiles: CompanyProfile[]): {
+  list: CompanyProfile[];
+  changed: boolean;
+} {
+  let changed = false;
+  const list = profiles.map((p) => {
+    const updated = { ...p };
+    if (updated.hindiName === undefined) {
+      const init = INITIAL_PROFILES.find((ip) => ip.id === p.id);
+      if (init?.hindiName) {
+        updated.hindiName = init.hindiName;
+        changed = true;
+      }
+    }
+    if (updated.shortName === undefined) {
+      const init = INITIAL_PROFILES.find((ip) => ip.id === p.id);
+      const nextShortName = p.shortCode || init?.shortName || (p.id === 'cp1' ? 'HFC' : undefined);
+      if (nextShortName !== undefined) {
+        updated.shortName = nextShortName;
+        changed = true;
+      }
+    }
+    if (!updated.shortCode && updated.shortName) {
+      updated.shortCode = updated.shortName;
+      changed = true;
+    }
+    if (p.id === 'cp1') {
+      if (!updated.name || LEGACY_CP1_ENGLISH_NAMES.has(updated.name.trim())) {
+        if (updated.name !== 'HARIKRIPA FRUIT COMPANY') {
+          updated.name = 'HARIKRIPA FRUIT COMPANY';
+          changed = true;
+        }
+      }
+      if (!updated.tradeName || LEGACY_CP1_ENGLISH_NAMES.has(updated.tradeName.trim())) {
+        if (updated.tradeName !== 'HARIKRIPA FRUIT COMPANY') {
+          updated.tradeName = 'HARIKRIPA FRUIT COMPANY';
+          changed = true;
+        }
+      }
+      if (!updated.hindiName || LEGACY_CP1_HINDI_NAMES.has(updated.hindiName.trim())) {
+        if (updated.hindiName !== 'हरिकृपा फ्रूट कंपनी') {
+          updated.hindiName = 'हरिकृपा फ्रूट कंपनी';
+          changed = true;
+        }
+      }
+      if (
+        !updated.signatureTitle ||
+        updated.signatureTitle === 'FOR, HARI KRIPA' ||
+        updated.signatureTitle === 'FOR, HariKripa Fruit Company'
+      ) {
+        if (updated.signatureTitle !== 'FOR, HARIKRIPA FRUIT COMPANY') {
+          updated.signatureTitle = 'FOR, HARIKRIPA FRUIT COMPANY';
+          changed = true;
+        }
+      }
+      if (
+        !updated.footerText ||
+        updated.footerText === 'Thank you for your business with Hari Kripa!' ||
+        updated.footerText === 'Thank you for your business with HariKripa Fruit Company!'
+      ) {
+        if (updated.footerText !== 'Thank you for your business with HARIKRIPA FRUIT COMPANY!') {
+          updated.footerText = 'Thank you for your business with HARIKRIPA FRUIT COMPANY!';
+          changed = true;
+        }
+      }
+      if (!updated.address || updated.address === 'Shop No. 14, APMC Fruit Market, Sector 19') {
+        updated.address = 'Shop-A/6 Wholesale Fruit Market, Camp 2, Power House';
+        updated.city = 'Bhilai (C.G.)';
+        updated.state = '';
+        updated.pincode = '';
+        changed = true;
+      }
+      if (!updated.mobile || updated.mobile === '9820012345') {
+        updated.primaryContactName = 'Vishal';
+        updated.mobile = '7566996333';
+        updated.alternate1ContactName = 'Ranjeet';
+        updated.alternate1Mobile = '9329599950';
+        updated.alternateMobile = '9329599950';
+        updated.alternate2ContactName = 'Dhirumal';
+        updated.alternate2Mobile = '9300910015';
+        changed = true;
+      }
+    }
+    if (updated.logo === IDB_LOGO_PLACEHOLDER) {
+      updated.logo = undefined;
+    } else if (updated.logo?.startsWith('/assets/hfc_full_logo')) {
+      updated.logo = '/assets/hfc_circle_logo.png';
+      changed = true;
+    } else if (!updated.logo && p.id === 'cp1') {
+      updated.logo = '/assets/hfc_circle_logo.png';
+      changed = true;
+    }
+    return updated;
+  });
+
+  return { list, changed };
+}
+
 // Initialize DB on module load if not present
 export function initDb(forceReset: boolean = false): void {
   if (forceReset || !storage.getItem(STORAGE_KEYS.SETTINGS)) {
@@ -836,6 +944,15 @@ export function initDb(forceReset: boolean = false): void {
     storage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(INITIAL_SETTINGS));
     storage.setItem(STORAGE_KEYS.USERS, JSON.stringify([INITIAL_USER]));
     notifyListeners();
+    return;
+  }
+
+  const existingProfiles = getItem<CompanyProfile[]>(STORAGE_KEYS.COMPANY_PROFILES, []);
+  if (existingProfiles.length > 0) {
+    const { list, changed } = normalizeAndMigrateCompanyProfiles(existingProfiles);
+    if (changed) {
+      persistCompanyProfilesSafely(list);
+    }
   }
 }
 
@@ -846,8 +963,12 @@ async function hydrateCompanyProfilesFromDurableStore(): Promise<void> {
 
   const currentProfiles = getItem<CompanyProfile[]>(STORAGE_KEYS.COMPANY_PROFILES, []);
   if (currentProfiles.length === 0) {
-    memStorage.set(STORAGE_KEYS.COMPANY_PROFILES, JSON.stringify(idbProfiles));
+    const { list, changed } = normalizeAndMigrateCompanyProfiles(idbProfiles);
+    memStorage.set(STORAGE_KEYS.COMPANY_PROFILES, JSON.stringify(list));
     storageFallbackKeys.add(STORAGE_KEYS.COMPANY_PROFILES);
+    if (changed) {
+      void writeProfilesToIndexedDb(list);
+    }
     notifyListeners();
     return;
   }
@@ -865,9 +986,9 @@ async function hydrateCompanyProfilesFromDurableStore(): Promise<void> {
     return p;
   });
 
-  if (changed) {
-    memStorage.set(STORAGE_KEYS.COMPANY_PROFILES, JSON.stringify(merged));
-    storageFallbackKeys.add(STORAGE_KEYS.COMPANY_PROFILES);
+  const migrated = normalizeAndMigrateCompanyProfiles(merged);
+  if (changed || migrated.changed) {
+    persistCompanyProfilesSafely(migrated.list);
     notifyListeners();
   }
 }
@@ -1185,66 +1306,13 @@ export const db = {
 
   // Company Bill Profiles
   getCompanyProfiles(): CompanyProfile[] {
+    const raw = storage.getItem(STORAGE_KEYS.COMPANY_PROFILES);
     const profiles = getItem<CompanyProfile[]>(STORAGE_KEYS.COMPANY_PROFILES, INITIAL_PROFILES);
-    return profiles.map((p) => {
-      const updated = { ...p };
-      if (p.hindiName === undefined) {
-        const init = INITIAL_PROFILES.find((ip) => ip.id === p.id);
-        if (init?.hindiName) {
-          updated.hindiName = init.hindiName;
-        }
-      }
-      if (updated.shortName === undefined) {
-        const init = INITIAL_PROFILES.find((ip) => ip.id === p.id);
-        updated.shortName = p.shortCode || init?.shortName || (p.id === 'cp1' ? 'HFC' : undefined);
-      }
-      if (!updated.shortCode && updated.shortName) {
-        updated.shortCode = updated.shortName;
-      }
-      if (p.id === 'cp1') {
-        const legacyNames = new Set([
-          'Hari Kripa',
-          'Hari Kripa Fruit Company',
-          'HARI KRIPA FRUIT COMPANY',
-          'Hari Kripa Wholesale Fruits',
-        ]);
-        if (!updated.name || legacyNames.has(updated.name.trim())) {
-          updated.name = 'HariKripa Fruit Company';
-        }
-        if (!updated.tradeName || legacyNames.has(updated.tradeName.trim())) {
-          updated.tradeName = 'HariKripa Fruit Company';
-        }
-        if (!updated.signatureTitle || updated.signatureTitle === 'FOR, HARI KRIPA') {
-          updated.signatureTitle = 'FOR, HariKripa Fruit Company';
-        }
-        if (!updated.footerText || updated.footerText === 'Thank you for your business with Hari Kripa!') {
-          updated.footerText = 'Thank you for your business with HariKripa Fruit Company!';
-        }
-        if (!updated.address || updated.address === 'Shop No. 14, APMC Fruit Market, Sector 19') {
-          updated.address = 'Shop-A/6 Wholesale Fruit Market, Camp 2, Power House';
-          updated.city = 'Bhilai (C.G.)';
-          updated.state = '';
-          updated.pincode = '';
-        }
-        if (!updated.mobile || updated.mobile === '9820012345') {
-          updated.primaryContactName = 'Vishal';
-          updated.mobile = '7566996333';
-          updated.alternate1ContactName = 'Ranjeet';
-          updated.alternate1Mobile = '9329599950';
-          updated.alternateMobile = '9329599950';
-          updated.alternate2ContactName = 'Dhirumal';
-          updated.alternate2Mobile = '9300910015';
-        }
-      }
-      if (updated.logo === IDB_LOGO_PLACEHOLDER) {
-        updated.logo = undefined;
-      } else if (updated.logo?.startsWith('/assets/hfc_full_logo')) {
-        updated.logo = '/assets/hfc_circle_logo.png';
-      } else if (!updated.logo && p.id === 'cp1') {
-        updated.logo = '/assets/hfc_circle_logo.png';
-      }
-      return updated;
-    });
+    const { list, changed } = normalizeAndMigrateCompanyProfiles(profiles);
+    if (changed && raw) {
+      persistCompanyProfilesSafely(list);
+    }
+    return list;
   },
   getDefaultProfile(): CompanyProfile {
     const profiles = this.getCompanyProfiles();

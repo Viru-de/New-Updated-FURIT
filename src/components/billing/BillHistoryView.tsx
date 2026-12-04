@@ -204,7 +204,7 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                     </td>
                     <td className="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400">
                       <span className="flex items-center gap-1 font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded dark:bg-emerald-950/40 dark:text-emerald-300 w-fit">
-                        <Building2 className="h-3 w-3" /> {b.companyProfileSnapshot?.name || 'HariKripa Fruit Company'}
+                        <Building2 className="h-3 w-3" /> {b.companyProfileSnapshot?.name || db.getDefaultProfile()?.name || 'HARIKRIPA FRUIT COMPANY'}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-right font-mono-numbers font-bold text-sm text-slate-900 dark:text-white">

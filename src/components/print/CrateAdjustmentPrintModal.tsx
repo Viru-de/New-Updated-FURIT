@@ -3,6 +3,7 @@ import {
   CompanyProfile,
   CrateLedgerEntry,
   CrateTransaction,
+  CrateType,
   Customer,
 } from '../../types';
 import { db } from '../../services/db';
@@ -25,6 +26,107 @@ import {
   saveLastSelectedPaperSize,
 } from '../../utils/pdfAndShareEngine';
 import { formatCustomerContactsInline } from '../../utils/customerContactUtils';
+
+export interface CrateSizeMovementRow {
+  sizeKey: string;
+  weightKg: number;
+  sizeLabel: string;
+  inQuantity: number;
+  outQuantity: number;
+}
+
+export function buildCrateSizeMovementSummary(
+  entries: CrateLedgerEntry[] = [],
+  currentTransaction?: CrateTransaction | null,
+  crateTypes: CrateType[] = db.getCrateTypes()
+): { rows: CrateSizeMovementRow[]; totalIn: number; totalOut: number } {
+  const sizeMap = new Map<string, CrateSizeMovementRow>();
+
+  const addMovement = (
+    crateTypeId: string | undefined,
+    crateName: string | undefined,
+    weightKg: number | undefined,
+    inQtyRaw: number | undefined,
+    outQtyRaw: number | undefined
+  ) => {
+    const inQty = Number(inQtyRaw) || 0;
+    const outQty = Number(outQtyRaw) || 0;
+    if (inQty === 0 && outQty === 0) return;
+
+    const trimmedName = (crateName || '').trim();
+    const matchedType = crateTypes.find(
+      (ct) =>
+        (crateTypeId && ct.id === crateTypeId) ||
+        (trimmedName && ct.name.trim().toLowerCase() === trimmedName.toLowerCase())
+    );
+
+    let parsedWeight = Number(matchedType?.defaultWeightKg) || 0;
+    if (parsedWeight <= 0 && trimmedName) {
+      const m = trimmedName.match(/(\d+(?:\.\d+)?)\s*(?:kg|kilo|kgs|kilos)?/i);
+      if (m) parsedWeight = Number(m[1]) || 0;
+    }
+    if (parsedWeight <= 0) {
+      parsedWeight = Number(weightKg) || 0;
+    }
+
+    const hasNumericWeight = parsedWeight > 0;
+    const sizeKey = hasNumericWeight
+      ? `kg-${parsedWeight}`
+      : `name-${(trimmedName || crateTypeId || 'crate').toLowerCase()}`;
+    const sizeLabel = hasNumericWeight
+      ? `${parsedWeight} kg`
+      : trimmedName || 'Crate';
+
+    const existing = sizeMap.get(sizeKey);
+    if (existing) {
+      existing.inQuantity += inQty;
+      existing.outQuantity += outQty;
+    } else {
+      sizeMap.set(sizeKey, {
+        sizeKey,
+        weightKg: hasNumericWeight ? parsedWeight : Number.MAX_SAFE_INTEGER,
+        sizeLabel,
+        inQuantity: inQty,
+        outQuantity: outQty,
+      });
+    }
+  };
+
+  for (const entry of entries) {
+    if (entry.id.startsWith('ob-')) continue;
+    addMovement(
+      entry.crateTypeId,
+      entry.crateName,
+      entry.weightKg,
+      entry.inQuantity,
+      entry.outQuantity
+    );
+  }
+
+  if (
+    currentTransaction &&
+    !entries.some((entry) => entry.id === currentTransaction.id)
+  ) {
+    addMovement(
+      currentTransaction.crateTypeId,
+      currentTransaction.crateName,
+      currentTransaction.weightKgPerCrate,
+      currentTransaction.inQuantity,
+      currentTransaction.outQuantity
+    );
+  }
+
+  const rows = Array.from(sizeMap.values())
+    .filter((row) => row.inQuantity > 0 || row.outQuantity > 0)
+    .sort((a, b) => {
+      if (a.weightKg !== b.weightKg) return a.weightKg - b.weightKg;
+      return a.sizeLabel.localeCompare(b.sizeLabel);
+    });
+
+  const totalIn = rows.reduce((sum, row) => sum + row.inQuantity, 0);
+  const totalOut = rows.reduce((sum, row) => sum + row.outQuantity, 0);
+  return { rows, totalIn, totalOut };
+}
 
 interface CrateAdjustmentPrintModalProps {
   isOpen: boolean;
@@ -86,26 +188,6 @@ export const CrateAdjustmentPrintModal: React.FC<
     .replace(/^contact\s*:\s*/i, '')
     .trim();
 
-  const rawAddressParts = [
-    resolvedCustomer?.address,
-    resolvedCustomer?.city,
-    resolvedCustomer?.state,
-  ]
-    .map((p) => (p || '').trim())
-    .filter(Boolean);
-  const dedupedAddrParts: string[] = [];
-  for (const part of rawAddressParts) {
-    const lower = part.toLowerCase();
-    if (
-      !dedupedAddrParts.some((existing) =>
-        existing.toLowerCase().includes(lower)
-      )
-    ) {
-      dedupedAddrParts.push(part);
-    }
-  }
-  const customerAddressLine = dedupedAddrParts.join(', ');
-
   // Read-only entry & balance lookup (never mutates transactions or balances)
   const customerCrateStatement = transaction.customerId
     ? getCustomerCrateStatement(transaction.customerId)
@@ -120,11 +202,14 @@ export const CrateAdjustmentPrintModal: React.FC<
       ? customerCrateStatement.closingCrates
       : Number(transaction.balanceQuantity) || 0;
 
+  const sizeMovementSummary = buildCrateSizeMovementSummary(
+    customerCrateStatement?.entries || [],
+    transaction
+  );
+
   const isCrateReturn = transaction.referenceType === 'Return';
   const txTypeLabel = isCrateReturn ? 'Crate Return' : 'Crate Receipt';
-  const statementHeading = isCrateReturn
-    ? 'CRATE RETURN STATEMENT'
-    : 'CRATE RECEIPT';
+  const statementHeading = 'CRATE RECEIPT';
 
   const returnedQty = Number(transaction.inQuantity) || 0;
   const issuedQty = Number(transaction.outQuantity) || 0;
@@ -151,9 +236,7 @@ export const CrateAdjustmentPrintModal: React.FC<
   const safeRefSuffix = referenceNumber
     ? `_${referenceNumber.replace(/[^a-zA-Z0-9_-]+/g, '_')}`
     : '';
-  const safeFilename = `${
-    isCrateReturn ? 'Crate_Return' : 'Crate_Receipt'
-  }_${customerName.replace(/\s+/g, '_')}_${transaction.date}${safeRefSuffix}`;
+  const safeFilename = `Crate_Receipt_${customerName.replace(/\s+/g, '_')}_${transaction.date}${safeRefSuffix}`;
 
   const summaryShareLines = [
     `Customer: ${customerName}`,
@@ -178,7 +261,7 @@ export const CrateAdjustmentPrintModal: React.FC<
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <Box className="h-3.5 w-3.5 text-sky-600" />
-              {txTypeLabel} Print Preview
+              Crate Receipt Print Preview
             </span>
 
             <div className="flex items-center gap-1.5">
@@ -227,7 +310,7 @@ export const CrateAdjustmentPrintModal: React.FC<
               elementId="crate-adjustment-print-area"
               filename={safeFilename}
               customerMobile={resolvedCustomer?.mobile}
-              title={`${txTypeLabel} - ${customerName}`}
+              title={`Crate Receipt - ${customerName}`}
               summaryText={summaryShareLines}
               defaultPaperSize={pageSize}
               onPaperSizeChange={setPageSize}
@@ -343,15 +426,6 @@ export const CrateAdjustmentPrintModal: React.FC<
                 >
                   M/s. {customerName}
                 </div>
-                {customerAddressLine && (
-                  <div
-                    className={`crate-stmt-info-line font-bold text-black leading-snug mt-0.5 ${
-                      pageSize === 'b7' ? 'text-[7.5px]' : 'text-[11px]'
-                    }`}
-                  >
-                    {customerAddressLine}
-                  </div>
-                )}
                 <div
                   className={`crate-stmt-info-line font-bold text-black leading-snug mt-0.5 tabular-nums ${
                     pageSize === 'b7' ? 'text-[7.5px]' : 'text-[11px]'
@@ -507,6 +581,117 @@ export const CrateAdjustmentPrintModal: React.FC<
               </tbody>
             </table>
 
+            {/* Size-Wise Crate Movement Summary (IN / OUT) */}
+            <table
+              data-crate-size-movement-table="true"
+              className={`crate-adj-size-table w-full border-collapse border border-black ${
+                pageSize === 'b7'
+                  ? 'text-[8px] mb-1.5'
+                  : pageSize === 'b6'
+                  ? 'text-[9.5px] mb-2'
+                  : 'text-xs mb-3'
+              }`}
+            >
+              <colgroup>
+                <col style={{ width: '40%' }} />
+                <col style={{ width: '30%' }} />
+                <col style={{ width: '30%' }} />
+              </colgroup>
+              <thead>
+                <tr className="bg-slate-100 border-b border-black">
+                  <th
+                    className={`text-left font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
+                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                    }`}
+                  >
+                    Crate Size
+                  </th>
+                  <th
+                    className={`text-right font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
+                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                    }`}
+                  >
+                    Crates IN (Received)
+                  </th>
+                  <th
+                    className={`text-right font-extrabold uppercase text-black align-middle ${
+                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                    }`}
+                  >
+                    Crates OUT (Given)
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sizeMovementSummary.rows.length === 0 ? (
+                  <tr className="bg-white border-b border-slate-300">
+                    <td
+                      colSpan={3}
+                      className={`text-center font-medium text-slate-600 print:text-black ${
+                        pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                      }`}
+                    >
+                      No crate movements
+                    </td>
+                  </tr>
+                ) : (
+                  sizeMovementSummary.rows.map((row) => (
+                    <tr
+                      key={row.sizeKey}
+                      className="bg-white border-b border-slate-300"
+                    >
+                      <td
+                        className={`text-left font-bold text-black border-r border-slate-400 align-middle ${
+                          pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                        }`}
+                      >
+                        {row.sizeLabel}
+                      </td>
+                      <td
+                        className={`text-right font-bold text-black border-r border-slate-400 align-middle tabular-nums ${
+                          pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                        }`}
+                      >
+                        {row.inQuantity}
+                      </td>
+                      <td
+                        className={`text-right font-bold text-black align-middle tabular-nums ${
+                          pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                        }`}
+                      >
+                        {row.outQuantity}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+              <tfoot>
+                <tr className="crate-adj-size-total-row bg-slate-50 border-t border-black">
+                  <td
+                    className={`text-left font-black uppercase text-black border-r border-slate-400 align-middle ${
+                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                    }`}
+                  >
+                    Total
+                  </td>
+                  <td
+                    className={`text-right font-black text-black border-r border-slate-400 align-middle tabular-nums ${
+                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                    }`}
+                  >
+                    {sizeMovementSummary.totalIn}
+                  </td>
+                  <td
+                    className={`text-right font-black text-black align-middle tabular-nums ${
+                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                    }`}
+                  >
+                    {sizeMovementSummary.totalOut}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+
             {/* Signature Footer (Customer Signature excluded from Small Bill / B7) */}
             <div
               className={`crate-stmt-signatory-row ${
@@ -566,7 +751,7 @@ export const CrateAdjustmentPrintModal: React.FC<
       <ChooseBillPrintFormatModal
         isOpen={isFormatModalOpen}
         onClose={() => setIsFormatModalOpen(false)}
-        documentTitle={`${txTypeLabel} - ${customerName}`}
+        documentTitle={`Crate Receipt - ${customerName}`}
         elementId="crate-adjustment-print-area"
         filename={safeFilename}
         defaultSize={pageSize}

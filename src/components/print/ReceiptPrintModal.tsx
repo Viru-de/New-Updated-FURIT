@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { CompanyProfile, Receipt } from '../../types';
 import { db } from '../../services/db';
-import { getCustomerLedger } from '../../services/accounting';
 import { formatDate, formatCurrency, formatBillAmount, formatCompanySignature } from '../../utils/formatters';
 import { Printer, X, Building2, CheckCircle2 } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
@@ -55,10 +54,6 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
     customer?.address ||
     (customer?.city ? `${customer.city}${customer.state ? `, ${customer.state}` : ''}` : '');
   const customerMobile = customer?.mobile || '';
-
-  // Customer outstanding balance calculation
-  const ledger = receipt.customerId ? getCustomerLedger(receipt.customerId) : null;
-  const closingBalance = ledger?.closingBalance || 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-2 sm:p-4 md:p-6 backdrop-blur-xs overflow-hidden">
@@ -222,21 +217,6 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* Balance Information (Excluded from Small Bill / B7) */}
-            {pageSize !== 'b7' && (
-              <div className={`border-t border-b border-slate-200 print:border-black/40 ${pageSize === 'b6' ? 'py-1.5 mb-2 text-[9.5px] print:text-[11px] space-y-1' : 'py-2.5 mb-3 text-xs print:text-[13.5px] space-y-1.5'}`}>
-                <div className="flex justify-between">
-                  <span className="text-slate-600 print:text-black font-medium print:font-semibold">Customer Current Balance:</span>
-                  <span className="font-mono font-bold text-slate-900 print:text-black">
-                    {formatCurrency(closingBalance)}{' '}
-                    <span className="text-[10px] print:text-[11.5px] font-normal print:font-semibold print:text-black">
-                      {closingBalance > 0 ? '(Dr - Due)' : closingBalance < 0 ? '(Cr - Advance)' : '(Settled)'}
-                    </span>
-                  </span>
-                </div>
-              </div>
-            )}
 
             {/* Amount in Words + Global Terms & Conditions */}
             <div className="bill-bottom-footer" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>

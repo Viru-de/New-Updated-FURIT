@@ -573,14 +573,6 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                       </div>
                     )}
                   </div>
-                  {selectedCustomer.active && (
-                    <span
-                      className="absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-xs border-2 border-white dark:border-slate-900"
-                      title="Active Sale Proceeds Customer"
-                    >
-                      Active
-                    </span>
-                  )}
                 </div>
 
                 {/* Customer Details Content */}
@@ -607,12 +599,6 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                           );
                         })}
                     </div>
-
-                    {(selectedCustomer.notes?.trim() || selectedCustomer.description?.trim()) && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 italic">
-                        &ldquo;{selectedCustomer.notes?.trim() || selectedCustomer.description?.trim()}&rdquo;
-                      </p>
-                    )}
 
                     {selectedCustomer.contactPerson && selectedCustomer.contactPerson.trim() && (
                       <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 font-medium">
@@ -743,7 +729,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-200">
-                      {filterStartDate || filterEndDate ? 'Period Balance' : 'Sale Proceeds Balance'}
+                      {filterStartDate || filterEndDate ? 'Period' : 'Sale Proceeds Balance'}
                     </span>
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
