@@ -156,14 +156,14 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             />
 
             {/* Document Title */}
-            <div className={`text-center ${pageSize === 'b7' ? 'my-0.5' : pageSize === 'b6' ? 'my-1' : 'mt-2 mb-2'}`}>
-              <span className={`font-bold uppercase tracking-widest border-b-2 border-slate-900 print:border-black pb-0.5 ${pageSize === 'b7' ? 'text-[9px]' : 'text-xs'}`}>
+            <div className={`text-center ${pageSize === 'b7' ? 'my-0.5' : pageSize === 'b6' || pageSize === 'a5' ? 'my-1' : 'mt-2 mb-2'}`}>
+              <span className={`font-bold uppercase tracking-widest border-b-2 border-slate-900 print:border-black pb-0.5 ${pageSize === 'b7' ? 'text-[9px]' : pageSize === 'a5' ? 'text-[11px]' : 'text-xs'}`}>
                 PAYMENT / CASH RECEIPT
               </span>
             </div>
 
             {/* Receipt Meta */}
-            <div className={`flex justify-between items-start ${pageSize === 'b7' ? 'text-[8.5px] print:text-[9.5px] mb-1 pb-0.5' : pageSize === 'b6' ? 'text-[9.5px] print:text-[11px] mb-1.5 pb-1' : 'text-xs print:text-[13.5px] mb-3 pb-2'} border-b border-slate-200 print:border-black/40`}>
+            <div className={`flex justify-between items-start ${pageSize === 'b7' ? 'text-[8.5px] print:text-[9.5px] mb-1 pb-0.5' : pageSize === 'b6' ? 'text-[9.5px] print:text-[11px] mb-1.5 pb-1' : pageSize === 'a5' ? 'text-[10.5px] print:text-[11px] mb-2 pb-1' : 'text-xs print:text-[13.5px] mb-3 pb-2'} border-b border-slate-200 print:border-black/40`}>
               <div>
                 <span className="text-slate-500 print:text-black print:font-semibold">Receipt No: </span>
                 <strong className="font-mono text-slate-900 print:text-black">{receipt.receiptNo}</strong>
@@ -175,26 +175,26 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             </div>
 
             {/* Customer Details (M/s Customer Name & Inline Contact) */}
-            <div className={`bg-slate-50 print:bg-transparent rounded border border-slate-200 print:border-black/30 ${pageSize === 'b7' ? 'p-1.5 mb-1.5 text-[8.5px] print:text-[9.5px]' : pageSize === 'b6' ? 'p-2 mb-2 text-[9.5px] print:text-[10.5px]' : 'p-2.5 mb-3 text-xs print:text-[13px]'}`}>
-              <div className="flex justify-between items-center">
-                <div>
-                  <span className={`text-slate-500 print:text-black ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-[10px] print:text-[11px]'} uppercase font-bold block`}>
+            <div className={`bg-slate-50 print:bg-transparent rounded border border-slate-200 print:border-black/30 ${pageSize === 'b7' ? 'p-1.5 mb-1.5 text-[8.5px] print:text-[9.5px]' : pageSize === 'b6' ? 'p-2 mb-2 text-[9.5px] print:text-[10.5px]' : pageSize === 'a5' ? 'p-2 mb-2 text-[10.5px] print:text-[11px]' : 'p-2.5 mb-3 text-xs print:text-[13px]'}`}>
+              <div className="flex justify-between items-center gap-2">
+                <div className="min-w-0">
+                  <span className={`text-slate-500 print:text-black ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : pageSize === 'a5' ? 'text-[9px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} uppercase font-bold block`}>
                     Received From (M/s)
                   </span>
-                  <div className={`font-bold text-slate-900 print:text-black uppercase ${pageSize === 'b7' ? 'text-[13px] print:text-[13.5px]' : 'text-sm print:text-[15px]'}`}>
+                  <div className={`font-bold text-slate-900 print:text-black uppercase ${pageSize === 'b7' ? 'text-[13px] print:text-[13.5px]' : pageSize === 'a5' ? 'text-[13px] print:text-[13.5px]' : 'text-sm print:text-[15px]'}`}>
                     {customerName}
                   </div>
                   {customer && formatCustomerContactsInline(customer) && (
-                    <div className={`${pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
+                    <div className={`${pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[9.5px] print:text-[10px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
                       {formatCustomerContactsInline(customer)}
                     </div>
                   )}
                 </div>
-                <div className="text-right">
-                  <span className={`text-slate-500 print:text-black ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-[10px] print:text-[11px]'} uppercase font-bold block`}>
+                <div className="text-right shrink-0">
+                  <span className={`text-slate-500 print:text-black ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : pageSize === 'a5' ? 'text-[9px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} uppercase font-bold block`}>
                     Payment Mode
                   </span>
-                  <div className={`font-bold uppercase text-emerald-700 print:text-black flex items-center justify-end gap-1 ${pageSize === 'b7' ? 'text-[9px] print:text-[10px]' : 'text-xs print:text-[13px]'}`}>
+                  <div className={`font-bold uppercase text-emerald-700 print:text-black flex items-center justify-end gap-1 ${pageSize === 'b7' ? 'text-[9px] print:text-[10px]' : pageSize === 'a5' ? 'text-[11px] print:text-[11.5px]' : 'text-xs print:text-[13px]'}`}>
                     <CheckCircle2 className="h-3 w-3 text-emerald-600 print:text-black" />
                     {receipt.paymentMode}
                   </div>
@@ -203,15 +203,15 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
             </div>
 
             {/* Amount Box */}
-            <div className={`border border-slate-300 print:border-black rounded ${pageSize === 'b7' ? 'p-1.5 mb-1.5' : pageSize === 'b6' ? 'p-2 mb-2' : 'p-3 mb-3'} bg-slate-50/50 print:bg-transparent`}>
+            <div className={`border border-slate-300 print:border-black rounded ${pageSize === 'b7' ? 'p-1.5 mb-1.5' : pageSize === 'b6' ? 'p-2 mb-2' : pageSize === 'a5' ? 'p-2.5 mb-2' : 'p-3 mb-3'} bg-slate-50/50 print:bg-transparent`}>
               <div className="flex justify-between items-center">
                 <div>
-                  <span className={`${pageSize === 'b7' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[11px] print:text-[12px]'} font-bold text-slate-600 print:text-black uppercase block`}>
+                  <span className={`${pageSize === 'b7' ? 'text-[8.5px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[10px] print:text-[10.5px]' : 'text-[11px] print:text-[12px]'} font-bold text-slate-600 print:text-black uppercase block`}>
                     Amount Received
                   </span>
                 </div>
                 <div className="text-right">
-                  <div className={`font-mono font-black text-slate-900 print:text-black ${pageSize === 'b7' ? 'text-base print:text-[17px]' : 'text-lg sm:text-xl'}`}>
+                  <div className={`font-mono font-black text-slate-900 print:text-black ${pageSize === 'b7' ? 'text-base print:text-[17px]' : pageSize === 'a5' ? 'text-base sm:text-[17px] print:text-[17px]' : 'text-lg sm:text-xl'}`}>
                     {formatCurrency(receipt.amount)}
                   </div>
                 </div>
@@ -223,28 +223,28 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
               <BillWordsAndTermsBlock
                 amount={receipt.amount}
                 pageSize={pageSize}
-                className={pageSize === 'b7' ? 'mb-1.5' : pageSize === 'b6' ? 'mb-2' : 'mb-3'}
+                className={pageSize === 'b7' ? 'mb-1.5' : pageSize === 'b6' || pageSize === 'a5' ? 'mb-2' : 'mb-3'}
               />
 
               {/* Signature Footer (Customer Signature excluded from Small Bill / B7) */}
-              <div className={`${pageSize === 'b7' ? 'mt-1.5 text-[8.5px] print:text-[9.5px] justify-end' : pageSize === 'b6' ? 'mt-2.5 text-[9.5px] print:text-[10.5px] justify-between' : 'mt-4 text-xs print:text-[12.5px] justify-between'} flex items-end`}>
+              <div className={`${pageSize === 'b7' ? 'mt-1.5 text-[8.5px] print:text-[9.5px] justify-end' : pageSize === 'b6' ? 'mt-2.5 text-[9.5px] print:text-[10.5px] justify-between' : pageSize === 'a5' ? 'mt-3 text-[10.5px] print:text-[11px] justify-between' : 'mt-4 text-xs print:text-[12.5px] justify-between'} flex items-end`}>
                 {pageSize !== 'b7' && (
                   <div className="text-center">
                     <div className="w-28 border-b border-slate-400 print:border-black mb-1"></div>
-                    <span className="text-[10px] print:text-[11px] text-slate-500 print:text-black print:font-semibold">Customer Signature</span>
+                    <span className={`${pageSize === 'a5' ? 'text-[9.5px] print:text-[10px]' : 'text-[10px] print:text-[11px]'} text-slate-500 print:text-black print:font-semibold`}>Customer Signature</span>
                   </div>
                 )}
                 <div className="text-right">
-                  <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9.5px] print:text-[10.5px]' : 'text-[11px] print:text-[12px]'}`}>
+                  <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9.5px] print:text-[10.5px]' : pageSize === 'a5' ? 'text-[10.5px] print:text-[11px]' : 'text-[11px] print:text-[12px]'}`}>
                     {formatCompanySignature(currentProfile)}
                   </div>
-                  <div className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px] mt-2' : 'text-[10px] print:text-[11px] mt-4'} text-slate-500 print:text-black print:font-semibold`}>Authorized Signatory</div>
+                  <div className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px] mt-2' : pageSize === 'a5' ? 'text-[9px] print:text-[9.5px] mt-3' : 'text-[10px] print:text-[11px] mt-4'} text-slate-500 print:text-black print:font-semibold`}>Authorized Signatory</div>
                 </div>
               </div>
             </div>
 
             {/* Software Footer */}
-            <div className={`${pageSize === 'b7' ? 'mt-1 pt-0.5 text-[7px]' : pageSize === 'b6' ? 'mt-2 pt-0.5 text-[7.5px]' : 'mt-4 pt-1 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-slate-300 print:border-black/30 text-left text-slate-500 print:text-black font-mono`}>
+            <div className={`${pageSize === 'b7' ? 'mt-1 pt-0.5 text-[7px]' : pageSize === 'b6' || pageSize === 'a5' ? 'mt-2 pt-0.5 text-[7.5px]' : 'mt-4 pt-1 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-slate-300 print:border-black/30 text-left text-slate-500 print:text-black font-mono`}>
               Software Developed by: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}
             </div>
           </div>

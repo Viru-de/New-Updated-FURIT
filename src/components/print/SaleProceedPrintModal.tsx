@@ -7,7 +7,7 @@ import { BillShareButtons } from '../common/BillShareButtons';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
-import { BillPaperSize, getLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
+import { BillPaperSize, getLastSelectedPaperSize, saveLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import { formatBillQtyWithUnit, getBillItemNameCellClass } from '../../utils/billingCalculations';
 
 interface SaleProceedPrintModalProps {
@@ -467,7 +467,10 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
                 <button
                   key={sizeKey}
                   type="button"
-                  onClick={() => setPageSize(sizeKey)}
+                  onClick={() => {
+                    setPageSize(sizeKey);
+                    saveLastSelectedPaperSize(sizeKey);
+                  }}
                   className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[11px] sm:text-xs font-semibold cursor-pointer transition-all ${
                     pageSize === sizeKey
                       ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs font-bold'

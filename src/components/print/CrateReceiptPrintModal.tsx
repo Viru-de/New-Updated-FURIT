@@ -190,10 +190,10 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
             />
 
             {/* Document Title */}
-            <div className={`text-center ${pageSize === 'b7' ? 'my-1' : pageSize === 'b6' ? 'my-1.5' : 'my-2.5'}`}>
+            <div className={`text-center ${pageSize === 'b7' ? 'my-1' : pageSize === 'b6' || pageSize === 'a5' ? 'my-1.5' : 'my-2.5'}`}>
               <span
                 className={`font-black uppercase tracking-[0.14em] border-b-2 border-slate-900 print:border-black pb-0.5 text-black ${
-                  pageSize === 'b7' ? 'text-[9.5px]' : pageSize === 'b6' ? 'text-[11px]' : 'text-[13px]'
+                  pageSize === 'b7' ? 'text-[9.5px]' : pageSize === 'b6' ? 'text-[11px]' : pageSize === 'a5' ? 'text-[11.5px]' : 'text-[13px]'
                 }`}
               >
                 CRATE TRANSACTION RECEIPT
@@ -207,6 +207,8 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   ? 'text-[8.5px] print:text-[9px] mb-1.5 pb-1'
                   : pageSize === 'b6'
                   ? 'text-[10px] print:text-[10.5px] mb-2 pb-1'
+                  : pageSize === 'a5'
+                  ? 'text-[10.5px] print:text-[11px] mb-2 pb-1'
                   : 'text-xs print:text-[12.5px] mb-2.5 pb-1.5'
               } border-b border-slate-300 print:border-black/60`}
             >
@@ -227,6 +229,8 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   ? 'p-1.5 mb-1.5 text-[8.5px]'
                   : pageSize === 'b6'
                   ? 'p-2 mb-2 text-[10px]'
+                  : pageSize === 'a5'
+                  ? 'p-2 mb-2 text-[10.5px]'
                   : 'p-2.5 mb-3 text-xs'
               }`}
             >
@@ -234,14 +238,14 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 <div className="min-w-0 flex-1">
                   <span
                     className={`text-slate-600 print:text-black ${
-                      pageSize === 'b7' ? 'text-[7.5px]' : 'text-[10px]'
+                      pageSize === 'b7' ? 'text-[7.5px]' : pageSize === 'a5' ? 'text-[8.5px]' : 'text-[10px]'
                     } uppercase font-bold tracking-wider block`}
                   >
                     Customer Details
                   </span>
                   <div
                     className={`font-black text-black uppercase leading-snug ${
-                      pageSize === 'b7' ? 'text-[12px] print:text-[12.5px]' : pageSize === 'b6' ? 'text-xs' : 'text-sm print:text-[14.5px]'
+                      pageSize === 'b7' ? 'text-[12px] print:text-[12.5px]' : pageSize === 'b6' ? 'text-xs' : pageSize === 'a5' ? 'text-[13px] print:text-[13px]' : 'text-sm print:text-[14.5px]'
                     }`}
                   >
                     M/s. {customerName}
@@ -249,7 +253,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   {customerAddressLine && (
                     <div
                       className={`${
-                        pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
+                        pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[10px]' : 'text-[11px]'
                       } font-semibold text-black leading-snug mt-0.5`}
                     >
                       {customerAddressLine}
@@ -258,7 +262,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   {customerContactLine && (
                     <div
                       className={`${
-                        pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
+                        pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[10px]' : 'text-[11px]'
                       } font-bold text-black leading-snug mt-0.5 tabular-nums`}
                     >
                       Contact: {customerContactLine}
@@ -269,14 +273,14 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 <div className="text-right shrink-0">
                   <span
                     className={`text-slate-600 print:text-black ${
-                      pageSize === 'b7' ? 'text-[7.5px]' : 'text-[10px]'
+                      pageSize === 'b7' ? 'text-[7.5px]' : pageSize === 'a5' ? 'text-[8.5px]' : 'text-[10px]'
                     } uppercase font-bold tracking-wider block`}
                   >
                     Type
                   </span>
                   <div
                     className={`font-black uppercase text-black ${
-                      pageSize === 'b7' ? 'text-[9.5px]' : pageSize === 'b6' ? 'text-[11px]' : 'text-xs print:text-[13px]'
+                      pageSize === 'b7' ? 'text-[9.5px]' : pageSize === 'b6' || pageSize === 'a5' ? 'text-[11px]' : 'text-xs print:text-[13px]'
                     }`}
                   >
                     {crateReceipt.transactionType}
@@ -292,6 +296,8 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   ? 'text-[8.5px] mb-1.5'
                   : pageSize === 'b6'
                   ? 'text-[10px] mb-2'
+                  : pageSize === 'a5'
+                  ? 'text-[10.5px] print:text-[11px] mb-2'
                   : 'text-xs print:text-[12.5px] mb-3'
               }`}
             >
@@ -299,21 +305,21 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 <tr className="bg-slate-100 border-b border-black">
                   <th
                     className={`text-left font-extrabold uppercase text-black border-r border-slate-400 ${
-                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                      pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
                     }`}
                   >
                     Transaction Type
                   </th>
                   <th
                     className={`text-left font-extrabold uppercase text-black border-r border-slate-400 ${
-                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                      pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
                     }`}
                   >
                     Crate Type
                   </th>
                   <th
                     className={`text-right font-extrabold uppercase text-black ${
-                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                      pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
                     }`}
                   >
                     No. of Crates
@@ -324,21 +330,21 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 <tr className="bg-white border-b border-black">
                   <td
                     className={`font-bold text-black border-r border-slate-400 ${
-                      pageSize === 'b7' ? 'px-1.5 py-1.5' : 'px-2.5 py-2'
+                      pageSize === 'b7' ? 'px-1.5 py-1.5' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-2'
                     }`}
                   >
                     {crateReceipt.transactionType}
                   </td>
                   <td
                     className={`font-bold text-black border-r border-slate-400 ${
-                      pageSize === 'b7' ? 'px-1.5 py-1.5' : 'px-2.5 py-2'
+                      pageSize === 'b7' ? 'px-1.5 py-1.5' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-2'
                     }`}
                   >
                     {crateReceipt.crateName || 'Crate'}
                   </td>
                   <td
                     className={`text-right font-black text-black tabular-nums whitespace-nowrap ${
-                      pageSize === 'b7' ? 'px-1.5 py-1.5 text-[10px]' : 'px-2.5 py-2 text-sm print:text-[14px]'
+                      pageSize === 'b7' ? 'px-1.5 py-1.5 text-[10px]' : pageSize === 'a5' ? 'px-2 py-1.5 text-[12px]' : 'px-2.5 py-2 text-sm print:text-[14px]'
                     }`}
                   >
                     {crateReceipt.quantity} {crateReceipt.quantity === 1 ? 'Crate' : 'Crates'}
@@ -347,7 +353,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 <tr className="bg-white">
                   <td
                     colSpan={3}
-                    className={`text-black ${pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'}`}
+                    className={`text-black ${pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-1.5'}`}
                   >
                     <span className="font-bold uppercase text-slate-700 print:text-black">
                       Reference / Remarks:{' '}
@@ -366,6 +372,8 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                     ? 'px-1.5 py-1 mb-2 text-[8.5px]'
                     : pageSize === 'b6'
                     ? 'px-2.5 py-1.5 mb-2.5 text-[10.5px]'
+                    : pageSize === 'a5'
+                    ? 'px-2.5 py-1.5 mb-2.5 text-[10.5px] print:text-[11px]'
                     : 'px-3 py-2 mb-3.5 text-xs print:text-[12.5px]'
                 }`}
               >
@@ -374,7 +382,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   {selectedTypeBalance && (
                     <div
                       className={`${
-                        pageSize === 'b7' ? 'text-[7.5px]' : 'text-[10.5px]'
+                        pageSize === 'b7' ? 'text-[7.5px]' : pageSize === 'a5' ? 'text-[9.5px]' : 'text-[10.5px]'
                       } font-semibold text-black tabular-nums`}
                     >
                       {selectedTypeBalance.crateName} Balance: {selectedTypeBalance.balance}{' '}
@@ -385,13 +393,13 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 <div className="text-right tabular-nums">
                   <div
                     className={`font-black text-black ${
-                      pageSize === 'b7' ? 'text-[10px]' : pageSize === 'b6' ? 'text-xs' : 'text-sm print:text-[14.5px]'
+                      pageSize === 'b7' ? 'text-[10px]' : pageSize === 'b6' ? 'text-xs' : pageSize === 'a5' ? 'text-[12.5px]' : 'text-sm print:text-[14.5px]'
                     }`}
                   >
                     {crateStatement.closingCrates}{' '}
                     {crateStatement.closingCrates === 1 ? 'Crate' : 'Crates'}
                   </div>
-                  <div className={`${pageSize === 'b7' ? 'text-[7.5px]' : 'text-[10.5px]'} font-bold text-black`}>
+                  <div className={`${pageSize === 'b7' ? 'text-[7.5px]' : pageSize === 'a5' ? 'text-[9.5px]' : 'text-[10.5px]'} font-bold text-black`}>
                     Total Weight: {crateStatement.closingTotalKg} KG
                   </div>
                 </div>
@@ -405,22 +413,24 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   ? 'mt-2 text-[8.5px] justify-end'
                   : pageSize === 'b6'
                   ? 'mt-3 text-[10px] justify-between'
+                  : pageSize === 'a5'
+                  ? 'mt-3.5 text-[10.5px] print:text-[11px] justify-between'
                   : 'mt-5 text-xs print:text-[12px] justify-between'
               } flex items-end`}
             >
               {pageSize !== 'b7' && (
                 <div className="text-center">
                   <div className="w-28 border-b border-black mb-1"></div>
-                  <span className="text-[10px] print:text-[11px] font-semibold text-black">
+                  <span className={`${pageSize === 'a5' ? 'text-[9.5px] print:text-[10px]' : 'text-[10px] print:text-[11px]'} font-semibold text-black`}>
                     Customer Signature
                   </span>
                 </div>
               )}
               <div className="text-right">
-                <div className={`font-bold uppercase text-black ${pageSize === 'b7' ? 'text-[9.5px] print:text-[10px]' : 'text-[11px] print:text-[12px]'}`}>
+                <div className={`font-bold uppercase text-black ${pageSize === 'b7' ? 'text-[9.5px] print:text-[10px]' : pageSize === 'a5' ? 'text-[10.5px] print:text-[11px]' : 'text-[11px] print:text-[12px]'}`}>
                   {formatCompanySignature(currentProfile)}
                 </div>
-                <div className={`${pageSize === 'b7' ? 'text-[8px] mt-2' : 'text-[10px] print:text-[11px] mt-4'} font-semibold text-black`}>
+                <div className={`${pageSize === 'b7' ? 'text-[8px] mt-2' : pageSize === 'a5' ? 'text-[9px] print:text-[9.5px] mt-3' : 'text-[10px] print:text-[11px] mt-4'} font-semibold text-black`}>
                   Authorized Signatory
                 </div>
               </div>
@@ -429,7 +439,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
             {/* Software Footer */}
             <div
               className={`${
-                pageSize === 'b7' ? 'mt-1.5 pt-0.5 text-[7px]' : pageSize === 'b6' ? 'mt-2 pt-0.5 text-[7.5px]' : 'mt-4 pt-1 text-[8px] sm:text-[8.5px]'
+                pageSize === 'b7' ? 'mt-1.5 pt-0.5 text-[7px]' : pageSize === 'b6' || pageSize === 'a5' ? 'mt-2.5 pt-0.5 text-[7.5px]' : 'mt-4 pt-1 text-[8px] sm:text-[8.5px]'
               } border-t border-dotted border-slate-400 print:border-black/40 text-left text-slate-600 print:text-black font-mono`}
             >
               Software Developed by: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}

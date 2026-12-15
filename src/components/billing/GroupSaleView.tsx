@@ -24,11 +24,12 @@ import { FruitAutocomplete } from '../common/FruitAutocomplete';
 import { QuantityInput } from '../common/QuantityInput';
 import { ExcelActionBar } from '../common/ExcelActionBar';
 import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
+import { BillShareButtons } from '../common/BillShareButtons';
 import { exportCreditSales } from '../../utils/excelEngine';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { CreditSalePrintModal } from '../print/CreditSalePrintModal';
 import { AddFruitModal } from '../modals/AddFruitModal';
-import { triggerPrint } from '../../utils/pdfAndShareEngine';
+import { triggerPrint, BillPaperSize, saveLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import {
   Plus,
   Save,
@@ -111,6 +112,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
 
   // Modal for previewing/printing an individual customer's Credit Sale Bill
   const [printingSale, setPrintingSale] = useState<CreditSale | null>(null);
+  const [summaryPaperSize, setSummaryPaperSize] = useState<BillPaperSize>('a4');
   const [isAddFruitOpen, setIsAddFruitOpen] = useState(false);
   const [addFruitInitialName, setAddFruitInitialName] = useState('');
   const [addFruitTargetRowId, setAddFruitTargetRowId] = useState<string | null>(null);
@@ -945,7 +947,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
   }, [rows]);
 
   const handlePrintDailySummary = () => {
-    triggerPrint('a4', 'group-sale-print-summary');
+    triggerPrint(summaryPaperSize, 'group-sale-print-summary');
   };
 
   return (
@@ -1198,6 +1200,18 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
               ))}
             </select>
           </div>
+
+          <BillShareButtons
+            elementId="group-sale-print-summary"
+            filename={`Daily_Group_Sale_${selectedDate}`}
+            title={`Daily Group Sale Summary — ${formatDate(selectedDate)}`}
+            summaryText={`Date: ${formatDate(selectedDate)}\nTotal Bills: ${summary.totalBills}\nTotal Crates: ${summary.totalCrates}\nTotal Amount: ${formatCurrency(summary.totalSalesAmount)}`}
+            defaultPaperSize={summaryPaperSize}
+            onPaperSizeChange={(s) => {
+              setSummaryPaperSize(s);
+              saveLastSelectedPaperSize(s);
+            }}
+          />
 
           <button
             type="button"
@@ -1624,13 +1638,19 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
       />
 
       {/* Clean Printable Daily Summary for window.print() */}
-      <div className="hidden print:block font-sans text-black pt-1 px-3 pb-4 print:pt-0 bg-white" id="group-sale-print-summary" style={{ fontFamily: "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif" }}>
+      <div
+        className="hidden print:block font-sans text-black pt-1 px-3 pb-4 print:pt-0 bg-white"
+        id="group-sale-print-summary"
+        data-paper-size={summaryPaperSize}
+        data-dynamic-page-numbers="true"
+        style={{ fontFamily: "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif" }}
+      >
         <div className="text-center pb-2 mb-3">
-          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" className="mb-1" />
-          <p className="text-xs font-semibold mt-1.5 uppercase tracking-wide text-black">Daily Group Sale Summary — {formatDate(selectedDate)}</p>
+          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" paperSize={summaryPaperSize} className="mb-1" />
+          <p className="gs-summary-title text-xs font-semibold mt-1.5 uppercase tracking-wide text-black">Daily Group Sale Summary — {formatDate(selectedDate)}</p>
         </div>
 
-        <div className="flex justify-between text-xs mb-4">
+        <div className="gs-summary-meta flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs mb-4">
           <div>
             <strong>Date:</strong> {formatDate(selectedDate)}
           </div>
@@ -1711,13 +1731,22 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
         <div className="bill-bottom-footer mt-4 pt-3 border-t border-dashed border-gray-400">
           <BillWordsAndTermsBlock
             amount={summary.totalSalesAmount}
-            pageSize="a4"
+            pageSize={summaryPaperSize}
             className="mb-4"
           />
           <div className="flex justify-between text-xs pt-2">
             <div>Prepared By: Mandi Accountant</div>
             <div>Authorized Signature: {formatCompanySignature(currentProfile)}</div>
           </div>
+        </div>
+
+        {/* Dynamic Page Footer for Browser Print & PDF */}
+        <div
+          data-sp-page-footer="true"
+          className="hidden print:flex sp-page-footer mt-2 pt-1 border-t border-slate-300 justify-between items-center text-[10.5px] font-medium text-black bg-white"
+        >
+          <span>{currentProfile?.name || ''}</span>
+          <span data-sp-page-number="true"></span>
         </div>
       </div>
     </div>

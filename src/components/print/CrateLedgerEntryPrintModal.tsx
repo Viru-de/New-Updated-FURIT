@@ -225,7 +225,7 @@ export const CrateLedgerEntryPrintModal: React.FC<
               className={`crate-stmt-title-band border-y border-black bg-slate-100 flex items-center justify-center gap-2 ${
                 pageSize === 'b7'
                   ? 'py-0.5 px-1.5 mb-1.5'
-                  : pageSize === 'b6'
+                  : pageSize === 'b6' || pageSize === 'a5'
                   ? 'py-1 px-2 mb-2'
                   : 'py-1 px-2.5 mb-2.5'
               }`}
@@ -236,6 +236,8 @@ export const CrateLedgerEntryPrintModal: React.FC<
                     ? 'text-[9.5px]'
                     : pageSize === 'b6'
                     ? 'text-[10.5px]'
+                    : pageSize === 'a5'
+                    ? 'text-[11.5px]'
                     : 'text-[13px]'
                 }`}
               >
@@ -246,21 +248,21 @@ export const CrateLedgerEntryPrintModal: React.FC<
             {/* Customer Details */}
             <div
               className={`crate-stmt-info-grid grid grid-cols-12 border border-slate-400 rounded-md overflow-hidden bg-white ${
-                pageSize === 'b7' ? 'mb-1.5' : pageSize === 'b6' ? 'mb-2' : 'mb-3'
+                pageSize === 'b7' ? 'mb-1.5' : pageSize === 'b6' || pageSize === 'a5' ? 'mb-2' : 'mb-3'
               }`}
             >
               <div
                 className={`crate-stmt-customer-col col-span-7 bg-white ${
                   pageSize === 'b7'
                     ? 'p-1.5'
-                    : pageSize === 'b6'
+                    : pageSize === 'b6' || pageSize === 'a5'
                     ? 'p-2'
                     : 'p-2.5'
                 }`}
               >
                 <div
                   className={`crate-stmt-info-eyebrow font-extrabold uppercase tracking-[0.1em] text-slate-600 mb-0.5 ${
-                    pageSize === 'b7' ? 'text-[7px]' : 'text-[9px]'
+                    pageSize === 'b7' ? 'text-[7px]' : pageSize === 'a5' ? 'text-[8px]' : 'text-[9px]'
                   }`}
                 >
                   CUSTOMER DETAILS
@@ -271,6 +273,8 @@ export const CrateLedgerEntryPrintModal: React.FC<
                       ? 'text-[11.5px] print:text-[12px]'
                       : pageSize === 'b6'
                       ? 'text-[11.5px]'
+                      : pageSize === 'a5'
+                      ? 'text-[12.5px]'
                       : 'text-[14px]'
                   }`}
                 >
@@ -278,7 +282,7 @@ export const CrateLedgerEntryPrintModal: React.FC<
                 </div>
                 <div
                   className={`crate-stmt-info-line font-bold text-black leading-snug mt-0.5 tabular-nums ${
-                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
+                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[10px]' : 'text-[11px]'
                   }`}
                 >
                   Contact: {customerContactValue || '-'}
@@ -291,6 +295,8 @@ export const CrateLedgerEntryPrintModal: React.FC<
                     ? 'p-1.5 text-[8px]'
                     : pageSize === 'b6'
                     ? 'p-2 text-[9.5px]'
+                    : pageSize === 'a5'
+                    ? 'p-2 text-[10px]'
                     : 'p-2.5 text-[11.5px]'
                 }`}
               >
@@ -316,6 +322,8 @@ export const CrateLedgerEntryPrintModal: React.FC<
                   ? 'text-[8px] mb-1.5'
                   : pageSize === 'b6'
                   ? 'text-[9.5px] mb-2'
+                  : pageSize === 'a5'
+                  ? 'text-[10.5px] mb-2'
                   : 'text-xs mb-2.5'
               }`}
             >
@@ -327,14 +335,14 @@ export const CrateLedgerEntryPrintModal: React.FC<
                 <tr className="bg-white border-b border-slate-300">
                   <td
                     className={`font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
-                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                      pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
                     }`}
                   >
                     Particulars / Reference
                   </td>
                   <td
                     className={`font-bold text-black align-middle break-words ${
-                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                      pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
                     }`}
                   >
                     {particularsDisplay}
@@ -351,6 +359,8 @@ export const CrateLedgerEntryPrintModal: React.FC<
                   ? 'text-[8px] mb-1.5'
                   : pageSize === 'b6'
                   ? 'text-[9.5px] mb-2'
+                  : pageSize === 'a5'
+                  ? 'text-[10.5px] mb-2.5'
                   : 'text-xs mb-3'
               }`}
             >
@@ -364,28 +374,28 @@ export const CrateLedgerEntryPrintModal: React.FC<
                 <tr className="bg-slate-100 border-b border-black">
                   <th
                     className={`text-center font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
-                      pageSize === 'b7' ? 'px-1 py-1' : 'px-2 py-1.5'
+                      pageSize === 'b7' ? 'px-1 py-1' : pageSize === 'a5' ? 'px-1.5 py-1.5' : 'px-2 py-1.5'
                     }`}
                   >
                     OUT (Issued)
                   </th>
                   <th
                     className={`text-center font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
-                      pageSize === 'b7' ? 'px-1 py-1' : 'px-2 py-1.5'
+                      pageSize === 'b7' ? 'px-1 py-1' : pageSize === 'a5' ? 'px-1.5 py-1.5' : 'px-2 py-1.5'
                     }`}
                   >
                     IN (Returned)
                   </th>
                   <th
                     className={`text-center font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
-                      pageSize === 'b7' ? 'px-1 py-1' : 'px-2 py-1.5'
+                      pageSize === 'b7' ? 'px-1 py-1' : pageSize === 'a5' ? 'px-1.5 py-1.5' : 'px-2 py-1.5'
                     }`}
                   >
                     Type Balance
                   </th>
                   <th
                     className={`text-center font-extrabold uppercase text-black align-middle ${
-                      pageSize === 'b7' ? 'px-1 py-1' : 'px-2 py-1.5'
+                      pageSize === 'b7' ? 'px-1 py-1' : pageSize === 'a5' ? 'px-1.5 py-1.5' : 'px-2 py-1.5'
                     }`}
                   >
                     Total Balance
@@ -396,28 +406,28 @@ export const CrateLedgerEntryPrintModal: React.FC<
                 <tr className="bg-white border-b border-slate-300">
                   <td
                     className={`text-center font-black text-black border-r border-slate-400 align-middle tabular-nums ${
-                      pageSize === 'b7' ? 'px-1 py-1.5 text-[9px]' : 'px-2 py-2 text-[13px]'
+                      pageSize === 'b7' ? 'px-1 py-1.5 text-[9px]' : pageSize === 'a5' ? 'px-1.5 py-1.5 text-[11.5px]' : 'px-2 py-2 text-[13px]'
                     }`}
                   >
                     {outQty}
                   </td>
                   <td
                     className={`text-center font-black text-black border-r border-slate-400 align-middle tabular-nums ${
-                      pageSize === 'b7' ? 'px-1 py-1.5 text-[9px]' : 'px-2 py-2 text-[13px]'
+                      pageSize === 'b7' ? 'px-1 py-1.5 text-[9px]' : pageSize === 'a5' ? 'px-1.5 py-1.5 text-[11.5px]' : 'px-2 py-2 text-[13px]'
                     }`}
                   >
                     {inQty}
                   </td>
                   <td
                     className={`text-center font-black text-black border-r border-slate-400 align-middle tabular-nums ${
-                      pageSize === 'b7' ? 'px-1 py-1.5 text-[9px]' : 'px-2 py-2 text-[13px]'
+                      pageSize === 'b7' ? 'px-1 py-1.5 text-[9px]' : pageSize === 'a5' ? 'px-1.5 py-1.5 text-[11.5px]' : 'px-2 py-2 text-[13px]'
                     }`}
                   >
                     {typeBalanceVal}
                   </td>
                   <td
                     className={`text-center font-black text-black align-middle tabular-nums ${
-                      pageSize === 'b7' ? 'px-1 py-1.5 text-[9px]' : 'px-2 py-2 text-[13px]'
+                      pageSize === 'b7' ? 'px-1 py-1.5 text-[9px]' : pageSize === 'a5' ? 'px-1.5 py-1.5 text-[11.5px]' : 'px-2 py-2 text-[13px]'
                     }`}
                   >
                     {totalBalanceVal} {totalBalanceVal === 1 ? 'Crate' : 'Crates'}
@@ -427,7 +437,7 @@ export const CrateLedgerEntryPrintModal: React.FC<
                   <td
                     colSpan={3}
                     className={`font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
-                      pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-2'
+                      pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-2'
                     }`}
                   >
                     Total KG
@@ -436,6 +446,8 @@ export const CrateLedgerEntryPrintModal: React.FC<
                     className={`text-center font-black text-black align-middle tabular-nums ${
                       pageSize === 'b7'
                         ? 'px-1 py-1 text-[8.5px]'
+                        : pageSize === 'a5'
+                        ? 'px-1.5 py-1.5 text-[11.5px]'
                         : 'px-2 py-2 text-[13px]'
                     }`}
                   >
@@ -452,13 +464,15 @@ export const CrateLedgerEntryPrintModal: React.FC<
                   ? 'mt-2 text-[8px] justify-end'
                   : pageSize === 'b6'
                   ? 'mt-3 text-[10px] justify-between'
+                  : pageSize === 'a5'
+                  ? 'mt-3.5 text-[10.5px] justify-between'
                   : 'mt-5 text-xs justify-between'
               } flex items-end`}
             >
               {pageSize !== 'b7' && (
                 <div className="text-center">
                   <div className="w-28 border-b border-black mb-1"></div>
-                  <span className="text-[10px] font-semibold text-black">
+                  <span className={`${pageSize === 'a5' ? 'text-[9.5px]' : 'text-[10px]'} font-semibold text-black`}>
                     Customer Signature
                   </span>
                 </div>
@@ -466,14 +480,14 @@ export const CrateLedgerEntryPrintModal: React.FC<
               <div className="text-right">
                 <div
                   className={`font-bold uppercase text-black ${
-                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
+                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[10px]' : 'text-[11px]'
                   }`}
                 >
                   {formatCompanySignature(currentProfile)}
                 </div>
                 <div
                   className={`${
-                    pageSize === 'b7' ? 'text-[7.5px] mt-2' : 'text-[9.5px] mt-4'
+                    pageSize === 'b7' ? 'text-[7.5px] mt-2' : pageSize === 'a5' ? 'text-[9px] mt-3' : 'text-[9.5px] mt-4'
                   } font-semibold uppercase tracking-wider text-black`}
                 >
                   AUTHORISED SIGNATURE
@@ -486,8 +500,8 @@ export const CrateLedgerEntryPrintModal: React.FC<
               className={`${
                 pageSize === 'b7'
                   ? 'mt-1.5 pt-0.5 text-[7px]'
-                  : pageSize === 'b6'
-                  ? 'mt-2 pt-0.5 text-[7.5px]'
+                  : pageSize === 'b6' || pageSize === 'a5'
+                  ? 'mt-2.5 pt-0.5 text-[7.5px]'
                   : 'mt-4 pt-1 text-[8px] sm:text-[8.5px]'
               } border-t border-dotted border-slate-400 print:border-black/40 text-left text-slate-600 print:text-black font-mono`}
             >

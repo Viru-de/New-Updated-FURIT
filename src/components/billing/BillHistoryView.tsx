@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { AdminPasswordModal } from '../common/AdminPasswordModal';
-import { triggerPrint, BillPaperSize, getLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
+import { triggerPrint, BillPaperSize, getLastSelectedPaperSize, saveLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
@@ -283,7 +283,10 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                     <button
                       key={sizeKey}
                       type="button"
-                      onClick={() => setPageSize(sizeKey)}
+                      onClick={() => {
+                        setPageSize(sizeKey);
+                        saveLastSelectedPaperSize(sizeKey);
+                      }}
                       className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded text-[11px] sm:text-xs font-semibold cursor-pointer transition-all ${
                         pageSize === sizeKey
                           ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs font-bold'
@@ -354,17 +357,17 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                 })()}
 
                 {/* Document Title */}
-                <div className={`text-center ${pageSize === 'b7' || pageSize === 'b6' ? 'my-0.5' : 'my-2'}`}>
-                  <span className={`font-bold uppercase tracking-widest border-b border-black pb-0.5 ${pageSize === 'b7' ? 'text-[9px]' : 'text-sm'}`}>
+                <div className={`text-center ${pageSize === 'b7' || pageSize === 'b6' ? 'my-0.5' : pageSize === 'a5' ? 'my-1' : 'my-2'}`}>
+                  <span className={`font-bold uppercase tracking-widest border-b border-black pb-0.5 ${pageSize === 'b7' ? 'text-[9px]' : pageSize === 'a5' ? 'text-xs' : 'text-sm'}`}>
                     TAX INVOICE
                   </span>
                 </div>
 
                 {/* Metadata Section */}
-                <div className={`flex justify-between items-start ${pageSize === 'b7' ? 'text-[8.5px] mb-0.5 pt-0.5' : pageSize === 'b6' ? 'text-xs mb-1 pt-0.5' : 'text-xs mb-2 pt-1'} font-medium`}>
+                <div className={`flex justify-between items-start ${pageSize === 'b7' ? 'text-[8.5px] mb-0.5 pt-0.5' : pageSize === 'b6' ? 'text-xs mb-1 pt-0.5' : pageSize === 'a5' ? 'text-[10.5px] mb-1 pt-0.5' : 'text-xs mb-2 pt-1'} font-medium`}>
                   {/* Left Side: M/s. Customer Name & Inline Contact */}
                   <div className="max-w-[65%]">
-                    <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : pageSize === 'b6' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
+                    <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : pageSize === 'b6' || pageSize === 'a5' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                       <span className="font-bold text-slate-500 print:text-black mr-1">M/s.</span>
                       {selectedBillForPreview.customerName}
                     </div>
@@ -374,7 +377,7 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                       return (
                         <>
                           {contactText && (
-                            <div className={`${pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
+                            <div className={`${pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[9.5px] print:text-[10px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
                               {contactText}
                             </div>
                           )}
@@ -382,14 +385,14 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                       );
                     })()}
                     {selectedBillForPreview.challanNumber && (
-                      <div className={`mt-0.5 ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-[11px] print:text-[12px]'}`}>
+                      <div className={`mt-0.5 ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : pageSize === 'a5' ? 'text-[10px] print:text-[10.5px]' : 'text-[11px] print:text-[12px]'}`}>
                         Challan DT: <strong>{formatDate(selectedBillForPreview.challanDate || selectedBillForPreview.date)}</strong>
                       </div>
                     )}
                   </div>
 
                   {/* Right Side: Date */}
-                  <div className={`text-right whitespace-nowrap ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-xs print:text-[12.5px]'}`}>
+                  <div className={`text-right whitespace-nowrap ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : pageSize === 'a5' ? 'text-[10.5px] print:text-[11px]' : 'text-xs print:text-[12.5px]'}`}>
                     <div>
                       DATE: <strong>{formatDate(selectedBillForPreview.date)}</strong>
                     </div>
@@ -428,7 +431,7 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                       0
                     ) * 1000
                   ) / 1000;
-                  const blankRows = Math.max(0, (isB7 ? 1 : isB6 ? 3 : 6) - selectedBillForPreview.items.length - 1);
+                  const blankRows = Math.max(0, (isB7 ? 1 : isB6 ? 3 : isA5 ? 5 : 6) - selectedBillForPreview.items.length - 1);
 
                   return (
                     <table className={`w-full max-w-full table-fixed box-border border-collapse border border-black bill-items-table ${isB7 ? 'b7-bill-table' : ''} ${isB6 ? 'b6-bill-table' : ''} ${tableBodyFont}`}>
@@ -489,7 +492,7 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
 
                         {/* Preserved Blank Rows to maintain traditional wholesale bill spacing */}
                         {Array.from({ length: blankRows }).map((_, bIdx) => (
-                          <tr key={`blank-${bIdx}`} className={`border-b border-black/20 ${isB7 ? 'h-3.5' : isB6 ? 'h-4' : 'h-6'}`}>
+                          <tr key={`blank-${bIdx}`} className={`border-b border-black/20 ${isB7 ? 'h-3.5' : isB6 ? 'h-4' : isA5 ? 'h-[18px]' : 'h-6'}`}>
                             <td className={`border-r border-black box-border px-0.5 ${isB7 ? 'py-[1.5px]' : 'py-[2px]'}`}>&nbsp;</td>
                             <td className={`border-r border-black box-border pl-1.5 pr-1 ${isB7 ? 'py-[1.5px]' : 'py-[2px]'}`}>&nbsp;</td>
                             <td className={`border-r border-black box-border ${tablePad}`}>&nbsp;</td>
@@ -505,12 +508,12 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                         <tr className="border-t-2 border-black">
                           {/* Left Bottom Section: E & O.E. + Expenses List */}
                           <td colSpan={isB7 ? 3 : 4} className={`border-r border-black ${tablePad} align-top box-border`}>
-                            <div className={`flex flex-col justify-between h-full ${isB7 ? 'min-h-[28px]' : isB6 ? 'min-h-[34px]' : 'min-h-[50px]'}`}>
-                              <div className={`${isB7 ? 'text-[7.5px] print:text-[8.5px]' : 'text-[10px] print:text-[11px]'} font-bold text-slate-950 dark:text-slate-950 print:text-black`}>* E & O.E.</div>
+                            <div className={`flex flex-col justify-between h-full ${isB7 ? 'min-h-[28px]' : isB6 ? 'min-h-[34px]' : isA5 ? 'min-h-[38px]' : 'min-h-[50px]'}`}>
+                              <div className={`${isB7 ? 'text-[7.5px] print:text-[8.5px]' : isA5 ? 'text-[9px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-bold text-slate-950 dark:text-slate-950 print:text-black`}>* E & O.E.</div>
 
                               {/* Listed Individual Expenses (Freight, Hamali, etc.) */}
                               {selectedBillForPreview.expenses && selectedBillForPreview.expenses.length > 0 && (
-                                <div className={`self-end text-right font-mono ${isB7 ? 'text-[7.5px] print:text-[9px]' : isB6 ? 'text-[9.5px] print:text-[11px]' : 'text-[11px] print:text-[12px]'} space-y-0.5 pr-1`}>
+                                <div className={`self-end text-right font-mono ${isB7 ? 'text-[7.5px] print:text-[9px]' : isB6 ? 'text-[9.5px] print:text-[11px]' : isA5 ? 'text-[10px] print:text-[10.5px]' : 'text-[11px] print:text-[12px]'} space-y-0.5 pr-1`}>
                                   {selectedBillForPreview.expenses.map((exp, expIdx) => (
                                     <div key={expIdx} className="flex justify-end gap-2 sm:gap-3 text-slate-950 dark:text-slate-950 print:text-black">
                                       <span className="font-sans font-medium print:font-semibold text-slate-950 dark:text-slate-950 print:text-black">{exp.name}</span>
@@ -564,16 +567,16 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                   className="bill-bottom-footer"
                   style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
                 >
-                  <div className={`${pageSize === 'b7' || pageSize === 'b6' ? 'mt-1 pt-0.5' : 'mt-2 pt-1'} text-slate-950 dark:text-slate-950 print:text-black`}>
+                  <div className={`${pageSize === 'b7' || pageSize === 'b6' || pageSize === 'a5' ? 'mt-1 pt-0.5' : 'mt-2 pt-1'} text-slate-950 dark:text-slate-950 print:text-black`}>
                     <BillWordsAndTermsBlock amount={selectedBillForPreview.totalAmount} pageSize={pageSize} />
 
-                    <div className={`${pageSize === 'b7' ? 'mt-1 text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'mt-1 text-[9.5px] print:text-[10.5px]' : 'mt-1.5 text-xs print:text-[12.5px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
+                    <div className={`${pageSize === 'b7' ? 'mt-1 text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'mt-1 text-[9.5px] print:text-[10.5px]' : pageSize === 'a5' ? 'mt-1 text-[10.5px] print:text-[11px]' : 'mt-1.5 text-xs print:text-[12.5px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
                       <div>{formatCompanySignature(selectedBillForPreview.companyProfileSnapshot)}</div>
                     </div>
                   </div>
 
                   {/* Software attribution */}
-                  <div className={`${pageSize === 'b7' || pageSize === 'b6' ? `mt-0.5 pt-0.5 ${pageSize === 'b7' ? 'text-[7px]' : 'text-[7.5px]'}` : 'mt-2 pt-0.5 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono`}>
+                  <div className={`${pageSize === 'b7' || pageSize === 'b6' ? `mt-0.5 pt-0.5 ${pageSize === 'b7' ? 'text-[7px]' : 'text-[7.5px]'}` : pageSize === 'a5' ? 'mt-1 pt-0.5 text-[7.5px]' : 'mt-2 pt-0.5 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono`}>
                     Software Developed by: {selectedBillForPreview.companyProfileSnapshot?.softwareDevelopedBy || 'Klyia Technology'}
                   </div>
                 </div>

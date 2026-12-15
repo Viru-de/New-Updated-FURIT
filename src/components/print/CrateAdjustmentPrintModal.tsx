@@ -331,7 +331,6 @@ export const CrateAdjustmentPrintModal: React.FC<
         initialProfileId || latestDefault?.id || profiles[0]?.id || ''
       );
       setPageSize('b7');
-      saveLastSelectedPaperSize('b7');
     }
   }, [isOpen, transaction?.id, initialProfileId]);
 
@@ -540,6 +539,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                   ? 'py-0.5 px-1.5 mb-1.5'
                   : pageSize === 'b6'
                   ? 'py-1 px-2 mb-2'
+                  : pageSize === 'a5'
+                  ? 'py-1 px-2 mb-2'
                   : 'py-1 px-2.5 mb-2.5'
               }`}
             >
@@ -549,6 +550,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                     ? 'text-[9.5px]'
                     : pageSize === 'b6'
                     ? 'text-[10.5px]'
+                    : pageSize === 'a5'
+                    ? 'text-[11.5px]'
                     : 'text-[13px]'
                 }`}
               >
@@ -559,21 +562,21 @@ export const CrateAdjustmentPrintModal: React.FC<
             {/* Customer Details */}
             <div
               className={`crate-stmt-info-grid grid grid-cols-12 border border-slate-400 rounded-md overflow-hidden bg-white ${
-                pageSize === 'b7' ? 'mb-1.5' : pageSize === 'b6' ? 'mb-2' : 'mb-3'
+                pageSize === 'b7' ? 'mb-1.5' : pageSize === 'b6' || pageSize === 'a5' ? 'mb-2' : 'mb-3'
               }`}
             >
               <div
                 className={`crate-stmt-customer-col col-span-12 bg-white ${
                   pageSize === 'b7'
                     ? 'p-1.5'
-                    : pageSize === 'b6'
+                    : pageSize === 'b6' || pageSize === 'a5'
                     ? 'p-2'
                     : 'p-2.5'
                 }`}
               >
                 <div
                   className={`crate-stmt-info-eyebrow font-extrabold uppercase tracking-[0.1em] text-slate-600 mb-0.5 ${
-                    pageSize === 'b7' ? 'text-[7px]' : 'text-[9px]'
+                    pageSize === 'b7' ? 'text-[7px]' : pageSize === 'a5' ? 'text-[8px]' : 'text-[9px]'
                   }`}
                 >
                   CUSTOMER DETAILS
@@ -584,6 +587,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                       ? 'text-[11.5px] print:text-[12px]'
                       : pageSize === 'b6'
                       ? 'text-[11.5px]'
+                      : pageSize === 'a5'
+                      ? 'text-[12.5px]'
                       : 'text-[14px]'
                   }`}
                 >
@@ -591,7 +596,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                 </div>
                 <div
                   className={`crate-stmt-info-line font-bold text-black leading-snug mt-0.5 tabular-nums ${
-                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
+                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[10px]' : 'text-[11px]'
                   }`}
                 >
                   Contact: {customerContactValue || '-'}
@@ -606,6 +611,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                   ? 'text-[8px] mb-1.5'
                   : pageSize === 'b6'
                   ? 'text-[9.5px] mb-2'
+                  : pageSize === 'a5'
+                  ? 'text-[10.5px] mb-2.5'
                   : 'text-xs mb-3'
               }`}
             >
@@ -618,21 +625,21 @@ export const CrateAdjustmentPrintModal: React.FC<
                 <tr className="bg-slate-100 border-b border-black">
                   <th
                     className={`text-center font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
-                      pageSize === 'b7' ? 'px-1 py-1' : 'px-2.5 py-2'
+                      pageSize === 'b7' ? 'px-1 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-2'
                     }`}
                   >
                     CRATE TYPE
                   </th>
                   <th
                     className={`text-center font-extrabold uppercase text-black border-r border-slate-400 align-middle ${
-                      pageSize === 'b7' ? 'px-1 py-1' : 'px-2.5 py-2'
+                      pageSize === 'b7' ? 'px-1 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-2'
                     }`}
                   >
                     RETURNED CRATES
                   </th>
                   <th
                     className={`text-center font-extrabold uppercase text-black align-middle ${
-                      pageSize === 'b7' ? 'px-1 py-1' : 'px-2.5 py-2'
+                      pageSize === 'b7' ? 'px-1 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-2'
                     }`}
                   >
                     BALANCE
@@ -658,7 +665,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                     >
                       <td
                         className={`text-left font-bold text-black border-r border-slate-400 align-middle ${
-                          pageSize === 'b7' ? 'px-1.5 py-1.5' : 'px-2.5 py-2.5'
+                          pageSize === 'b7' ? 'px-1.5 py-1.5' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-2.5'
                         }`}
                       >
                         {row.crateName}
@@ -667,6 +674,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                         className={`text-right font-black text-black border-r border-slate-400 align-middle tabular-nums ${
                           pageSize === 'b7'
                             ? 'px-1.5 py-1.5 text-[8.5px]'
+                            : pageSize === 'a5'
+                            ? 'px-2 py-1.5 text-[11px]'
                             : 'px-2.5 py-2.5 text-[13px]'
                         }`}
                       >
@@ -709,6 +718,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                         className={`text-right font-black text-black align-middle tabular-nums ${
                           pageSize === 'b7'
                             ? 'px-1.5 py-1.5 text-[8.5px]'
+                            : pageSize === 'a5'
+                            ? 'px-2 py-1.5 text-[11px]'
                             : 'px-2.5 py-2.5 text-[13px]'
                         }`}
                       >
@@ -723,7 +734,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                   <tr className="bg-white border-b border-slate-300">
                     <td
                       className={`font-bold uppercase text-slate-700 print:text-black border-r border-slate-400 align-middle ${
-                        pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                        pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
                       }`}
                     >
                       Remarks / Reason
@@ -731,7 +742,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                     <td
                       colSpan={2}
                       className={`font-semibold text-black align-middle break-words ${
-                        pageSize === 'b7' ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                        pageSize === 'b7' ? 'px-1.5 py-1' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-1.5'
                       }`}
                     >
                       {remarksText}
@@ -743,7 +754,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                   <td
                     colSpan={2}
                     className={`text-left font-black uppercase text-black border-r border-slate-400 align-middle ${
-                      pageSize === 'b7' ? 'px-1.5 py-1.5' : 'px-2.5 py-2'
+                      pageSize === 'b7' ? 'px-1.5 py-1.5' : pageSize === 'a5' ? 'px-2 py-1.5' : 'px-2.5 py-2'
                     }`}
                   >
                     TOTAL BALANCE
@@ -752,6 +763,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                     className={`text-right font-black text-black align-middle tabular-nums ${
                       pageSize === 'b7'
                         ? 'px-1.5 py-1.5 text-[8.5px]'
+                        : pageSize === 'a5'
+                        ? 'px-2 py-1.5 text-[11.5px]'
                         : 'px-2.5 py-2 text-[13px]'
                     }`}
                   >
@@ -769,6 +782,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                   ? 'mt-2.5 text-[8px]'
                   : pageSize === 'b6'
                   ? 'mt-3.5 text-[10px]'
+                  : pageSize === 'a5'
+                  ? 'mt-4 text-[10.5px]'
                   : 'mt-5 text-xs'
               } flex items-end justify-between gap-3`}
               style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
@@ -779,7 +794,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                   className={
                     pageSize === 'b7'
                       ? 'h-5'
-                      : pageSize === 'b6'
+                      : pageSize === 'b6' || pageSize === 'a5'
                       ? 'h-6'
                       : 'h-7'
                   }
@@ -788,7 +803,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                   className={`crate-adj-signature-line ${
                     pageSize === 'b7'
                       ? 'w-24 mb-0.5'
-                      : pageSize === 'b6'
+                      : pageSize === 'b6' || pageSize === 'a5'
                       ? 'w-28 mb-1'
                       : 'w-32 mb-1'
                   } border-b border-black`}
@@ -798,7 +813,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                   className={`block font-semibold text-black ${
                     pageSize === 'b7'
                       ? 'text-[8.5px] print:text-[9px]'
-                      : pageSize === 'b6'
+                      : pageSize === 'b6' || pageSize === 'a5'
                       ? 'text-[10px]'
                       : 'text-[10.5px]'
                   }`}
@@ -809,7 +824,7 @@ export const CrateAdjustmentPrintModal: React.FC<
               <div className="text-right shrink-0">
                 <div
                   className={`font-bold uppercase text-black ${
-                    pageSize === 'b7' ? 'text-[8.5px] print:text-[9px]' : 'text-[11px]'
+                    pageSize === 'b7' ? 'text-[8.5px] print:text-[9px]' : pageSize === 'a5' ? 'text-[10px]' : 'text-[11px]'
                   }`}
                 >
                   {formatCompanySignature(currentProfile)}
@@ -818,8 +833,8 @@ export const CrateAdjustmentPrintModal: React.FC<
                   className={`${
                     pageSize === 'b7'
                       ? 'text-[7.5px] mt-3.5'
-                      : pageSize === 'b6'
-                      ? 'text-[9.5px] mt-4'
+                      : pageSize === 'b6' || pageSize === 'a5'
+                      ? 'text-[9px] mt-3.5'
                       : 'text-[9.5px] mt-5'
                   } font-semibold uppercase tracking-wider text-black`}
                 >
@@ -833,8 +848,8 @@ export const CrateAdjustmentPrintModal: React.FC<
               className={`${
                 pageSize === 'b7'
                   ? 'mt-1.5 pt-0.5 text-[7px]'
-                  : pageSize === 'b6'
-                  ? 'mt-2 pt-0.5 text-[7.5px]'
+                  : pageSize === 'b6' || pageSize === 'a5'
+                  ? 'mt-2.5 pt-0.5 text-[7.5px]'
                   : 'mt-4 pt-1 text-[8px] sm:text-[8.5px]'
               } border-t border-dotted border-slate-400 print:border-black/40 text-left text-slate-600 print:text-black font-mono`}
             >

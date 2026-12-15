@@ -48,7 +48,9 @@ export const BillShareButtons: React.FC<BillShareButtonsProps> = ({
   const handleWhatsAppShare = async () => {
     try {
       setIsSharingWhatsApp(true);
-      const selectedSize = getLastSelectedPaperSize(defaultPaperSize);
+      const selectedSize = onPaperSizeChange
+        ? defaultPaperSize
+        : getLastSelectedPaperSize(defaultPaperSize);
       await shareToWhatsApp({
         elementId,
         filename,

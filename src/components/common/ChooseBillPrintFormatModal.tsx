@@ -52,11 +52,11 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
 
   useEffect(() => {
     if (isOpen) {
-      const initial = getLastSelectedPaperSize(defaultSize === 'compact' ? 'a5' : defaultSize);
+      const normalizedDefault: BillPaperSize = defaultSize === 'compact' ? 'a5' : defaultSize;
+      const initial = onPaperSizeChange ? normalizedDefault : getLastSelectedPaperSize(normalizedDefault);
       setSelectedSize(initial);
       setErrorMessage(null);
       setDownloadSuccess(false);
-      onPaperSizeChange?.(initial);
     }
   }, [isOpen, defaultSize, onPaperSizeChange]);
 
