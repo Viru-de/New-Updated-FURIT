@@ -18,6 +18,10 @@ import {
   normalizeCustomerTypes,
 } from '../../utils/customerTypeUtils';
 import {
+  DUPLICATE_ACCOUNT_NO_1_ERROR,
+  normalizeAccountNo1,
+} from '../../utils/customerAccountUtils';
+import {
   UserPlus,
   Search,
   BookOpen,
@@ -71,13 +75,17 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
   const [editCity, setEditCity] = useState('');
   const [editAddress, setEditAddress] = useState('');
   const [editAadhaarNo, setEditAadhaarNo] = useState('');
+  const [editAccountNo1, setEditAccountNo1] = useState('');
+  const [editAccountNo1Error, setEditAccountNo1Error] = useState('');
   const [editPhoto, setEditPhoto] = useState<string | undefined>(undefined);
 
   // Quick action modals
   const [activeCustomerIdForSale, setActiveCustomerIdForSale] = useState<string | null>(null);
   const [activeCustomerIdForReceipt, setActiveCustomerIdForReceipt] = useState<string | null>(null);
 
-  const outstandings = getAllCustomerOutstandings();
+  const outstandings = getAllCustomerOutstandings().filter(
+    (item) => item.customer.active !== false
+  );
 
   const typeCounts = React.useMemo(() => {
     const counts: Record<'all' | CustomerType, number> = {
@@ -115,6 +123,7 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
         const altMobile = c.altMobile || c.alternate1Mobile || c.alternateNumber1 || '';
         const alt2Mobile = c.alternate2Mobile || c.alternateNumber2 || '';
         const aadhaar = c.aadhaarNo ? c.aadhaarNo.replace(/\s+/g, '') : '';
+        const accountNo1 = normalizeAccountNo1(c.accountNo1)?.toLowerCase() || '';
         const gstin = c.gstin ? c.gstin.toLowerCase() : '';
 
         if (nameLower === q) return { item, score: 0 };
@@ -127,7 +136,8 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
         if (mobile.includes(q) || altMobile.includes(q) || alt2Mobile.includes(q)) return { item, score: 6 };
         if (cityLower.includes(q)) return { item, score: 7 };
         if (aadhaar.includes(cleanQ)) return { item, score: 8 };
-        if (gstin.includes(q)) return { item, score: 9 };
+        if (accountNo1.includes(q)) return { item, score: 9 };
+        if (gstin.includes(q)) return { item, score: 10 };
 
         return null;
       })
@@ -152,6 +162,8 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
     setEditCity(c.city || '');
     setEditAddress(c.address || '');
     setEditAadhaarNo(c.aadhaarNo || '');
+    setEditAccountNo1(c.accountNo1 || '');
+    setEditAccountNo1Error('');
     setEditPhoto(c.photo);
   };
 
@@ -174,6 +186,12 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
       return;
     }
 
+    const normalizedAccountNo1 = normalizeAccountNo1(editAccountNo1);
+    if (normalizedAccountNo1 && !db.isAccountNo1Unique(normalizedAccountNo1, editingCustomer.id)) {
+      setEditAccountNo1Error(DUPLICATE_ACCOUNT_NO_1_ERROR);
+      return;
+    }
+
     const trimmedAlt1 = editAltMobile.trim();
     const trimmedAlt2 = editAlternate2Mobile.trim();
 
@@ -190,11 +208,18 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
       city: editCity.trim() || undefined,
       address: editAddress.trim() || undefined,
       aadhaarNo: editAadhaarNo.trim() || undefined,
+      accountNo1: normalizedAccountNo1,
       photo: editPhoto,
     };
 
-    db.saveCustomer(updated);
+    try {
+      db.saveCustomer(updated);
+    } catch (err: any) {
+      setEditAccountNo1Error(err?.message || DUPLICATE_ACCOUNT_NO_1_ERROR);
+      return;
+    }
     setEditingCustomer(null);
+    setEditAccountNo1Error('');
     setVersion((v) => v + 1);
   };
 
@@ -240,7 +265,7 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
             module="customers"
             moduleTitle="Customer Master"
             onExportFiltered={() => exportCustomers(filtered.map((f) => f.customer), '_Filtered')}
-            onExportAll={() => exportCustomers(db.getCustomers())}
+            onExportAll={() => exportCustomers(db.getActiveCustomers())}
             filteredCount={filtered.length}
             totalCount={outstandings.length}
             onImportComplete={() => setVersion((v) => v + 1)}
@@ -386,6 +411,11 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
                               Aadhaar: {customer.aadhaarNo}
                             </span>
                           )}
+                          {normalizeAccountNo1(customer.accountNo1) ? (
+                            <span className="flex items-center gap-1 text-[11px] text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 px-1.5 py-0.5 rounded font-mono">
+                              Account No.: {normalizeAccountNo1(customer.accountNo1)}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -708,6 +738,32 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
                   onChange={(e) => setEditAadhaarNo(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Account No.
+                </label>
+                <input
+                  type="text"
+                  placeholder="Optional unique account number"
+                  value={editAccountNo1}
+                  onChange={(e) => {
+                    setEditAccountNo1(e.target.value);
+                    if (editAccountNo1Error) setEditAccountNo1Error('');
+                  }}
+                  aria-invalid={Boolean(editAccountNo1Error)}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm text-slate-900 outline-none dark:bg-slate-800 dark:text-white ${
+                    editAccountNo1Error
+                      ? 'border-rose-500 focus:border-rose-500'
+                      : 'border-slate-300 focus:border-emerald-500 dark:border-slate-700'
+                  }`}
+                />
+                {editAccountNo1Error && (
+                  <p role="alert" className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    {editAccountNo1Error}
+                  </p>
+                )}
               </div>
 
               <div>

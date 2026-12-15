@@ -30,13 +30,16 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
   className = '',
   customerType,
 }) => {
-  const allCustomers = db.getCustomers();
+  const allCustomers = db.getActiveCustomers();
   const customers = useMemo(
     () => (customerType ? allCustomers.filter((c) => customerHasType(c, customerType)) : allCustomers),
     [allCustomers, customerType]
   );
   const selectedCustomer = useMemo(
-    () => allCustomers.find((c) => c.id === valueCustomerId) || null,
+    () =>
+      allCustomers.find((c) => c.id === valueCustomerId) ||
+      (valueCustomerId ? db.getCustomerById(valueCustomerId) : undefined) ||
+      null,
     [allCustomers, valueCustomerId]
   );
 

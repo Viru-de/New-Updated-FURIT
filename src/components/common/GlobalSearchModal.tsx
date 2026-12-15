@@ -20,7 +20,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   if (!isOpen) return null;
 
-  const customers = db.getCustomers();
+  const customers = db.getActiveCustomers();
   const fruits = db.getFruits();
   const saleProceeds = db.getSaleProceeds();
   const creditSales = db.getCreditSales();

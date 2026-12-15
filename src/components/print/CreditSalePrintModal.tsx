@@ -143,6 +143,7 @@ export const CreditSalePrintModal: React.FC<CreditSalePrintModalProps> = ({
             customerMobile={customerMobile}
             customerContactPerson={customer?.contactPerson}
             customerAlternateContacts={getCustomerPrintContactLines(customer).map((c) => c.text)}
+            customerAccountNo1={customer?.accountNo1}
             items={creditSale.items || []}
             expenses={creditSale.expenses || []}
             productTotal={creditSale.productTotal}

@@ -30,7 +30,7 @@ export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
   const listRef = useRef<HTMLDivElement>(null);
   const itemsRef = useRef<(HTMLDivElement | null)[]>([]);
 
-  const allCustomers = db.getCustomers();
+  const allCustomers = db.getActiveCustomers();
   const customers = useMemo(
     () => (customerType ? allCustomers.filter((c) => customerHasType(c, customerType)) : allCustomers),
     [allCustomers, customerType]
@@ -236,7 +236,9 @@ export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
                       highlightedIndex === 0 ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    Display complete Sale Proceeds Ledger across all customer transactions
+                    {customerType === 'credit_sale'
+                      ? 'Clear customer selection in Customer Ledger'
+                      : 'Display complete Sale Proceeds Ledger across all customer transactions'}
                   </div>
                 </div>
               </div>

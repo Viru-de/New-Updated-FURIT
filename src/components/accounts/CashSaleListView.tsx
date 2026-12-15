@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AdminPasswordModal } from '../common/AdminPasswordModal';
 import { CustomerAvatar } from '../common/CustomerAvatar';
+import { sortTransactionsNewestFirst } from '../../utils/transactionSort';
 
 interface CashSaleListViewProps {
   onNavigateToCustomerLedger?: (customerId: string) => void;
@@ -30,8 +31,9 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
   onNavigateToCustomerLedger,
 }) => {
   const [sales, setSales] = useState<CashSale[]>(db.getCashSales());
+  const sortedSales = React.useMemo(() => sortTransactionsNewestFirst(sales), [sales]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(sales[0]?.id || null);
+  const [expandedId, setExpandedId] = useState<string | null>(() => sortedSales[0]?.id || null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<CashSale | null>(null);
@@ -41,6 +43,10 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
   const refreshList = () => {
     setSales(db.getCashSales());
   };
+
+  React.useEffect(() => {
+    return db.subscribe(refreshList);
+  }, []);
 
   const handleEdit = (item: CashSale, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -75,9 +81,9 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
   const q = searchTerm.trim().toLowerCase();
 
   const filteredSales = React.useMemo(() => {
-    if (!q) return sales;
+    if (!q) return sortedSales;
 
-    const scored = sales
+    const scored = sortedSales
       .map((s) => {
         const noLower = s.cashSaleNo.toLowerCase();
         const custLower = (s.customerName || '').toLowerCase();
@@ -92,11 +98,11 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
 
         return null;
       })
-      .filter((entry): entry is { sale: typeof sales[0]; score: number } => entry !== null);
+      .filter((entry): entry is { sale: typeof sortedSales[0]; score: number } => entry !== null);
 
     scored.sort((a, b) => a.score - b.score);
     return scored.map((s) => s.sale);
-  }, [sales, q]);
+  }, [sortedSales, q]);
 
   const totalCashRevenue = sales.reduce((sum, s) => sum + (s.finalAmount || 0), 0);
   const totalCratesOut = sales.reduce((sum, s) => sum + (s.crateOut || 0), 0);

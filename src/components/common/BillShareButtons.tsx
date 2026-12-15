@@ -68,16 +68,16 @@ export const BillShareButtons: React.FC<BillShareButtonsProps> = ({
 
   return (
     <>
-      <div className={`flex items-center gap-2 ${className}`}>
+      <div className={`flex flex-wrap items-center gap-2 ${className}`}>
         {/* Optional Print Button */}
         {showPrintButton && (
           <button
             type="button"
             onClick={() => handleOpenFormatModal('print')}
-            className={`flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 shadow-xs cursor-pointer ${btnPadding}`}
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-slate-900 font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 shadow-xs cursor-pointer ${btnPadding}`}
             title="Print bill with chosen paper format"
           >
-            <Printer className="h-3.5 w-3.5" />
+            <Printer className="h-3.5 w-3.5 shrink-0" />
             <span>Print Bill</span>
           </button>
         )}
@@ -87,13 +87,13 @@ export const BillShareButtons: React.FC<BillShareButtonsProps> = ({
           type="button"
           disabled={isSharingWhatsApp}
           onClick={handleWhatsAppShare}
-          className={`flex items-center gap-1.5 rounded-lg bg-emerald-600 font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60 transition-colors cursor-pointer ${btnPadding}`}
+          className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-emerald-600 font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60 transition-colors cursor-pointer ${btnPadding}`}
           title="Share formatted PDF or bill details on WhatsApp"
         >
           {isSharingWhatsApp ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
           ) : (
-            <MessageCircle className="h-3.5 w-3.5" />
+            <MessageCircle className="h-3.5 w-3.5 shrink-0" />
           )}
           <span>{isSharingWhatsApp ? 'Sharing...' : 'WhatsApp Share'}</span>
         </button>
@@ -102,10 +102,10 @@ export const BillShareButtons: React.FC<BillShareButtonsProps> = ({
         <button
           type="button"
           onClick={() => handleOpenFormatModal('download')}
-          className={`flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 disabled:opacity-60 transition-colors cursor-pointer ${btnPadding}`}
+          className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 disabled:opacity-60 transition-colors cursor-pointer ${btnPadding}`}
           title="Choose format and download actual PDF invoice"
         >
-          <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          <Download className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
           <span>Download PDF</span>
         </button>
       </div>

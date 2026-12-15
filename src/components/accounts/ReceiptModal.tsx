@@ -30,7 +30,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   preselectedCustomerId,
   onSaveAndPrint,
 }) => {
-  const customers = db.getCustomers();
+  const customers = db.getActiveCustomers();
   const crateTypes = db.getCrateTypes();
   const creditSaleCustomers = customers.filter((c) => customerHasType(c, 'credit_sale'));
 
@@ -74,7 +74,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
   if (!isOpen) return null;
 
-  const selectedCustomer = customers.find((c) => c.id === customerId);
+  const selectedCustomer =
+    customers.find((c) => c.id === customerId) ||
+    (customerId ? db.getCustomerById(customerId) : undefined);
   const currentLedger = customerId ? getCustomerLedger(customerId) : null;
   const currentOutstanding = currentLedger ? currentLedger.closingBalance : 0;
   const numAmount = Number(amount) || 0;

@@ -105,10 +105,10 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setIsSearchOpen(true)}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center justify-center gap-2.5 h-10 min-h-[40px] px-3.5 sm:px-5 md:min-w-[190px] py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-[13px] text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             title="Search ERP (Ctrl+K)"
           >
-            <Search className="h-3.5 w-3.5 text-slate-400" />
+            <Search className="h-4 w-4 text-slate-400 shrink-0" />
             <span className="hidden md:inline font-medium">Search records...</span>
             <kbd className="hidden md:inline rounded bg-white px-1.5 py-0.5 text-[10px] font-mono text-slate-400 border border-slate-200 dark:bg-slate-900 dark:border-slate-700">
               /

@@ -216,6 +216,50 @@ export function formatSaleProceedShortParticulars(
 }
 
 /**
+ * Normalizes Credit Sale / Group Sale bill references for Customer Ledger display & print:
+ * - "Group Sale No. 008" -> "Credit Sale No. 008"
+ * - "Credit Sale No. 008" -> "Credit Sale No. 008"
+ * - Strips redundant "Group Sale on DD-MM-YYYY" narration while keeping actual original bill numbers.
+ */
+export function normalizeCustomerLedgerSaleHeading(
+  rawBillNo?: string | null,
+  fallbackText?: string | null
+): string {
+  const cleanCandidate = (text?: string | null): string => {
+    if (!text) return '';
+    let s = String(text).trim();
+    if (!s) return '';
+    s = s.replace(/\(\s*Group\s+Sale\s*\)/gi, '').trim();
+    if (
+      /^(?:Group|Credit)\s+Sale(?:\s+on\s+(?:\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{4}[-\/]\d{1,2}[-\/]\d{1,2})|\s*\((?:\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{4}[-\/]\d{1,2}[-\/]\d{1,2})\))?$/i.test(
+        s
+      )
+    ) {
+      return '';
+    }
+    return s;
+  };
+
+  const source = cleanCandidate(rawBillNo) || cleanCandidate(fallbackText);
+  if (!source) return 'Credit Sale';
+
+  const replaced = source.replace(/^Group\s+Sale\b/i, 'Credit Sale').trim();
+
+  if (/^Credit\s+Sale\b/i.test(replaced)) {
+    const rest = replaced.replace(/^Credit\s+Sale\b/i, '').trim();
+    if (!rest) return 'Credit Sale';
+    if (/^No\.?\s*/i.test(rest)) {
+      const numPart = rest.replace(/^No\.?\s*/i, '').trim();
+      return numPart ? `Credit Sale No. ${numPart}` : 'Credit Sale';
+    }
+    return `Credit Sale No. ${rest}`;
+  }
+
+  const strippedNo = replaced.replace(/^No\.?\s*/i, '').trim();
+  return strippedNo ? `Credit Sale No. ${strippedNo}` : 'Credit Sale';
+}
+
+/**
  * Formats Particulars for Customer Ledger – Short Print:
  * Keeps only essential transaction/account reference (e.g. Cash A/c, Credit Sale No. 001, Receipt No. 001)
  * and actual transaction quantity (Qty: X) when applicable.
@@ -240,16 +284,16 @@ export function formatCustomerLedgerShortParticulars(
     };
   }
 
-  if (entry.referenceType === 'Credit Sale' || entry.referenceType === 'Group Sale') {
-    const isGroup =
-      entry.referenceType === 'Group Sale' ||
-      csRecord?.saleType === 'group' ||
-      csRecord?.isGroupSale === true;
-    const rawNo = csRecord?.creditSaleNo || entry.referenceNo || entry.particulars || 'Credit Sale';
-    const cleanNo = sanitizeShortPrintText(rawNo) || 'Credit Sale';
-    const primaryRef =
-      isGroup && !/\bgroup\s+sale\b/i.test(cleanNo) ? `${cleanNo} (Group Sale)` : cleanNo;
+  if (
+    entry.referenceType === 'Credit Sale' ||
+    entry.referenceType === 'Group Sale' ||
+    /^(?:Group|Credit)\s+Sale\b/i.test((entry.particulars || '').trim())
+  ) {
     const qty = computeShortPrintQty(entry, csRecord);
+    const primaryRef = normalizeCustomerLedgerSaleHeading(
+      csRecord?.creditSaleNo || entry.referenceNo,
+      entry.particulars
+    );
     return {
       primaryRef,
       accountRef: '',

@@ -43,7 +43,7 @@ export const CompanyBillProfilesView: React.FC = () => {
   const [tradeName, setTradeName] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
-  const [state, setState] = useState('Maharashtra');
+  const [state, setState] = useState('');
   const [pincode, setPincode] = useState('');
   const [primaryContactName, setPrimaryContactName] = useState('');
   const [mobile, setMobile] = useState('');
@@ -106,7 +106,7 @@ export const CompanyBillProfilesView: React.FC = () => {
     setTradeName('');
     setAddress('');
     setCity('');
-    setState('Maharashtra');
+    setState('');
     setPincode('');
     setPrimaryContactName('');
     setMobile('');
@@ -138,7 +138,7 @@ export const CompanyBillProfilesView: React.FC = () => {
     setTradeName(p.tradeName || '');
     setAddress(p.address);
     setCity(p.city);
-    setState(p.state);
+    setState(p.state || '');
     setPincode(p.pincode);
     setPrimaryContactName(p.primaryContactName || '');
     setMobile(p.mobile || '');

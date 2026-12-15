@@ -142,6 +142,7 @@ export const CashSalePrintModal: React.FC<CashSalePrintModalProps> = ({
             customerMobile={customerMobile}
             customerContactPerson={customer?.contactPerson}
             customerAlternateContacts={customer ? getCustomerPrintContactLines(customer).map((c) => c.text) : undefined}
+            customerAccountNo1={customer?.accountNo1}
             items={cashSale.items || []}
             expenses={cashSale.expenses || []}
             productTotal={cashSale.productTotal}

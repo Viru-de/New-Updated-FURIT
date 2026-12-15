@@ -33,8 +33,10 @@ async function run() {
   // 1. Source hygiene checks: default today, no hardcoded dates
   console.log('--- 1. Source Date Filter & Hardcode Checks ---');
   check(
-    clSrc.includes('useState(() => getTodayIso())') && spSrc.includes('useState(() => getTodayIso())'),
-    'Both CustomerLedgerView and SaleProceedsLedgerView initialize filterStartDate & filterEndDate to getTodayIso()'
+    clSrc.includes("const [filterStartDate, setFilterStartDate] = useState('')") &&
+      clSrc.includes("const [filterEndDate, setFilterEndDate] = useState('')") &&
+      spSrc.includes('useState(() => getTodayIso())'),
+    'CustomerLedgerView initializes filterStartDate & filterEndDate to empty (All Time) while SaleProceedsLedgerView keeps Today default'
   );
   check(
     !clSrc.includes('01-04-2026') && !spSrc.includes('01-04-2026'),
@@ -308,28 +310,30 @@ async function run() {
       clHtml.indexOf('id="customer-ledger-short-print-area"') + 12000
     );
 
+    const allTimeRangeLabel = `${formatDate('2026-10-01')} To ${formatDate(futureDate)}`;
     for (const [label, sec] of [
       ['Customer Ledger Detailed Print', clDetSection],
       ['Customer Ledger Short Print', clShortSection],
     ] as const) {
       check(
-        sec.includes(`<span>${todayDisplay}</span>`),
-        `${label} displays today's single date (${todayDisplay}) by default`
+        sec.includes(`<span>${allTimeRangeLabel}</span>`),
+        `${label} displays full All Time chronological range (${allTimeRangeLabel}) by default`
       );
       check(
-        !sec.includes('Complete Statement') && !sec.includes('All Transactions') && !sec.includes('01-04-2026'),
-        `${label} does not show Complete Statement, All Transactions, or hardcoded 01-04-2026`
+        !sec.includes('01-04-2026'),
+        `${label} does not show hardcoded 01-04-2026`
       );
       check(
-        sec.includes('CS-DYN-TODAY') &&
-          !sec.includes('CS-DYN-PAST') &&
-          !sec.includes('CS-DYN-FUTURE') &&
-          sec.includes(`Opening Balance (b/f as on ${todayDisplay})`),
-        `${label} prints today's transaction + Opening Balance b/f and excludes past/future transactions`
+        sec.includes('CS-DYN-PAST') &&
+          sec.includes('RCP-DYN-PAST') &&
+          sec.includes('CS-DYN-TODAY') &&
+          sec.includes('CS-DYN-FUTURE') &&
+          sec.includes('Opening Balance'),
+        `${label} prints all historical and current transactions + Opening Balance by default (All Time)`
       );
       check(
-        sec.includes('5000.00 Dr'),
-        `${label} prints accurate today closing balance (5000.00 Dr)`
+        sec.includes('14000.00 Dr'),
+        `${label} prints accurate All Time closing balance (14000.00 Dr)`
       );
     }
 

@@ -21,6 +21,11 @@ import {
   normalizeCustomerTypes,
   customerHasType,
 } from '../utils/customerTypeUtils';
+import {
+  DUPLICATE_ACCOUNT_NO_1_ERROR,
+  findDuplicateAccountNo1Customer,
+  normalizeAccountNo1,
+} from '../utils/customerAccountUtils';
 
 const STORAGE_KEYS = {
   CUSTOMERS: 'hk_erp_customers',
@@ -269,66 +274,6 @@ const INITIAL_PROFILES: CompanyProfile[] = [
     softwareDevelopedBy: 'Klyia Technology',
     isDefault: false,
     createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'cp2',
-    name: 'Hari Kripa Fruits',
-    tradeName: 'Hari Kripa Fruits Trading Co.',
-    shortCode: 'HKF',
-    shortName: 'HKF',
-    hindiName: 'हरि कृपा फ्रूट्स',
-    address: 'Gala 22, B-Block, Fruit Yard',
-    city: 'Navi Mumbai',
-    state: 'Maharashtra',
-    pincode: '400703',
-    mobile: '9820098765',
-    email: 'info@harikripafruits.com',
-    gstin: '27AABCH9999F1Z2',
-    pan: 'AABCH9999F',
-    bankName: 'ICICI Bank',
-    accountNumber: '001205009876',
-    ifsc: 'ICIC0000012',
-    branch: 'Vashi Market Branch',
-    termsAndConditions: 'Payment due on receipt of bill.',
-    footerText: 'Fresh Fruits Wholesale',
-    signatureTitle: 'Authorized Signatory',
-    isDefault: false,
-    createdAt: '2026-10-02T00:00:00.000Z',
-  },
-  {
-    id: 'cp3',
-    name: 'ABC Fruits',
-    tradeName: 'ABC Commission Agent & Traders',
-    address: 'Stall No. 5, Subji Mandi Yard',
-    city: 'Pune',
-    state: 'Maharashtra',
-    pincode: '411037',
-    mobile: '9765432100',
-    gstin: '27ABCFP5678K1Z9',
-    pan: 'ABCFP5678K',
-    bankName: 'State Bank of India',
-    accountNumber: '30098765432',
-    ifsc: 'SBIN0004567',
-    branch: 'Market Yard Pune',
-    termsAndConditions: 'Immediate payment required.',
-    footerText: 'Direct Farmer to Mandi Distribution',
-    signatureTitle: 'Proprietor',
-    isDefault: false,
-    createdAt: '2026-10-03T00:00:00.000Z',
-  },
-  {
-    id: 'cp4',
-    name: 'XYZ Trading',
-    tradeName: 'XYZ Cold Storage & Distribution',
-    address: 'Plot 45, Industrial Agro Park',
-    city: 'Nashik',
-    state: 'Maharashtra',
-    pincode: '422001',
-    mobile: '9422012345',
-    gstin: '27XYZTR4321L1Z0',
-    pan: 'XYZTR4321L',
-    isDefault: false,
-    createdAt: '2026-10-04T00:00:00.000Z',
   },
 ];
 
@@ -926,12 +871,176 @@ function normalizeAndMigrateCompanyProfiles(profiles: CompanyProfile[]): {
   return { list, changed };
 }
 
+const LEGACY_REMOVED_PROFILE_IDS = new Set(['cp2', 'cp3', 'cp4']);
+const PROFILES_PRUNED_MARKER_KEY = 'hk_erp_profiles_pruned_two_only_v1';
+
+function isHarikripaCompanyProfile(p: CompanyProfile): boolean {
+  const nameUpper = (p.name || '').trim().toUpperCase();
+  const hindiTrim = (p.hindiName || '').trim();
+  return (
+    p.id === 'cp1' ||
+    hindiTrim === 'हरिकृपा फ्रूट कंपनी' ||
+    nameUpper === 'HARIKRIPA FRUIT COMPANY' ||
+    LEGACY_CP1_ENGLISH_NAMES.has((p.name || '').trim()) ||
+    LEGACY_CP1_HINDI_NAMES.has(hindiTrim)
+  );
+}
+
+function isJairamDhirumalCompanyProfile(p: CompanyProfile): boolean {
+  const nameUpper = (p.name || '').trim().toUpperCase();
+  const hindiTrim = (p.hindiName || '').trim();
+  return (
+    p.id === 'cp_jd' ||
+    nameUpper === 'JAIRAM DHIRUMAL' ||
+    hindiTrim === 'जय राम घीशूमल'
+  );
+}
+
+function pruneCompanyProfilesToAllowedTwo(
+  profiles: CompanyProfile[],
+  forcePruneAllOthers: boolean = false
+): { list: CompanyProfile[]; changed: boolean } {
+  const shouldPruneAllOthers =
+    forcePruneAllOthers || storage.getItem(PROFILES_PRUNED_MARKER_KEY) !== '1';
+
+  let changed = false;
+  let seenHfc = false;
+  let seenJd = false;
+  const result: CompanyProfile[] = [];
+
+  for (const p of profiles) {
+    if (LEGACY_REMOVED_PROFILE_IDS.has(p.id)) {
+      changed = true;
+      continue;
+    }
+
+    if (isHarikripaCompanyProfile(p)) {
+      if (seenHfc) {
+        changed = true;
+        continue;
+      }
+      seenHfc = true;
+      result.push(p);
+      continue;
+    }
+
+    if (isJairamDhirumalCompanyProfile(p)) {
+      if (seenJd) {
+        changed = true;
+        continue;
+      }
+      seenJd = true;
+      result.push(p);
+      continue;
+    }
+
+    if (shouldPruneAllOthers) {
+      changed = true;
+      continue;
+    }
+
+    result.push(p);
+  }
+
+  if (shouldPruneAllOthers) {
+    if (!seenHfc && INITIAL_PROFILES[0]) {
+      result.unshift({ ...INITIAL_PROFILES[0] });
+      changed = true;
+    }
+    if (!seenJd && INITIAL_PROFILES[1]) {
+      result.push({ ...INITIAL_PROFILES[1] });
+      changed = true;
+    }
+    storage.setItem(PROFILES_PRUNED_MARKER_KEY, '1');
+  }
+
+  if (result.length > 0 && !result.some((p) => p.isDefault)) {
+    const hfcIdx = result.findIndex(isHarikripaCompanyProfile);
+    const targetIdx = hfcIdx >= 0 ? hfcIdx : 0;
+    result[targetIdx] = { ...result[targetIdx], isDefault: true };
+    changed = true;
+  }
+
+  return { list: result, changed };
+}
+
+const PROTECTED_ACTIVE_CUSTOMER_NAMES = new Set([
+  'हरिकृपा फ्रूट कंपनी',
+  'harikripa fruit company',
+  'jairam dhirumal',
+]);
+
+function normalizeCustomerPhoneDigits(val?: string): string {
+  return (val || '').replace(/\D/g, '').slice(-10);
+}
+
+export function isMatchingTargetDeactivatedCustomer(c: Customer): boolean {
+  const rawName = (c.name || '').trim();
+  const lowerName = rawName.toLowerCase();
+  if (
+    PROTECTED_ACTIVE_CUSTOMER_NAMES.has(rawName) ||
+    PROTECTED_ACTIVE_CUSTOMER_NAMES.has(lowerName)
+  ) {
+    return false;
+  }
+
+  const phoneCandidates = [
+    c.mobile,
+    c.altMobile,
+    c.alternate1Mobile,
+    c.alternate2Mobile,
+    c.alternateNumber1,
+    c.alternateNumber2,
+  ]
+    .map(normalizeCustomerPhoneDigits)
+    .filter(Boolean);
+  const matchesMobile = phoneCandidates.includes('9820098765');
+
+  const normalizedEmail = (c.email || '').trim().toLowerCase();
+  const matchesEmail = normalizedEmail === 'info@harikripafruits.com';
+
+  const combinedAddress = [c.address, c.city, c.state, c.pincode]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+  const matchesAddress =
+    combinedAddress.includes('gala 22') &&
+    combinedAddress.includes('b-block') &&
+    combinedAddress.includes('fruit yard') &&
+    (combinedAddress.includes('navi mumbai') || combinedAddress.includes('400703'));
+
+  if (matchesEmail && (matchesMobile || matchesAddress)) {
+    return true;
+  }
+  if (matchesMobile && matchesAddress) {
+    return true;
+  }
+  return false;
+}
+
+function deactivateMatchingTargetCustomers(customers: Customer[]): {
+  list: Customer[];
+  changed: boolean;
+} {
+  let changed = false;
+  const list = customers.map((c) => {
+    if (c.active !== false && isMatchingTargetDeactivatedCustomer(c)) {
+      changed = true;
+      return { ...c, active: false };
+    }
+    return c;
+  });
+  return { list, changed };
+}
+
 // Initialize DB on module load if not present
 export function initDb(forceReset: boolean = false): void {
   if (forceReset || !storage.getItem(STORAGE_KEYS.SETTINGS)) {
     storage.setItem(STORAGE_KEYS.UNITS, JSON.stringify(INITIAL_UNITS));
     storage.setItem(STORAGE_KEYS.CRATE_TYPES, JSON.stringify(INITIAL_CRATE_TYPES));
     persistCompanyProfilesSafely(INITIAL_PROFILES);
+    storage.setItem(PROFILES_PRUNED_MARKER_KEY, '1');
     storage.setItem(STORAGE_KEYS.FRUITS, JSON.stringify(INITIAL_FRUITS));
     storage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(INITIAL_CUSTOMERS));
     storage.setItem(STORAGE_KEYS.VENDORS, JSON.stringify(INITIAL_VENDORS));
@@ -949,9 +1058,21 @@ export function initDb(forceReset: boolean = false): void {
 
   const existingProfiles = getItem<CompanyProfile[]>(STORAGE_KEYS.COMPANY_PROFILES, []);
   if (existingProfiles.length > 0) {
-    const { list, changed } = normalizeAndMigrateCompanyProfiles(existingProfiles);
-    if (changed) {
+    const pruned = pruneCompanyProfilesToAllowedTwo(existingProfiles);
+    const { list, changed } = normalizeAndMigrateCompanyProfiles(pruned.list);
+    if (pruned.changed || changed) {
       persistCompanyProfilesSafely(list);
+    }
+  }
+
+  const rawCustomers = storage.getItem(STORAGE_KEYS.CUSTOMERS);
+  if (rawCustomers) {
+    const existingCustomers = getItem<Customer[]>(STORAGE_KEYS.CUSTOMERS, []);
+    if (existingCustomers.length > 0) {
+      const { list, changed } = deactivateMatchingTargetCustomers(existingCustomers);
+      if (changed) {
+        storage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(list));
+      }
     }
   }
 }
@@ -963,10 +1084,11 @@ async function hydrateCompanyProfilesFromDurableStore(): Promise<void> {
 
   const currentProfiles = getItem<CompanyProfile[]>(STORAGE_KEYS.COMPANY_PROFILES, []);
   if (currentProfiles.length === 0) {
-    const { list, changed } = normalizeAndMigrateCompanyProfiles(idbProfiles);
+    const pruned = pruneCompanyProfilesToAllowedTwo(idbProfiles);
+    const { list, changed } = normalizeAndMigrateCompanyProfiles(pruned.list);
     memStorage.set(STORAGE_KEYS.COMPANY_PROFILES, JSON.stringify(list));
     storageFallbackKeys.add(STORAGE_KEYS.COMPANY_PROFILES);
-    if (changed) {
+    if (pruned.changed || changed) {
       void writeProfilesToIndexedDb(list);
     }
     notifyListeners();
@@ -986,8 +1108,9 @@ async function hydrateCompanyProfilesFromDurableStore(): Promise<void> {
     return p;
   });
 
-  const migrated = normalizeAndMigrateCompanyProfiles(merged);
-  if (changed || migrated.changed) {
+  const pruned = pruneCompanyProfilesToAllowedTwo(merged);
+  const migrated = normalizeAndMigrateCompanyProfiles(pruned.list);
+  if (changed || pruned.changed || migrated.changed || idbProfiles.length !== migrated.list.length) {
     persistCompanyProfilesSafely(migrated.list);
     notifyListeners();
   }
@@ -1197,10 +1320,17 @@ export const db = {
 
   // Customers
   getCustomers(): Customer[] {
+    const raw = storage.getItem(STORAGE_KEYS.CUSTOMERS);
     const rawList = getItem<Customer[]>(STORAGE_KEYS.CUSTOMERS, INITIAL_CUSTOMERS);
-    const needsMigration = rawList.some((c) => !Array.isArray(c.customerTypes));
-    if (!needsMigration) {
-      return rawList;
+    const deactivationCheck = deactivateMatchingTargetCustomers(rawList);
+    const baseList = deactivationCheck.list;
+    const needsTypeMigration = baseList.some((c) => !Array.isArray(c.customerTypes));
+
+    if (!needsTypeMigration) {
+      if (deactivationCheck.changed && raw) {
+        storage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(baseList));
+      }
+      return baseList;
     }
 
     const creditSales = getItem<CreditSale[]>(STORAGE_KEYS.CREDIT_SALES, INITIAL_CREDIT_SALES);
@@ -1215,7 +1345,7 @@ export const db = {
     const cashCustIds = new Set(cashSales.map((s) => s.customerId).filter(Boolean) as string[]);
     const spCustIds = new Set(saleProceeds.map((s) => s.customerId).filter(Boolean) as string[]);
 
-    const migrated = rawList.map((c) => {
+    const migrated = baseList.map((c) => {
       if (Array.isArray(c.customerTypes)) {
         return {
           ...c,
@@ -1247,13 +1377,22 @@ export const db = {
     setItem(STORAGE_KEYS.CUSTOMERS, migrated);
     return migrated;
   },
+  getActiveCustomers(): Customer[] {
+    return this.getCustomers().filter((c) => c.active !== false);
+  },
   getCustomersByType(requiredType?: CustomerType | CustomerType[]): Customer[] {
-    const all = this.getCustomers();
+    const all = this.getActiveCustomers();
     if (!requiredType) return all;
     return all.filter((c) => customerHasType(c, requiredType));
   },
   getCustomerById(id: string): Customer | undefined {
     return this.getCustomers().find((c) => c.id === id);
+  },
+  findCustomerByAccountNo1(accountNo1?: string | number | null, excludeCustomerId?: string): Customer | undefined {
+    return findDuplicateAccountNo1Customer(this.getCustomers(), accountNo1, excludeCustomerId);
+  },
+  isAccountNo1Unique(accountNo1?: string | number | null, excludeCustomerId?: string): boolean {
+    return !this.findCustomerByAccountNo1(accountNo1, excludeCustomerId);
   },
   saveCustomer(customer: Customer): void {
     const list = this.getCustomers();
@@ -1265,8 +1404,15 @@ export const db = {
       ? normalizeCustomerTypes(existing.customerTypes)
       : (['credit_sale'] as CustomerType[]);
 
+    const normalizedAccountNo1 = normalizeAccountNo1(customer.accountNo1);
+    const duplicate = findDuplicateAccountNo1Customer(list, normalizedAccountNo1, customer.id);
+    if (duplicate) {
+      throw new Error(DUPLICATE_ACCOUNT_NO_1_ERROR);
+    }
+
     const toSave: Customer = {
       ...customer,
+      accountNo1: normalizedAccountNo1,
       customerTypes: normalizedTypes.length > 0 ? normalizedTypes : ['credit_sale'],
     };
 
@@ -1308,8 +1454,9 @@ export const db = {
   getCompanyProfiles(): CompanyProfile[] {
     const raw = storage.getItem(STORAGE_KEYS.COMPANY_PROFILES);
     const profiles = getItem<CompanyProfile[]>(STORAGE_KEYS.COMPANY_PROFILES, INITIAL_PROFILES);
-    const { list, changed } = normalizeAndMigrateCompanyProfiles(profiles);
-    if (changed && raw) {
+    const pruned = pruneCompanyProfilesToAllowedTwo(profiles);
+    const { list, changed } = normalizeAndMigrateCompanyProfiles(pruned.list);
+    if ((pruned.changed || changed) && raw) {
       persistCompanyProfilesSafely(list);
     }
     return list;
@@ -1894,11 +2041,20 @@ export const db = {
     try {
       if (itemType === 'customer') {
         const customers = this.getCustomers();
+        const normalizedAccountNo1 = normalizeAccountNo1(data.accountNo1);
+        const duplicate = findDuplicateAccountNo1Customer(customers, normalizedAccountNo1, data.id);
+        if (duplicate) {
+          return { success: false, message: DUPLICATE_ACCOUNT_NO_1_ERROR };
+        }
+        const sanitizedCustomer: Customer = {
+          ...data,
+          accountNo1: normalizedAccountNo1,
+        };
         const existingIdx = customers.findIndex((c) => c.id === data.id);
         if (existingIdx >= 0) {
-          customers[existingIdx] = data;
+          customers[existingIdx] = sanitizedCustomer;
         } else {
-          customers.push(data);
+          customers.push(sanitizedCustomer);
         }
         setItem(STORAGE_KEYS.CUSTOMERS, customers);
       } else if (itemType === 'fruit') {

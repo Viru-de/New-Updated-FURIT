@@ -181,11 +181,11 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                   <span className={`text-slate-500 print:text-black ${pageSize === 'b7' ? 'text-[8px] print:text-[9px]' : 'text-[10px] print:text-[11px]'} uppercase font-bold block`}>
                     Received From (M/s)
                   </span>
-                  <div className={`font-bold text-slate-900 print:text-black uppercase ${pageSize === 'b7' ? 'text-xs print:text-[13px]' : 'text-sm print:text-[15px]'}`}>
+                  <div className={`font-bold text-slate-900 print:text-black uppercase ${pageSize === 'b7' ? 'text-[13px] print:text-[13.5px]' : 'text-sm print:text-[15px]'}`}>
                     {customerName}
                   </div>
                   {customer && formatCustomerContactsInline(customer) && (
-                    <div className={`${pageSize === 'b7' ? 'text-[7.5px] print:text-[8.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
+                    <div className={`${pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
                       {formatCustomerContactsInline(customer)}
                     </div>
                   )}
@@ -235,7 +235,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({
                   </div>
                 )}
                 <div className="text-right">
-                  <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9px] print:text-[10px]' : 'text-[11px] print:text-[12px]'}`}>
+                  <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9.5px] print:text-[10.5px]' : 'text-[11px] print:text-[12px]'}`}>
                     {formatCompanySignature(currentProfile)}
                   </div>
                   <div className={`${pageSize === 'b7' ? 'text-[8px] print:text-[9px] mt-2' : 'text-[10px] print:text-[11px] mt-4'} text-slate-500 print:text-black print:font-semibold`}>Authorized Signatory</div>

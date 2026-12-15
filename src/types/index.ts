@@ -39,6 +39,7 @@ export interface CompanyProfile {
   softwareDevelopedBy?: string;
   logo?: string; // Uploaded business logo (stored in localStorage / image store)
   isDefault: boolean;
+  active?: boolean;
   createdAt: string;
 }
 
@@ -88,7 +89,10 @@ export interface Customer {
   alternateNumber1?: string; // Optional Alternate Number 1 alias
   alternateNumber2?: string; // Optional Alternate Number 2 alias
   address?: string;
+  pincode?: string;
+  email?: string;
   aadhaarNo?: string;
+  accountNo1?: string;
   gstin?: string; // Preserved legacy database field (hidden from forms & profiles)
   city?: string;
   state?: string;
@@ -341,6 +345,7 @@ export interface Bill {
   customerMobile?: string;
   customerAddress?: string;
   customerAadhaarNo?: string;
+  customerAccountNo1?: string;
   customerGstin?: string;
   date: string; // YYYY-MM-DD
   challanNumber?: string;

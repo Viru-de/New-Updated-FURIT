@@ -24,6 +24,7 @@ export interface BillTableCanvasProps {
   customerMobile?: string;
   customerContactPerson?: string;
   customerAlternateContacts?: string[];
+  customerAccountNo1?: string;
   items: BillingLineItem[];
   expenses?: Array<{ id?: string; name: string; amount: number }>;
   productTotal?: number;
@@ -54,6 +55,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
   customerMobile,
   customerContactPerson,
   customerAlternateContacts,
+  customerAccountNo1,
   items,
   expenses = [],
   productTotal,
@@ -286,9 +288,11 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
             /* Blank customer area for Cash Sale when customer is not provided */
             <div className={isB7 || isA5 ? 'h-3' : isB6 ? 'h-3.5' : 'h-5'}>&nbsp;</div>
           ) : (
-            <div className={`font-bold uppercase text-black ${isB7 ? 'text-[9px] sm:text-[10px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
-              M/s: {customerName?.trim() || (saleType === 'CREDIT SALE' ? 'Customer' : '')}
-            </div>
+            <>
+              <div className={`font-bold uppercase text-black ${isB7 ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
+                M/s: {customerName?.trim() || (saleType === 'CREDIT SALE' ? 'Customer' : '')}
+              </div>
+            </>
           )}
         </div>
 
@@ -641,7 +645,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
     >
       <div className={`${isB7 ? 'mt-1 pt-0.5' : isB6 || isA5 ? 'mt-0.5 pt-0.5' : 'mt-1.5 pt-1'} border-t border-slate-100 print:border-none text-slate-950 dark:text-slate-950 print:text-black`}>
         <BillWordsAndTermsBlock amount={netTotal} pageSize={pageSize} />
-        <div className={`${isB7 ? 'mt-1 text-[8px] print:text-[8.5px]' : isB6 ? 'mt-1 text-[9.5px] print:text-[10.5px]' : isA5 ? 'mt-1 text-[9.5px] print:text-[9.5px]' : 'mt-1.5 text-xs print:text-[12px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
+        <div className={`${isB7 ? 'mt-1 text-[9px] print:text-[9.5px]' : isB6 ? 'mt-1 text-[9.5px] print:text-[10.5px]' : isA5 ? 'mt-1 text-[9.5px] print:text-[9.5px]' : 'mt-1.5 text-xs print:text-[12px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
           <div>{formatCompanySignature(currentProfile)}</div>
         </div>
       </div>

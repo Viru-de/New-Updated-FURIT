@@ -35,6 +35,7 @@ import { triggerPrint } from '../../utils/pdfAndShareEngine';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { QuantityInput } from '../common/QuantityInput';
 import { formatSaleProceedShortParticulars, sanitizeOpeningBalanceLabel, stripLedgerCrateInOut } from '../../utils/shortPrintUtils';
+import { sortLedgerEntriesNewestFirst } from '../../utils/transactionSort';
 
 interface SaleProceedsLedgerViewProps {
   initialCustomerId?: string;
@@ -62,7 +63,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
     return db.subscribe(() => setRefreshKey((k) => k + 1));
   }, []);
 
-  const allCustomers = useMemo(() => db.getCustomers(), [refreshKey]);
+  const allCustomers = useMemo(() => db.getActiveCustomers(), [refreshKey]);
   const saleProceedsCustomers = useMemo(
     () => allCustomers.filter((c) => customerHasType(c, 'sale_proceeds')),
     [allCustomers]
@@ -92,6 +93,10 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
     endDate: filterEndDate ? toIsoDate(filterEndDate) : undefined,
     customerId: selectedCustomerId || undefined,
   });
+  const displayEntries = useMemo(
+    () => sortLedgerEntriesNewestFirst(ledger.entries),
+    [ledger.entries]
+  );
 
   const startIso = filterStartDate ? toIsoDate(filterStartDate) : '';
   const endIso = filterEndDate ? toIsoDate(filterEndDate) : '';
@@ -308,6 +313,10 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
     triggerPrint('a4', 'sale-proceeds-short-print-area');
   };
 
+  const handleA4Print = () => {
+    triggerPrint('a4', 'sale-proceeds-print-area');
+  };
+
   const handleExportCsv = () => {
     const headers = ['Date', 'Particulars', 'Debit (₹)', 'Credit (₹)', 'Balance (₹)'];
     const rows = ledger.entries.map((e) => [
@@ -343,18 +352,18 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
           <button
             type="button"
             onClick={() => setIsSearchCustomerOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-emerald-500 bg-emerald-50/70 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/80 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/70 cursor-pointer shadow-2xs transition-colors"
+            className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-lg border border-emerald-500 bg-emerald-50/70 px-4 sm:px-5 py-2 text-xs sm:text-[13px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/80 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/70 cursor-pointer shadow-2xs transition-colors whitespace-nowrap shrink-0"
             title="Search and filter by customer"
           >
-            <Search className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <Search className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>Search Customer</span>
           </button>
           <button
             type="button"
             onClick={() => setIsEditObOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer transition-colors"
           >
-            <Edit2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Opening Balance
+            <Edit2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" /> Opening Balance
           </button>
           <button
             type="button"
@@ -365,19 +374,19 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                 exportSaleProceedsLedger();
               }
             }}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer shadow-2xs transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer shadow-2xs transition-colors"
           >
-            <Download className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Export Excel
+            <Download className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" /> Export Excel
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer transition-colors"
           >
-            <Download className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" /> CSV
+            <Download className="h-3.5 w-3.5 shrink-0 text-slate-600 dark:text-slate-300" /> CSV
           </button>
-          <div className="flex items-center gap-1.5 no-print">
-            <Building2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-300" />
+          <div className="flex items-center gap-1.5 shrink-0 no-print">
+            <Building2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-300 shrink-0" />
             <select
               value={selectedProfileId}
               onChange={(e) => setSelectedProfileId(e.target.value)}
@@ -392,6 +401,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
             </select>
           </div>
           <BillShareButtons
+            className="shrink-0"
             elementId="sale-proceeds-print-area"
             filename={`Sale_Proceeds_Ledger_${selectedCustomer ? `${selectedCustomer.name.replace(/\s+/g, '_')}_` : ''}${printedDateLabel.replace(/[^a-zA-Z0-9-]+/g, '_')}`}
             title={selectedCustomer ? `Sale Proceeds Ledger — ${selectedCustomer.name}` : "Sale Proceeds Ledger Statement"}
@@ -400,18 +410,26 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
           <button
             type="button"
             onClick={handlePrint}
-            className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500 shadow-xs cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500 shadow-xs cursor-pointer transition-colors"
             title="Print full Sale Proceeds ledger"
           >
-            <Printer className="h-3.5 w-3.5" /> Print Ledger
+            <Printer className="h-3.5 w-3.5 shrink-0" /> Print Ledger
           </button>
           <button
             type="button"
             onClick={handleShortPrint}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer shadow-2xs transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer shadow-2xs transition-colors"
             title="Short Print: document number and sale proceeds only"
           >
-            <Printer className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Short Print
+            <Printer className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" /> Short Print
+          </button>
+          <button
+            type="button"
+            onClick={handleA4Print}
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-blue-600 bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 dark:border-blue-500 dark:bg-blue-600 dark:hover:bg-blue-500 shadow-2xs cursor-pointer transition-colors"
+            title="Print complete Sale Proceeds Ledger statement on A4 Portrait paper"
+          >
+            <Printer className="h-3.5 w-3.5 shrink-0" /> A4 Print
           </button>
         </div>
       </div>
@@ -433,13 +451,13 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
           </div>
 
           {/* Prominent Search Customer Button */}
-          <div>
+          <div className="flex items-center">
             <button
               type="button"
               onClick={() => setIsSearchCustomerOpen(true)}
-              className="flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer transition-all"
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-lg bg-emerald-600 px-4 sm:px-5 py-2 text-xs sm:text-[13px] font-bold text-white shadow-xs hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer transition-all whitespace-nowrap shrink-0"
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-4 w-4 shrink-0" />
               <span>Search Customer</span>
             </button>
           </div>
@@ -840,7 +858,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
       >
         {/* Printable Traditional Mandi Statement Header (matches Customer Ledger print header) */}
         <div className="hidden print:block px-3 pt-1 pb-1.5 text-center mb-1">
-          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" />
+          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" ledgerHeaderReadableSize />
           <div className="my-1 text-xs font-bold uppercase tracking-widest border-b border-t border-black py-0.5 inline-block">
             SALE PROCEEDS LEDGER STATEMENT
           </div>
@@ -877,7 +895,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-              {ledger.entries.length === 0 ? (
+              {displayEntries.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-5 py-8 text-center text-xs print:text-[13px] print:font-bold text-slate-500 dark:text-slate-400">
                     {selectedCustomer
@@ -886,7 +904,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                ledger.entries.map((entry) => {
+                displayEntries.map((entry) => {
                   const isOb = entry.referenceType === 'Opening Balance';
                   let sp: SaleProceeds | undefined;
                   if (entry.referenceId) sp = saleProceedsMap.get(entry.referenceId);
@@ -1104,7 +1122,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
       >
         {/* Header Layout: Centered Company Header, then Customer on Left & ACCOUNT DETAILS on Right */}
         <div className="pb-1.5 mb-1">
-          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" />
+          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" ledgerHeaderReadableSize />
           <div className="flex justify-between items-end gap-4 pt-1">
             {/* Top-Left: M/s: Customer Name only */}
             <div className="max-w-[65%]">
@@ -1304,7 +1322,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
       >
         {/* Header Layout: Centered Company Header, then Customer on Left & ACCOUNT DETAILS on Right */}
         <div className="pb-1.5 mb-1">
-          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" />
+          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" ledgerHeaderReadableSize />
           <div className="flex justify-between items-end gap-4 pt-1">
             {/* Top-Left: M/s: Customer Name only */}
             <div className="max-w-[65%]">
@@ -1491,7 +1509,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                                     </div>
                                   </div>
 
-                                  {/* Item details: Name on Left, Qty Unit [Weight] @ Rate = Amount on Right */}
+                                  {/* Item details: Name on Left, Qty Unit [Weight] / Rate = Amount on Right */}
                                   {chunkItems.length > 0 ? (
                                     <div className="space-y-0.5 text-black">
                                       {chunkItems.map((it, iIdx) => {
@@ -1511,7 +1529,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                                                 {it.qty} {it.unit}
                                               </span>
                                               {it.weight && Number(it.weight) > 0 ? ` ${it.weight}kg` : ''}
-                                              {` @ ${Number(itRate.toFixed(2))}`}
+                                              {` / ${Number(itRate.toFixed(2))}`}
                                               {itAmount > 0 ? ` = ${Number(itAmount.toFixed(2))}` : ''}
                                             </span>
                                           </div>
@@ -1526,7 +1544,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
                                           {sp.quantity} {sp.unit || 'Crate'}
                                         </span>
                                         {topWeight ? ` ${topWeight}kg` : ''}
-                                        {sp.rate ? ` @ ${sp.rate}` : ''}
+                                        {sp.rate ? ` / ${sp.rate}` : ''}
                                         {sp.amount ? ` = ${Number(Number(sp.amount).toFixed(2))}` : ''}
                                       </span>
                                     </div>

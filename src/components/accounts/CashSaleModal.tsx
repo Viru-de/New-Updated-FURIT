@@ -63,7 +63,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
   preselectedCustomerId,
   onSaveAndPrint,
 }) => {
-  const customers = db.getCustomers();
+  const customers = db.getActiveCustomers();
   const fruits = db.getFruits();
   const crateTypes = db.getCrateTypes();
   const units = db.getUnits();
@@ -142,7 +142,9 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
     }
   }, [editItem, isOpen, preselectedCustomerId]);
 
-  const selectedCustomer = customers.find((c) => c.id === customerId);
+  const selectedCustomer =
+    customers.find((c) => c.id === customerId) ||
+    (customerId ? db.getCustomerById(customerId) : undefined);
 
   // Directly handle fruit selection from Fruit/Item Master
   const handleSelectFruit = (index: number, f: Fruit) => {
@@ -515,6 +517,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
                 customerName={selectedCustomer?.name || ''}
                 customerAddress={selectedCustomer?.address}
                 customerMobile={selectedCustomer?.mobile}
+                customerAccountNo1={selectedCustomer?.accountNo1}
                 items={items}
                 expenses={expenses}
                 productTotal={productTotal}

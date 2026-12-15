@@ -18,6 +18,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { AdminPasswordModal } from '../common/AdminPasswordModal';
+import { sortTransactionsNewestFirst } from '../../utils/transactionSort';
 
 interface ReceiptListViewProps {
   onNavigateToCustomerLedger?: (customerId: string) => void;
@@ -27,6 +28,7 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
   onNavigateToCustomerLedger,
 }) => {
   const [receipts, setReceipts] = useState<Receipt[]>(db.getReceipts());
+  const sortedReceipts = React.useMemo(() => sortTransactionsNewestFirst(receipts), [receipts]);
   const [searchTerm, setSearchTerm] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -37,6 +39,10 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
   const refreshList = () => {
     setReceipts(db.getReceipts());
   };
+
+  React.useEffect(() => {
+    return db.subscribe(refreshList);
+  }, []);
 
   const handleEdit = (item: Receipt) => {
     setEditingItem(item);
@@ -67,10 +73,10 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
   };
 
   const filteredReceipts = React.useMemo(() => {
-    if (!searchTerm.trim()) return receipts;
+    if (!searchTerm.trim()) return sortedReceipts;
     const q = searchTerm.trim().toLowerCase();
 
-    const matches = receipts.filter((r) => {
+    const matches = sortedReceipts.filter((r) => {
       return (
         r.receiptNo.toLowerCase().includes(q) ||
         r.customerName.toLowerCase().includes(q) ||
@@ -103,9 +109,9 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
       if (aCustWord && !bCustWord) return -1;
       if (!aCustWord && bCustWord) return 1;
 
-      return b.date.localeCompare(a.date);
+      return 0;
     });
-  }, [receipts, searchTerm]);
+  }, [sortedReceipts, searchTerm]);
 
   return (
     <div className="space-y-6">

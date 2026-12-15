@@ -9,14 +9,16 @@ interface AddFruitModalProps {
   isOpen: boolean;
   onClose: () => void;
   onFruitCreated: (fruit: Fruit) => void;
+  initialName?: string;
 }
 
 export const AddFruitModal: React.FC<AddFruitModalProps> = ({
   isOpen,
   onClose,
   onFruitCreated,
+  initialName = '',
 }) => {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [unit, setUnit] = useState('');
   const [crateType, setCrateType] = useState('');
   // Default Price/Rate is 1 for new items
@@ -26,13 +28,13 @@ export const AddFruitModal: React.FC<AddFruitModalProps> = ({
   // Reset form with default Rate 1 whenever modal opens
   React.useEffect(() => {
     if (isOpen) {
-      setName('');
+      setName(initialName || '');
       setUnit('');
       setCrateType('');
       setPrice(1);
       setFruitIcon(undefined);
     }
-  }, [isOpen]);
+  }, [isOpen, initialName]);
 
   if (!isOpen) return null;
 

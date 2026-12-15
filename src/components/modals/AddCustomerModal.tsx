@@ -9,6 +9,10 @@ import {
   normalizeCustomerTypes,
   formatCustomerTypesLabel,
 } from '../../utils/customerTypeUtils';
+import {
+  DUPLICATE_ACCOUNT_NO_1_ERROR,
+  normalizeAccountNo1,
+} from '../../utils/customerAccountUtils';
 
 interface AddCustomerModalProps {
   isOpen: boolean;
@@ -37,6 +41,9 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   const [city, setCity] = useState('');
   const [state, setState] = useState('Maharashtra');
   const [aadhaarNo, setAadhaarNo] = useState('');
+  const [accountNo1, setAccountNo1] = useState('');
+  const [accountNo1Error, setAccountNo1Error] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [openingBalance, setOpeningBalance] = useState<number | ''>(0);
   const [openingBalanceType, setOpeningBalanceType] = useState<'debit' | 'credit'>('debit');
   const [openingCrateBalance, setOpeningCrateBalance] = useState<number | ''>(0);
@@ -52,6 +59,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
           : []
       );
       setTypeError('');
+      setAccountNo1Error('');
+      setIsSubmitting(false);
     }
   }, [isOpen, defaultCustomerTypes]);
 
@@ -68,7 +77,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (isSubmitting || !name.trim()) return;
 
     const normalizedTypes = normalizeCustomerTypes(customerTypes);
     if (normalizedTypes.length === 0) {
@@ -76,11 +85,17 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
       return;
     }
 
+    const normalizedAccountNo1 = normalizeAccountNo1(accountNo1);
+    if (normalizedAccountNo1 && !db.isAccountNo1Unique(normalizedAccountNo1)) {
+      setAccountNo1Error(DUPLICATE_ACCOUNT_NO_1_ERROR);
+      return;
+    }
+
     const trimmedAlt1 = altMobile.trim();
     const trimmedAlt2 = alternate2Mobile.trim();
 
     const newCustomer: Customer = {
-      id: `c-${Date.now()}`,
+      id: `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: name.trim(),
       customerTypes: normalizedTypes,
       mobile: mobile.trim(),
@@ -93,6 +108,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
       city: city.trim() || undefined,
       state: state.trim() || undefined,
       aadhaarNo: aadhaarNo.trim() || undefined,
+      accountNo1: normalizedAccountNo1,
       openingBalance: Number(openingBalance) || 0,
       openingBalanceType,
       openingCrateBalance: Number(openingCrateBalance) || 0,
@@ -103,7 +119,15 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
       createdAt: new Date().toISOString(),
     };
 
-    db.saveCustomer(newCustomer);
+    setIsSubmitting(true);
+    try {
+      db.saveCustomer(newCustomer);
+    } catch (err: any) {
+      setIsSubmitting(false);
+      setAccountNo1Error(err?.message || DUPLICATE_ACCOUNT_NO_1_ERROR);
+      return;
+    }
+    setIsSubmitting(false);
     onCustomerCreated(newCustomer);
     onClose();
 
@@ -121,6 +145,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     setAddress('');
     setCity('');
     setAadhaarNo('');
+    setAccountNo1('');
+    setAccountNo1Error('');
     setOpeningBalance(0);
     setOpeningCrateBalance(0);
     setNotes('');
@@ -294,6 +320,32 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
               onChange={(e) => setAadhaarNo(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Account No.
+            </label>
+            <input
+              type="text"
+              placeholder="Optional unique account number"
+              value={accountNo1}
+              onChange={(e) => {
+                setAccountNo1(e.target.value);
+                if (accountNo1Error) setAccountNo1Error('');
+              }}
+              aria-invalid={Boolean(accountNo1Error)}
+              className={`w-full rounded-lg border px-3 py-2 text-sm text-slate-900 outline-none focus:ring-1 dark:bg-slate-800 dark:text-white ${
+                accountNo1Error
+                  ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
+                  : 'border-slate-300 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700'
+              }`}
+            />
+            {accountNo1Error && (
+              <p role="alert" className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {accountNo1Error}
+              </p>
+            )}
           </div>
 
           <div>

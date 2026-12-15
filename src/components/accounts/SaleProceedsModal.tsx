@@ -46,7 +46,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
 }) => {
   const fruits = db.getFruits();
   const vendors = db.getVendors();
-  const customers = db.getCustomers();
+  const customers = db.getActiveCustomers();
   const crateTypes = db.getCrateTypes();
 
   const [date, setDate] = useState(getTodayIso());
@@ -59,7 +59,9 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   const selectedVendor = vendors.find((v) => v.id === vendorId);
-  const selectedCustomer = customers.find((c) => c.id === customerId);
+  const selectedCustomer =
+    customers.find((c) => c.id === customerId) ||
+    (customerId ? db.getCustomerById(customerId) : undefined);
 
   // Multi-item rows support
   const [items, setItems] = useState<FormSaleProceedItem[]>([]);
@@ -490,7 +492,9 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         : `Sale Proceeds No. ${formatSequence(seq, 3)}`;
 
       const selectedVendor = vendors.find((v) => v.id === vendorId);
-      const selectedCustomer = customers.find((c) => c.id === customerId);
+      const selectedCustomer =
+        customers.find((c) => c.id === customerId) ||
+        (customerId ? db.getCustomerById(customerId) : undefined);
 
       const saleItems: SaleProceedsItem[] = validItems.map((it, idx) => {
         const itemWeight = it.weight === '' ? 0 : Number(it.weight) || 0;
@@ -756,7 +760,9 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
               {/* Selected Customer Details Card */}
               {customerId && (
                 (() => {
-                  const cust = customers.find((c) => c.id === customerId);
+                  const cust =
+                    customers.find((c) => c.id === customerId) ||
+                    (customerId ? db.getCustomerById(customerId) : undefined);
                   const spLedger = cust ? getSaleProceedsLedger({ customerId: cust.id }) : null;
                   return (
                     <div className="erp-dark-card mt-2 rounded-lg border border-emerald-100 bg-emerald-50/60 p-3 dark:border-emerald-800/60">

@@ -25,6 +25,7 @@ import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
 import { getCustomerPrintContactLines, formatCustomerContactsInline } from '../../utils/customerContactUtils';
+import { sortTransactionsNewestFirst } from '../../utils/transactionSort';
 
 interface BillHistoryViewProps {
   onCreateNewBill: () => void;
@@ -36,6 +37,7 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
   onEditBill,
 }) => {
   const [bills, setBills] = useState<Bill[]>(db.getBills());
+  const sortedBills = React.useMemo(() => sortTransactionsNewestFirst(bills), [bills]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedBillForPreview, setSelectedBillForPreview] = useState<Bill | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -85,9 +87,9 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
   const q = searchTerm.trim().toLowerCase();
 
   const filteredBills = React.useMemo(() => {
-    if (!q) return bills;
+    if (!q) return sortedBills;
 
-    const scored = bills
+    const scored = sortedBills
       .map((b) => {
         const billNoLower = b.billNo.toLowerCase();
         const custLower = (b.customerName || '').toLowerCase();
@@ -105,11 +107,11 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
 
         return null;
       })
-      .filter((entry): entry is { bill: typeof bills[0]; score: number } => entry !== null);
+      .filter((entry): entry is { bill: typeof sortedBills[0]; score: number } => entry !== null);
 
     scored.sort((a, b) => a.score - b.score);
     return scored.map((s) => s.bill);
-  }, [bills, q]);
+  }, [sortedBills, q]);
 
   return (
     <div className="space-y-6">
@@ -362,18 +364,21 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                 <div className={`flex justify-between items-start ${pageSize === 'b7' ? 'text-[8.5px] mb-0.5 pt-0.5' : pageSize === 'b6' ? 'text-xs mb-1 pt-0.5' : 'text-xs mb-2 pt-1'} font-medium`}>
                   {/* Left Side: M/s. Customer Name & Inline Contact */}
                   <div className="max-w-[65%]">
-                    <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9px] sm:text-[10px]' : pageSize === 'b6' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
+                    <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : pageSize === 'b6' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                       <span className="font-bold text-slate-500 print:text-black mr-1">M/s.</span>
                       {selectedBillForPreview.customerName}
                     </div>
                     {(() => {
                       const cust = selectedBillForPreview.customerId ? db.getCustomerById(selectedBillForPreview.customerId) : undefined;
                       const contactText = cust ? formatCustomerContactsInline(cust) : (selectedBillForPreview.customerMobile ? `Contact: ${selectedBillForPreview.customerMobile}` : '');
-                      if (!contactText) return null;
                       return (
-                        <div className={`${pageSize === 'b7' ? 'text-[7.5px] print:text-[8.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
-                          {contactText}
-                        </div>
+                        <>
+                          {contactText && (
+                            <div className={`${pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
+                              {contactText}
+                            </div>
+                          )}
+                        </>
                       );
                     })()}
                     {selectedBillForPreview.challanNumber && (
@@ -562,7 +567,7 @@ export const BillHistoryView: React.FC<BillHistoryViewProps> = ({
                   <div className={`${pageSize === 'b7' || pageSize === 'b6' ? 'mt-1 pt-0.5' : 'mt-2 pt-1'} text-slate-950 dark:text-slate-950 print:text-black`}>
                     <BillWordsAndTermsBlock amount={selectedBillForPreview.totalAmount} pageSize={pageSize} />
 
-                    <div className={`${pageSize === 'b7' ? 'mt-1 text-[7.5px] print:text-[8.5px]' : pageSize === 'b6' ? 'mt-1 text-[9.5px] print:text-[10.5px]' : 'mt-1.5 text-xs print:text-[12.5px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
+                    <div className={`${pageSize === 'b7' ? 'mt-1 text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'mt-1 text-[9.5px] print:text-[10.5px]' : 'mt-1.5 text-xs print:text-[12.5px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
                       <div>{formatCompanySignature(selectedBillForPreview.companyProfileSnapshot)}</div>
                     </div>
                   </div>

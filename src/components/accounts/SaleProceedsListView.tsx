@@ -20,6 +20,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { AdminPasswordModal } from '../common/AdminPasswordModal';
+import { sortTransactionsNewestFirst } from '../../utils/transactionSort';
 
 interface SaleProceedsListViewProps {
   onNavigateToCreateBill?: (proceeds: SaleProceeds) => void;
@@ -31,8 +32,9 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
   onNavigateToCustomerLedger,
 }) => {
   const [sales, setSales] = useState<SaleProceeds[]>(db.getSaleProceeds());
+  const sortedSales = React.useMemo(() => sortTransactionsNewestFirst(sales), [sales]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(sales[0]?.id || null);
+  const [expandedId, setExpandedId] = useState<string | null>(() => sortedSales[0]?.id || null);
 
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -45,6 +47,10 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
   const refreshList = () => {
     setSales(db.getSaleProceeds());
   };
+
+  React.useEffect(() => {
+    return db.subscribe(refreshList);
+  }, []);
 
   const handleEdit = (item: SaleProceeds, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -77,10 +83,10 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
   };
 
   const filteredSales = React.useMemo(() => {
-    if (!searchTerm.trim()) return sales;
+    if (!searchTerm.trim()) return sortedSales;
     const q = searchTerm.trim().toLowerCase();
 
-    const matches = sales.filter((s) => {
+    const matches = sortedSales.filter((s) => {
       const noMatch = s.proceedsNo.toLowerCase().includes(q);
       const fruitMatch = s.items?.some((it) => it.fruitName.toLowerCase().includes(q));
       const billMatch = s.billNumber?.toLowerCase().includes(q);
@@ -112,9 +118,9 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
       if (aFruitStarts && !bFruitStarts) return -1;
       if (!aFruitStarts && bFruitStarts) return 1;
 
-      return b.date.localeCompare(a.date);
+      return 0;
     });
-  }, [sales, searchTerm]);
+  }, [sortedSales, searchTerm]);
 
   return (
     <div className="space-y-6">

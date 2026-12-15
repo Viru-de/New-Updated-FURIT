@@ -171,22 +171,22 @@ function run() {
         spDet.includes('Royal Gala Apple') &&
         spDet.includes('10 Crate') &&
         spDet.includes('200kg') &&
-        spDet.includes('@ 120') &&
+        spDet.includes('/ 120') &&
         spDet.includes('= 24000') &&
         spDet.includes('Green Grapes') &&
         spDet.includes('5 Box') &&
         spDet.includes('50kg') &&
-        spDet.includes('@ 80') &&
+        spDet.includes('/ 80') &&
         spDet.includes('= 4000'),
-      'Detailed Print item breakdown matches Customer Ledger sp-detail-line format'
+      'Detailed Print item breakdown matches Customer Ledger sp-detail-line format with / separator'
     );
 
     check(
       spDet.includes('8 Peti') &&
         spDet.includes('160kg') &&
-        spDet.includes('@ 250') &&
+        spDet.includes('/ 250') &&
         spDet.includes('= 2000'),
-      'Detailed Print fallback single-item line matches Customer Ledger format including = amount'
+      'Detailed Print fallback single-item line matches Customer Ledger format with / separator and = amount'
     );
 
     check(

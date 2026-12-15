@@ -11,6 +11,7 @@ interface PrintBusinessHeaderProps {
   enlargeContactAndAddressOnB7?: boolean;
   boldContactAndAddressOnB7?: boolean;
   compactCrateAdjustment?: boolean;
+  ledgerHeaderReadableSize?: boolean;
 }
 
 /**
@@ -34,6 +35,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
   enlargeContactAndAddressOnB7 = false,
   boldContactAndAddressOnB7 = false,
   compactCrateAdjustment = false,
+  ledgerHeaderReadableSize = false,
 }) => {
   if (!profile) return null;
 
@@ -69,7 +71,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
 
   const shortClass = isCompactCrateAdj
     ? paperSize === 'b7'
-      ? 'text-[9.5px] print:text-[9.5px] tracking-[0.08em]'
+      ? 'text-[11px] print:text-[11px] tracking-[0.08em]'
       : paperSize === 'b6'
       ? 'text-[11px] print:text-[11px] tracking-[0.10em]'
       : paperSize === 'a4'
@@ -80,7 +82,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
     : !isBill
     ? 'text-[13px] sm:text-[14px] print:text-[13.5px] tracking-[0.18em]'
     : isB7
-    ? 'text-[9.5px] print:text-[9.5px] tracking-[0.08em]'
+    ? 'text-[11px] print:text-[11px] tracking-[0.08em]'
     : isB6
     ? 'text-[14px] print:text-[14.5px] tracking-[0.12em]'
     : isA5Bill
@@ -91,7 +93,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
 
   const englishClass = isCompactCrateAdj
     ? paperSize === 'b7'
-      ? 'text-[9.5px] print:text-[9.5px]'
+      ? 'text-[11.5px] print:text-[11.5px]'
       : paperSize === 'b6'
       ? 'text-[11.5px] print:text-[11.5px]'
       : paperSize === 'a4'
@@ -100,7 +102,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
     : !isBill
     ? 'text-[19px] sm:text-[21px] print:text-[20px]'
     : isB7
-    ? 'text-[9.5px] print:text-[9.5px]'
+    ? 'text-[11.5px] print:text-[11.5px]'
     : isB6
     ? 'text-[13.5px] print:text-[14px]'
     : isA5Bill
@@ -111,7 +113,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
 
   const hindiClass = isCompactCrateAdj
     ? paperSize === 'b7'
-      ? 'text-[7.5px] print:text-[8px]'
+      ? 'text-[9.5px] print:text-[10px]'
       : paperSize === 'b6'
       ? 'text-[9px] print:text-[9px]'
       : paperSize === 'a4'
@@ -120,7 +122,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
     : !isBill
     ? 'text-[14.5px] sm:text-[16px] print:text-[15.5px]'
     : isB7
-    ? 'text-[7.5px] print:text-[8px]'
+    ? 'text-[9.5px] print:text-[10px]'
     : isB6
     ? 'text-[11px] print:text-[11.5px]'
     : isA5Bill
@@ -131,16 +133,18 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
 
   const addressClass = isCompactCrateAdj
     ? paperSize === 'b7'
-      ? 'text-[6.5px] print:text-[6.5px] leading-[1.15] font-semibold text-black'
+      ? 'text-[8px] print:text-[8.5px] leading-[1.2] font-semibold text-black'
       : paperSize === 'b6'
       ? 'text-[7.5px] print:text-[7.5px] leading-tight font-semibold text-black'
       : paperSize === 'a4'
       ? 'text-[9.5px] print:text-[9.5px] leading-tight font-semibold text-black'
       : 'text-[8.5px] print:text-[8.5px] leading-tight font-semibold text-black'
     : !isBill
-    ? 'text-[11px] sm:text-[12px] print:text-[11.5px]'
+    ? ledgerHeaderReadableSize
+      ? 'text-[12.5px] sm:text-[13.5px] print:text-[13.5px]'
+      : 'text-[11px] sm:text-[12px] print:text-[11.5px]'
     : isB7
-    ? 'text-[6.5px] print:text-[6.5px] leading-[1.15] font-semibold text-black'
+    ? 'text-[8px] print:text-[8.5px] leading-[1.2] font-semibold text-black'
     : isB6
     ? 'text-[9px] print:text-[9.5px]'
     : isA5Bill
@@ -151,16 +155,18 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
 
   const contactClass = isCompactCrateAdj
     ? paperSize === 'b7'
-      ? 'text-[6px] print:text-[6px] leading-[1.15] tracking-tight font-semibold text-black'
+      ? 'text-[7.5px] print:text-[8px] leading-[1.2] tracking-tight font-semibold text-black'
       : paperSize === 'b6'
       ? 'text-[7px] print:text-[7px] leading-tight font-semibold text-black'
       : paperSize === 'a4'
       ? 'text-[9px] print:text-[9px] leading-tight font-semibold text-black'
       : 'text-[8px] print:text-[8px] leading-tight font-semibold text-black'
     : !isBill
-    ? 'text-[10.5px] sm:text-[11.5px] print:text-[11px] font-semibold text-black'
+    ? ledgerHeaderReadableSize
+      ? 'text-[12px] sm:text-[13px] print:text-[13px] font-semibold text-black'
+      : 'text-[10.5px] sm:text-[11.5px] print:text-[11px] font-semibold text-black'
     : isB7
-    ? 'text-[6px] print:text-[6px] leading-[1.15] tracking-tight font-semibold text-black'
+    ? 'text-[7.5px] print:text-[8px] leading-[1.2] tracking-tight font-semibold text-black'
     : isB6
     ? 'text-[8.5px] print:text-[9px] font-medium text-slate-800 dark:text-slate-800 print:text-black'
     : isA5Bill
@@ -191,7 +197,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
         {showShortLabel && (
           <div
             className={`print-business-short-name font-black text-slate-950 dark:text-slate-950 uppercase print:text-black break-words overflow-visible m-0 px-0 pb-0 ${
-              isCompactHeader ? 'leading-[1.12] pt-0' : 'leading-[1.22] pt-[2px]'
+              isCompactHeader ? 'leading-[1.14] pt-0' : 'leading-[1.22] pt-[2px]'
             } ${shortClass}`}
           >
             {shortLabel}
@@ -201,7 +207,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
         {englishName && (
           <h1
             className={`font-black tracking-wide text-slate-950 dark:text-slate-950 print:text-black m-0 p-0 break-words ${
-              isCompactHeader ? 'leading-[1.08] mt-0' : `leading-[1.12] ${showShortLabel ? 'mt-0.5' : 'mt-0'}`
+              isCompactHeader ? 'leading-[1.12] mt-0' : `leading-[1.12] ${showShortLabel ? 'mt-0.5' : 'mt-0'}`
             } ${englishClass}`}
           >
             {englishName}
@@ -211,7 +217,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
         {hindiName && (
           <div
             className={`font-bold tracking-wide font-devanagari text-slate-900 dark:text-slate-900 print:text-black m-0 p-0 break-words ${
-              isCompactHeader ? 'leading-[1.1] mt-0' : 'leading-tight mt-0.5'
+              isCompactHeader ? 'leading-[1.15] mt-0' : 'leading-tight mt-0.5'
             } ${hindiClass}`}
           >
             {hindiName}
@@ -220,8 +226,8 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
 
         {addressLine && (
           <div
-            className={`${addressBaseToneClass} break-words m-0 p-0 ${
-              isCompactHeader ? 'leading-[1.15] mt-0' : 'leading-snug mt-0.5'
+            className={`print-business-header-address ${addressBaseToneClass} break-words m-0 p-0 ${
+              isCompactHeader ? 'leading-[1.18] mt-0' : 'leading-snug mt-0.5'
             } ${addressClass}`.trim()}
           >
             {addressLine}
@@ -231,7 +237,13 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
         <CompanyContactsHeader
           profile={profile}
           align="center"
-          className={isCompactHeader ? 'mt-0 w-full gap-x-1 gap-y-0 leading-[1.15]' : 'mt-0.5 w-full'}
+          className={
+            isCompactHeader
+              ? 'mt-0 w-full gap-x-1 gap-y-0 leading-[1.18]'
+              : ledgerHeaderReadableSize
+              ? 'mt-0.5 w-full gap-x-2 text-[12px] sm:text-[13px] print:text-[13px]'
+              : 'mt-0.5 w-full'
+          }
           itemClassName={contactClass}
         />
       </div>

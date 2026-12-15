@@ -32,14 +32,16 @@ export const CreditSaleModal: React.FC<CreditSaleModalProps> = ({
   preselectedCustomerId,
   onSaveAndPrint,
 }) => {
-  const customers = db.getCustomers();
+  const customers = db.getActiveCustomers();
   const fruitsCatalog = db.getFruits();
   const fruits = fruitsCatalog;
   const crateTypes = db.getCrateTypes();
 
   // Basic info
   const [customerId, setCustomerId] = useState('');
-  const selectedCustomer = customers.find((c) => c.id === customerId);
+  const selectedCustomer =
+    customers.find((c) => c.id === customerId) ||
+    (customerId ? db.getCustomerById(customerId) : undefined);
   const [date, setDate] = useState(getTodayIso());
   const [notes, setNotes] = useState('');
 

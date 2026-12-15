@@ -241,7 +241,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   </span>
                   <div
                     className={`font-black text-black uppercase leading-snug ${
-                      pageSize === 'b7' ? 'text-[11px]' : pageSize === 'b6' ? 'text-xs' : 'text-sm print:text-[14.5px]'
+                      pageSize === 'b7' ? 'text-[12px] print:text-[12.5px]' : pageSize === 'b6' ? 'text-xs' : 'text-sm print:text-[14.5px]'
                     }`}
                   >
                     M/s. {customerName}
@@ -249,7 +249,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   {customerAddressLine && (
                     <div
                       className={`${
-                        pageSize === 'b7' ? 'text-[8px]' : 'text-[11px]'
+                        pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
                       } font-semibold text-black leading-snug mt-0.5`}
                     >
                       {customerAddressLine}
@@ -258,7 +258,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                   {customerContactLine && (
                     <div
                       className={`${
-                        pageSize === 'b7' ? 'text-[8px]' : 'text-[11px]'
+                        pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
                       } font-bold text-black leading-snug mt-0.5 tabular-nums`}
                     >
                       Contact: {customerContactLine}
@@ -417,7 +417,7 @@ export const CrateReceiptPrintModal: React.FC<CrateReceiptPrintModalProps> = ({
                 </div>
               )}
               <div className="text-right">
-                <div className={`font-bold uppercase text-black ${pageSize === 'b7' ? 'text-[8.5px]' : 'text-[11px] print:text-[12px]'}`}>
+                <div className={`font-bold uppercase text-black ${pageSize === 'b7' ? 'text-[9.5px] print:text-[10px]' : 'text-[11px] print:text-[12px]'}`}>
                   {formatCompanySignature(currentProfile)}
                 </div>
                 <div className={`${pageSize === 'b7' ? 'text-[8px] mt-2' : 'text-[10px] print:text-[11px] mt-4'} font-semibold text-black`}>

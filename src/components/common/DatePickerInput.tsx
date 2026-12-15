@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Calendar } from 'lucide-react';
 import { formatDate, toIsoDate, getTodayIso } from '../../utils/formatters';
 
@@ -9,6 +9,8 @@ interface DatePickerInputProps {
   required?: boolean;
   className?: string;
   disabled?: boolean;
+  allowEmpty?: boolean;
+  placeholder?: string;
 }
 
 export const DatePickerInput: React.FC<DatePickerInputProps> = ({
@@ -18,22 +20,51 @@ export const DatePickerInput: React.FC<DatePickerInputProps> = ({
   required = false,
   className = '',
   disabled = false,
+  allowEmpty = false,
+  placeholder,
 }) => {
   const hiddenInputRef = useRef<HTMLInputElement>(null);
-  const isoValue = toIsoDate(value) || getTodayIso();
-  const displayValue = formatDate(isoValue);
+  const [draftText, setDraftText] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraftText(null);
+  }, [value]);
+
+  const normalizedIso = value && value.trim() ? toIsoDate(value.trim()) : '';
+  const isoValue = allowEmpty ? normalizedIso : (normalizedIso || getTodayIso());
+  const displayValue = isoValue ? formatDate(isoValue) : '';
+  const inputValue = draftText !== null ? draftText : displayValue;
+  const inputPlaceholder = placeholder || (allowEmpty ? 'All Time' : 'DD-MM-YYYY');
 
   const handleDisplayChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value;
+    if (allowEmpty && text.trim() === '') {
+      setDraftText(null);
+      onChange('');
+      return;
+    }
     // If user enters DD-MM-YYYY format
     if (/^\d{2}-\d{2}-\d{4}$/.test(text)) {
-      onChange(toIsoDate(text));
+      const parsedIso = toIsoDate(text);
+      if (parsedIso) {
+        setDraftText(null);
+        onChange(parsedIso);
+        return;
+      }
     }
+    setDraftText(text);
+  };
+
+  const handleBlur = () => {
+    setDraftText(null);
   };
 
   const handleCalendarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setDraftText(null);
     if (e.target.value) {
       onChange(e.target.value);
+    } else if (allowEmpty) {
+      onChange('');
     }
   };
 
@@ -61,9 +92,10 @@ export const DatePickerInput: React.FC<DatePickerInputProps> = ({
       <div className="relative flex items-center">
         <input
           type="text"
-          value={displayValue}
-          placeholder="DD-MM-YYYY"
+          value={inputValue}
+          placeholder={inputPlaceholder}
           onChange={handleDisplayChange}
+          onBlur={handleBlur}
           disabled={disabled}
           className="neu-inset w-full px-3.5 py-2 text-sm font-mono-numbers text-slate-900 dark:text-slate-100 outline-none transition-all focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60"
         />

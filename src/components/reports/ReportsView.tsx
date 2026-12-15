@@ -5,7 +5,7 @@ import {
   getCustomerLedger,
   getSaleProceedsLedger,
 } from '../../services/accounting';
-import { formatCurrency, formatDate, toIsoDate, getTodayIso, formatCompanySignature } from '../../utils/formatters';
+import { formatCurrency, formatDate, toIsoDate, getTodayIso, formatCompanySignature, compareDates } from '../../utils/formatters';
 import { DatePickerInput } from '../common/DatePickerInput';
 import {
   BarChart3,
@@ -34,20 +34,54 @@ import {
 } from '../../utils/excelEngine';
 import { customerHasType } from '../../utils/customerTypeUtils';
 
+const REPORTS_SUMMARY_SWITCH_KEY = 'hkf_reports_customer_summary_on';
+
 interface ReportsViewProps {
   initialTab?: 'dailySales' | 'customerOutstanding' | 'vendorOutstanding' | 'expenses' | 'profit' | 'crates';
   onTabChange?: (tab: 'dailySales' | 'customerOutstanding' | 'vendorOutstanding' | 'expenses' | 'profit' | 'crates') => void;
   onNavigateToCustomerLedger?: (customerId: string) => void;
+  initialShowCustomerSummary?: boolean;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
   initialTab = 'dailySales',
   onTabChange,
   onNavigateToCustomerLedger,
+  initialShowCustomerSummary,
 }) => {
   const [activeTab, setActiveTab] = useState<
     'dailySales' | 'customerOutstanding' | 'vendorOutstanding' | 'expenses' | 'profit' | 'crates'
   >(initialTab);
+
+  const [showCustomerSummary, setShowCustomerSummary] = useState<boolean>(() => {
+    if (typeof initialShowCustomerSummary === 'boolean') {
+      return initialShowCustomerSummary;
+    }
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const stored = sessionStorage.getItem(REPORTS_SUMMARY_SWITCH_KEY);
+        if (stored === 'false') return false;
+        if (stored === 'true') return true;
+      }
+    } catch {
+      // ignore storage availability errors
+    }
+    return true;
+  });
+
+  const handleToggleCustomerSummary = () => {
+    setShowCustomerSummary((prev) => {
+      const next = !prev;
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem(REPORTS_SUMMARY_SWITCH_KEY, String(next));
+        }
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   React.useEffect(() => {
     if (initialTab) {
@@ -96,7 +130,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     creditSales.forEach((c) => datesSet.add(c.date));
     receipts.forEach((r) => datesSet.add(r.date));
 
-    let sortedDates = Array.from(datesSet).sort().reverse();
+    let sortedDates = Array.from(datesSet).sort((a, b) => compareDates(b, a));
 
     if (filterStartDate || filterEndDate) {
       sortedDates = sortedDates.filter((d) => {
@@ -176,7 +210,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       });
     }
 
-    return list.sort((a, b) => b.date.localeCompare(a.date));
+    return list.sort((a, b) => compareDates(b.date, a.date));
   };
 
   // 3. Profit Report
@@ -220,14 +254,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         d.net.toFixed(2),
       ]);
     } else if (activeTab === 'customerOutstanding') {
-      headers = ['Customer', 'Opening (₹)', 'Debit (₹)', 'Credit (₹)', 'Closing Balance (₹)'];
-      rows = creditSaleOutstandings.map((o) => [
-        `"${o.customer.name}"`,
-        o.openingBalance.toFixed(2),
-        o.totalDebit.toFixed(2),
-        o.totalCredit.toFixed(2),
-        o.closingBalance.toFixed(2),
-      ]);
+      if (showCustomerSummary) {
+        headers = ['Customer', 'Opening (₹)', 'Debit (₹)', 'Credit (₹)', 'Closing Balance (₹)'];
+        rows = creditSaleOutstandings.map((o) => [
+          `"${o.customer.name}"`,
+          o.openingBalance.toFixed(2),
+          o.totalDebit.toFixed(2),
+          o.totalCredit.toFixed(2),
+          o.closingBalance.toFixed(2),
+        ]);
+      } else {
+        headers = ['Customer Name'];
+        rows = creditSaleOutstandings.map((o) => [`"${o.customer.name}"`]);
+      }
     } else if (activeTab === 'vendorOutstanding') {
       headers = ['Vendor', 'Opening (₹)', 'Closing Balance (₹)'];
       rows = vendors.map((v) => [
@@ -569,19 +608,56 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Tab 2: Customer Outstanding Report */}
       {activeTab === 'customerOutstanding' && (
         <div className="rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-          <div className="border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-            <h3 className="font-bold text-sm text-slate-900 dark:text-white">Customer Outstanding Balances</h3>
-            <p className="text-xs text-slate-500">Breakdown of customer opening balance, total debits, total credits and closing due</p>
+          <div className="border-b border-slate-200 px-6 py-4 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">Customer Outstanding Balances</h3>
+              <p className="text-xs text-slate-500">
+                {showCustomerSummary
+                  ? 'Breakdown of customer opening balance, total debits, total credits and closing due'
+                  : 'Customer account summary information hidden (showing Customer Name only)'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 no-print shrink-0">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Customer Summary Info
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showCustomerSummary}
+                aria-label="Toggle Customer Account Summary Information"
+                data-testid="account-reports-summary-switch"
+                onClick={handleToggleCustomerSummary}
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                  showCustomerSummary
+                    ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+                    : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
+                    showCustomerSummary ? 'bg-emerald-800/60 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'
+                  }`}
+                >
+                  <span className="h-3 w-3 rounded-full bg-white shadow-xs" />
+                </span>
+                <span>{showCustomerSummary ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
                   <th className="px-5 py-3.5">Customer Name</th>
-                  <th className="px-5 py-3.5 text-right">Opening (₹)</th>
-                  <th className="px-5 py-3.5 text-right">Debit / Sales (₹)</th>
-                  <th className="px-5 py-3.5 text-right">Credit / Receipts (₹)</th>
-                  <th className="px-5 py-3.5 text-right">Closing Outstanding (₹)</th>
+                  {showCustomerSummary && (
+                    <>
+                      <th className="px-5 py-3.5 text-right">Opening (₹)</th>
+                      <th className="px-5 py-3.5 text-right">Debit / Sales (₹)</th>
+                      <th className="px-5 py-3.5 text-right">Credit / Receipts (₹)</th>
+                      <th className="px-5 py-3.5 text-right">Closing Outstanding (₹)</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -607,18 +683,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         )}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-right font-mono-numbers text-xs text-slate-600 dark:text-slate-400">
-                      {formatCurrency(o.openingBalance)}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-mono-numbers text-xs text-rose-600 dark:text-rose-400">
-                      {formatCurrency(o.totalDebit)}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-mono-numbers text-xs text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(o.totalCredit)}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-mono-numbers font-bold text-sm text-slate-900 dark:text-white">
-                      {formatCurrency(o.closingBalance)}
-                    </td>
+                    {showCustomerSummary && (
+                      <>
+                        <td className="px-5 py-3.5 text-right font-mono-numbers text-xs text-slate-600 dark:text-slate-400">
+                          {formatCurrency(o.openingBalance)}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono-numbers text-xs text-rose-600 dark:text-rose-400">
+                          {formatCurrency(o.totalDebit)}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono-numbers text-xs text-emerald-600 dark:text-emerald-400">
+                          {formatCurrency(o.totalCredit)}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono-numbers font-bold text-sm text-slate-900 dark:text-white">
+                          {formatCurrency(o.closingBalance)}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>

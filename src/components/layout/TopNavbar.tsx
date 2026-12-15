@@ -165,10 +165,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   return (
     <>
       <header className="sticky top-0 z-40 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-2xs no-print">
-        {/* ROW 1: Brand & Top Utilities Header */}
-        <div className="flex h-14 items-center justify-between px-4 sm:px-6 lg:px-8 border-b border-slate-100 dark:border-slate-800">
+        {/* ROW 1: Brand, Centered Search & Top Utilities Header */}
+        <div className="flex lg:grid lg:grid-cols-[1fr_auto_1fr] min-h-[64px] py-1.5 items-center justify-between lg:gap-3 px-4 sm:px-6 lg:px-6 xl:px-8 border-b border-slate-100 dark:border-slate-800">
           {/* Left: Mobile hamburger & Brand */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-start gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -181,15 +181,15 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             <button
               type="button"
               onClick={() => handleSelectPage('dashboard')}
-              className="flex items-center gap-2.5 sm:gap-3 text-left group transition-transform active:scale-98"
+              className="flex items-center gap-2.5 sm:gap-3 text-left group transition-transform active:scale-98 min-w-0"
             >
               <img
                 src={navbarLogo}
                 alt="HariKripa Fruit Company"
                 className="h-10 sm:h-11 w-10 sm:w-11 object-contain select-none shrink-0"
               />
-              <div className="hidden sm:flex flex-col justify-center">
-                <span className="font-black text-xs sm:text-sm tracking-wider text-red-950 dark:text-amber-100 uppercase leading-tight">
+              <div className="hidden sm:flex flex-col justify-center min-w-0">
+                <span className="font-black text-xs sm:text-sm tracking-wider text-red-950 dark:text-amber-100 uppercase leading-tight truncate">
                   HariKripa Fruit Company
                 </span>
                 <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 tracking-wide mt-0.5">
@@ -199,21 +199,24 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             </button>
           </div>
 
-          {/* Right: Search, Notifications, Profile, Logout */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Quick Search */}
+          {/* Center (Desktop): Quick Search */}
+          <div className="hidden lg:flex items-center justify-center">
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="neu-inset-sm flex items-center gap-2 px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900 transition-all cursor-pointer"
+              className="neu-inset-sm inline-flex items-center justify-center gap-3 h-11 min-h-[44px] w-[220px] xl:w-[280px] px-5 py-2.5 text-[13px] sm:text-sm text-slate-600 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white transition-all cursor-pointer shrink-0"
               title="Search ERP (Ctrl+K)"
             >
-              <Search className="h-3.5 w-3.5 text-slate-400" />
-              <span className="hidden md:inline font-medium">Search...</span>
-              <kbd className="hidden md:inline rounded bg-white/70 px-1.5 py-0.5 text-[10px] font-mono text-slate-500 shadow-2xs">
+              <Search className="h-4 w-4 text-slate-400 shrink-0" />
+              <span className="font-medium">Search...</span>
+              <kbd className="rounded bg-white/70 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-300 shadow-2xs">
                 /
               </kbd>
             </button>
+          </div>
+
+          {/* Right: Notifications, Profile, Logout */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 xl:gap-3 min-w-0">
 
             {/* Dark Mode / Light Mode Toggle Button */}
             <button
@@ -420,6 +423,22 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
+        </div>
+
+        {/* Center (Mobile & Tablet): Quick Search */}
+        <div className="flex lg:hidden items-center justify-center px-4 sm:px-6 py-2 bg-slate-50/70 dark:bg-slate-900/80">
+          <button
+            type="button"
+            onClick={() => setIsSearchOpen(true)}
+            className="neu-inset-sm inline-flex items-center justify-center gap-2.5 h-11 min-h-[44px] w-full max-w-xs sm:max-w-sm px-5 py-2.5 text-[13px] text-slate-600 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white transition-all cursor-pointer"
+            title="Search ERP (Ctrl+K)"
+          >
+            <Search className="h-4 w-4 text-slate-400 shrink-0" />
+            <span className="font-medium">Search...</span>
+            <kbd className="hidden sm:inline rounded bg-white/70 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-300 shadow-2xs">
+              /
+            </kbd>
+          </button>
         </div>
 
         {/* ROW 2: Desktop Horizontal Navigation Bar */}

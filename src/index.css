@@ -952,8 +952,8 @@ input.no-spinners {
 [data-paper-size="b7"] .print-business-header--bill .print-business-short-name,
 [data-pdf-export="true"][data-paper-size="b7"] .print-business-header--bill .print-business-short-name,
 [data-pdf-export="true"] [data-paper-size="b7"] .print-business-header--bill .print-business-short-name {
-  font-size: 9.5px !important;
-  line-height: 1.12 !important;
+  font-size: 11px !important;
+  line-height: 1.14 !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
 }
@@ -961,16 +961,22 @@ input.no-spinners {
 [data-paper-size="b7"] .print-business-header--bill h1,
 [data-pdf-export="true"][data-paper-size="b7"] .print-business-header--bill h1,
 [data-pdf-export="true"] [data-paper-size="b7"] .print-business-header--bill h1 {
-  font-size: 9.5px !important;
-  line-height: 1.08 !important;
+  font-size: 11.5px !important;
+  line-height: 1.12 !important;
 }
 
+#crate-adjustment-print-area .print-business-header--crate-adj-compact,
+[data-pdf-export="true"]#crate-adjustment-print-area .print-business-header--crate-adj-compact {
+  padding-top: 2px !important;
+  overflow: visible !important;
+}
 #crate-adjustment-print-area .print-business-header--crate-adj-compact .print-business-short-name,
 [data-pdf-export="true"]#crate-adjustment-print-area .print-business-header--crate-adj-compact .print-business-short-name {
   font-size: 12.5px !important;
-  line-height: 1.12 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
+  line-height: 1.28 !important;
+  padding-top: 3px !important;
+  padding-bottom: 1px !important;
+  overflow: visible !important;
 }
 #crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name,
 [data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name {
@@ -982,7 +988,15 @@ input.no-spinners {
 }
 #crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name,
 [data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name {
-  font-size: 9.5px !important;
+  font-size: 11px !important;
+  line-height: 1.28 !important;
+  padding-top: 3px !important;
+  padding-bottom: 1px !important;
+  overflow: visible !important;
+}
+#crate-receipt-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name,
+[data-pdf-export="true"]#crate-receipt-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name {
+  font-size: 11px !important;
 }
 
 /* Preserve exact line breaks for Terms & Conditions across preview and PDF exports */
@@ -1418,6 +1432,18 @@ input.no-spinners {
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-short-name,
 [data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-short-name,
 [data-pdf-export="true"]#crate-statement-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-short-name { font-size: 14px !important; }
+[data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-address,
+[data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-address,
+[data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-address,
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-address { font-size: 9.5px !important; line-height: 1.25 !important; }
+[data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts,
+[data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts span,
+[data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts,
+[data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts span,
+[data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts,
+[data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts span,
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts,
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts span { font-size: 9px !important; line-height: 1.25 !important; }
 
 /* Customer Crate Statement Modern PDF Export Styles */
 [data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print,
@@ -1651,9 +1677,10 @@ input.no-spinners {
 }
 [data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-business-header {
   border-bottom: 1.5px solid #000000 !important;
-  padding-top: 0 !important;
+  padding-top: 4px !important;
   padding-bottom: 6px !important;
   margin-bottom: 8px !important;
+  overflow: visible !important;
 }
 [data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-title-band {
   background-color: #f1f5f9 !important;
@@ -1696,6 +1723,11 @@ input.no-spinners {
   vertical-align: middle !important;
 }
 [data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+[data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody tr.crate-adj-total-balance-row td {
+  background-color: #f8fafc !important;
+  border-top: 1.5px solid #000000 !important;
   border-bottom: none !important;
 }
 [data-pdf-export="true"]#crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody td:last-child {
@@ -2206,13 +2238,11 @@ input.no-spinners {
   #mandi-print-area,
   #receipt-print-area,
   #crate-receipt-print-area,
-  #crate-adjustment-print-area,
   #mandi-print-area.bill-outer-frame,
   #erp-isolated-print-mount #mandi-print-area.bill-outer-frame,
   #erp-isolated-print-mount #mandi-print-area,
   #erp-isolated-print-mount #receipt-print-area,
-  #erp-isolated-print-mount #crate-receipt-print-area,
-  #erp-isolated-print-mount #crate-adjustment-print-area {
+  #erp-isolated-print-mount #crate-receipt-print-area {
     border: none !important;
     margin-top: 0 !important;
     padding: 1mm 2mm 1mm 2mm !important;
@@ -2221,11 +2251,9 @@ input.no-spinners {
   #mandi-print-area[data-paper-size="b7"],
   #receipt-print-area[data-paper-size="b7"],
   #crate-receipt-print-area[data-paper-size="b7"],
-  #crate-adjustment-print-area[data-paper-size="b7"],
   #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"],
   #erp-isolated-print-mount #receipt-print-area[data-paper-size="b7"],
-  #erp-isolated-print-mount #crate-receipt-print-area[data-paper-size="b7"],
-  #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="b7"] {
+  #erp-isolated-print-mount #crate-receipt-print-area[data-paper-size="b7"] {
     padding: 0.5mm 1mm 0.5mm 1mm !important;
   }
 
@@ -2265,11 +2293,9 @@ input.no-spinners {
   #mandi-print-area[data-paper-size="b6"],
   #receipt-print-area[data-paper-size="b6"],
   #crate-receipt-print-area[data-paper-size="b6"],
-  #crate-adjustment-print-area[data-paper-size="b6"],
   #erp-isolated-print-mount #mandi-print-area[data-paper-size="b6"],
   #erp-isolated-print-mount #receipt-print-area[data-paper-size="b6"],
-  #erp-isolated-print-mount #crate-receipt-print-area[data-paper-size="b6"],
-  #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="b6"] {
+  #erp-isolated-print-mount #crate-receipt-print-area[data-paper-size="b6"] {
     padding: 0.5mm 1.5mm 1mm 1.5mm !important;
   }
 
@@ -3395,15 +3421,15 @@ input.no-spinners {
   /* Compact company header sizing strictly for B7 Bills in browser print */
   [data-paper-size="b7"] .print-business-header--bill .print-business-short-name,
   #erp-isolated-print-mount [data-paper-size="b7"] .print-business-header--bill .print-business-short-name {
-    font-size: 9.5px !important;
-    line-height: 1.12 !important;
+    font-size: 11px !important;
+    line-height: 1.14 !important;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
   }
   [data-paper-size="b7"] .print-business-header--bill h1,
   #erp-isolated-print-mount [data-paper-size="b7"] .print-business-header--bill h1 {
-    font-size: 9.5px !important;
-    line-height: 1.08 !important;
+    font-size: 11.5px !important;
+    line-height: 1.12 !important;
   }
   .bill-terms-line,
   #erp-isolated-print-mount .bill-terms-line {
@@ -3813,6 +3839,9 @@ input.no-spinners {
   #erp-isolated-print-mount [data-paper-size="b7"] .sp-ledger-account-heading { font-size: 10.5px !important; }
   #erp-isolated-print-mount [data-paper-size="b7"] .sp-ledger-date-range { font-size: 8.5px !important; }
   #erp-isolated-print-mount [data-paper-size="b7"] .print-business-header--ledger-centered .print-business-short-name { font-size: 14px !important; }
+  #erp-isolated-print-mount [data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-address { font-size: 9.5px !important; line-height: 1.25 !important; }
+  #erp-isolated-print-mount [data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts,
+  #erp-isolated-print-mount [data-paper-size="b7"] .print-business-header--ledger-centered .print-business-header-contacts span { font-size: 9px !important; line-height: 1.25 !important; }
   #erp-isolated-print-mount [data-paper-size="b7"] .sp-page-footer { font-size: 8px !important; }
 
   /* =========================================================================
@@ -4210,23 +4239,46 @@ input.no-spinners {
     border-radius: 0 !important;
     background-color: #ffffff !important;
     background: #ffffff !important;
+    margin: 0 auto !important;
+    padding: 3mm 3mm 2.5mm 3mm !important;
+    overflow: visible !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print[data-paper-size="b7"],
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print[data-paper-size="b7"] {
+    width: 100% !important;
+    max-width: 105mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 2.5mm 2.5mm 2mm 2.5mm !important;
+    overflow: visible !important;
   }
 
   #crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-business-header,
   #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print .crate-adj-business-header {
     border-bottom: 1.5px solid #000000 !important;
-    padding-top: 0 !important;
+    padding-top: 2px !important;
     padding-bottom: 4px !important;
-    margin-bottom: 6px !important;
+    margin-bottom: 5px !important;
     background: transparent !important;
+    overflow: visible !important;
+  }
+
+  #crate-adjustment-print-area .print-business-header--crate-adj-compact,
+  #erp-isolated-print-mount #crate-adjustment-print-area .print-business-header--crate-adj-compact {
+    padding-top: 2px !important;
+    margin-top: 0 !important;
+    overflow: visible !important;
   }
 
   #crate-adjustment-print-area .print-business-header--crate-adj-compact .print-business-short-name,
   #erp-isolated-print-mount #crate-adjustment-print-area .print-business-header--crate-adj-compact .print-business-short-name {
     font-size: 12.5px !important;
-    line-height: 1.12 !important;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
+    line-height: 1.28 !important;
+    padding-top: 3px !important;
+    padding-bottom: 1px !important;
+    overflow: visible !important;
   }
   #crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name,
   #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name {
@@ -4238,7 +4290,15 @@ input.no-spinners {
   }
   #crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name,
   #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name {
-    font-size: 9.5px !important;
+    font-size: 11px !important;
+    line-height: 1.28 !important;
+    padding-top: 3px !important;
+    padding-bottom: 1px !important;
+    overflow: visible !important;
+  }
+  #crate-receipt-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name,
+  #erp-isolated-print-mount #crate-receipt-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name {
+    font-size: 11px !important;
   }
 
   #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-title-band,
@@ -4329,6 +4389,16 @@ input.no-spinners {
     border-bottom: none !important;
   }
 
+  #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody tr.crate-adj-total-balance-row td,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody tr.crate-adj-total-balance-row td {
+    background-color: #f8fafc !important;
+    background: #f8fafc !important;
+    border-top: 1.5px solid #000000 !important;
+    border-bottom: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody td:last-child,
   #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print table.crate-adj-table tbody td:last-child {
     border-right: none !important;
@@ -4414,11 +4484,20 @@ input.no-spinners {
   }
 
   #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-signatory-row,
-  #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-signatory-row *,
+  #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-signatory-row *:not(.crate-adj-signature-line),
   #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-signatory-row,
-  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-signatory-row * {
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-signatory-row *:not(.crate-adj-signature-line) {
     background: transparent !important;
     border: none !important;
+  }
+
+  #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-signatory-row .crate-adj-signature-line,
+  #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print .crate-stmt-signatory-row .crate-adj-signature-line {
+    background: transparent !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid #000000 !important;
   }
 
   #erp-isolated-print-mount #crate-adjustment-print-area.crate-adjustment-modern-print[data-paper-size="b7"] .crate-stmt-info-grid,

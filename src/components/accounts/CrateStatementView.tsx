@@ -18,6 +18,7 @@ import { CrateAdjustmentPrintModal } from '../print/CrateAdjustmentPrintModal';
 import { CrateLedgerEntryPrintModal } from '../print/CrateLedgerEntryPrintModal';
 import { CreditSaleModal } from './CreditSaleModal';
 import { CashSaleModal } from './CashSaleModal';
+import { sortLedgerEntriesNewestFirst, sortTransactionsNewestFirst } from '../../utils/transactionSort';
 
 export interface CrateSizeBreakdownRow {
   sizeKey: string;
@@ -181,7 +182,7 @@ interface CrateStatementViewProps {
 export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   initialCustomerId,
 }) => {
-  const customers = db.getCustomers();
+  const customers = db.getActiveCustomers();
   const crateTypes = db.getCrateTypes();
   const profiles = db.getCompanyProfiles();
   const defaultProfile = db.getDefaultProfile() || profiles[0];
@@ -220,6 +221,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   const [printingCrateTx, setPrintingCrateTx] = useState<{
     tx: CrateTransaction;
     entry?: CrateLedgerEntry;
+    replacedTransactionId?: string;
   } | null>(null);
   const [printingLedgerEntry, setPrintingLedgerEntry] = useState<CrateLedgerEntry | null>(null);
   const [editingCrateTx, setEditingCrateTx] = useState<CrateTransaction | null>(null);
@@ -227,7 +229,10 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   const [editingCashSale, setEditingCashSale] = useState<CashSale | null>(null);
   const [selectedModalTxId, setSelectedModalTxId] = useState<string>('');
 
-  const activeCustomer = customers.find((c) => c.id === selectedCustomerId) || customers[0];
+  const activeCustomer =
+    customers.find((c) => c.id === selectedCustomerId) ||
+    (selectedCustomerId ? db.getCustomerById(selectedCustomerId) : undefined) ||
+    customers[0];
 
   const manualCrateTransactions = selectedCustomerId
     ? db
@@ -239,11 +244,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
         )
     : [];
 
-  const sortedManualCrateTxs = [...manualCrateTransactions].sort(
-    (a, b) =>
-      (b.date || '').localeCompare(a.date || '') ||
-      (b.createdAt || '').localeCompare(a.createdAt || '')
-  );
+  const sortedManualCrateTxs = sortTransactionsNewestFirst(manualCrateTransactions);
 
   const manualCrateTxById = new Map<string, CrateTransaction>(
     manualCrateTransactions.map((tx) => [tx.id, tx] as [string, CrateTransaction])
@@ -285,6 +286,11 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
         endDate: filterEndDate ? toIsoDate(filterEndDate) : undefined,
       })
     : { customer: undefined, entries: [], closingCrates: 0, crateWeightKg: 20, closingTotalKg: 0, typeBalances: [] };
+
+  const displayEntries = React.useMemo(
+    () => sortLedgerEntriesNewestFirst(statement.entries),
+    [statement.entries]
+  );
 
   const liveStatementForAdjustment =
     selectedCustomerId && (filterStartDate || filterEndDate)
@@ -492,7 +498,11 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
         weightKg,
         totalKg: projectedTotalBalance * weightKg,
       };
-      setPrintingCrateTx({ tx: draftTx, entry: draftEntry });
+      setPrintingCrateTx({
+        tx: draftTx,
+        entry: draftEntry,
+        replacedTransactionId: editingCrateTx?.id,
+      });
       return;
     }
 
@@ -891,121 +901,138 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                statement.entries.map((entry) => {
-                  const isOb =
-                    entry.id.startsWith('ob-') ||
-                    entry.particulars.startsWith('Opening Crate Balance');
-                  const manualTx = !isOb ? manualCrateTxById.get(entry.id) : undefined;
-                  const canEditRow =
-                    !isOb &&
-                    Boolean(
-                      manualTx ||
-                        creditSaleByEntryId.get(entry.id) ||
-                        cashSaleByEntryId.get(entry.id)
-                    );
-                  return (
-                    <tr
-                      key={entry.id}
-                      className={`hover:bg-slate-50/60 transition-colors dark:hover:bg-slate-800/40 ${
-                        isOb ? 'crate-stmt-ob-row bg-sky-50/40 font-medium dark:bg-sky-950/30' : ''
-                      }`}
-                    >
-                      <td className="px-3 py-3 font-mono-numbers text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap align-middle">
-                        {formatDate(entry.date)}
-                      </td>
-                      <td className="px-3 py-3 text-slate-900 dark:text-slate-100 align-middle">
-                        <div
-                          className={`crate-stmt-particulars font-bold text-sm tracking-tight leading-snug ${
-                            isOb ? 'text-sky-900 dark:text-sky-200 font-bold' : 'text-slate-950 dark:text-slate-100'
-                          }`}
-                        >
-                          <span className="print:hidden">{entry.particulars}</span>
-                          <span className="hidden print:inline">
-                            {formatCrateStatementPrintParticulars(entry.particulars, entry.crateName)}
-                          </span>
-                        </div>
-                        {entry.referenceNo && entry.referenceNo !== 'OB' && (
-                          <div className="print:hidden no-print mt-1 flex flex-wrap items-center gap-2">
-                            <span className="crate-stmt-ref text-[11px] text-slate-500 font-mono">
-                              Ref: {entry.referenceNo}
-                            </span>
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-center align-middle">
-                        <span className="crate-stmt-type-pill inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold font-mono bg-sky-50 text-sky-900 dark:bg-sky-950/70 dark:text-sky-200 border border-sky-300 dark:border-sky-800">
-                          {entry.crateName || 'Crate'}
-                        </span>
-                      </td>
-                      {/* Issued */}
-                      <td className="crate-stmt-issued-cell px-2.5 py-3 text-center font-mono-numbers text-xs sm:text-sm font-semibold text-amber-600 dark:text-amber-400 align-middle whitespace-nowrap">
-                        {entry.outQuantity > 0 ? (
-                          <span className="crate-stmt-qty-badge inline-flex w-full items-center justify-center gap-1 font-bold leading-none">
-                            <ArrowUpRight className="crate-stmt-dir-icon h-3 w-3 shrink-0" />
-                            <span>{entry.outQuantity}</span>
-                          </span>
-                        ) : (
-                          '-'
-                        )}
-                      </td>
-                      {/* Returned */}
-                      <td className="crate-stmt-returned-cell px-2.5 py-3 text-center font-mono-numbers text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400 align-middle whitespace-nowrap">
-                        {entry.inQuantity > 0 ? (
-                          <span className="crate-stmt-qty-badge inline-flex w-full items-center justify-center gap-1 font-bold leading-none">
-                            <ArrowDownLeft className="crate-stmt-dir-icon h-3 w-3 shrink-0" />
-                            <span>{entry.inQuantity}</span>
-                          </span>
-                        ) : (
-                          '-'
-                        )}
-                      </td>
-                      {/* Type Balance */}
-                      <td className="px-2.5 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-sky-800 dark:text-sky-300 align-middle whitespace-nowrap">
-                        {entry.typeBalance !== undefined ? `${entry.typeBalance}` : `${entry.balance}`}
-                      </td>
-                      {/* Total Balance (Crates) */}
-                      <td className="px-3 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-slate-900 dark:text-white align-middle whitespace-nowrap">
-                        {entry.balance} {entry.balance === 1 ? 'Crate' : 'Crates'}
-                      </td>
-                      {/* Total KG */}
-                      <td className="px-3 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 align-middle whitespace-nowrap">
-                        {entry.totalKg} KG
-                      </td>
-                      {/* Actions */}
-                      <td className="px-2.5 py-3 text-center align-middle whitespace-nowrap print:hidden no-print">
-                        {isOb ? (
-                          <span className="text-xs text-slate-400 dark:text-slate-600">-</span>
-                        ) : (
-                          <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
-                            {canEditRow && (
-                              <button
-                                type="button"
-                                data-crate-row-edit-id={entry.id}
-                                onClick={() => handleEditLedgerEntry(entry)}
-                                title="Edit Crate Transaction"
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
-                              >
-                                <Edit2 className="h-3 w-3" />
-                                <span>Edit</span>
-                              </button>
+                (
+                  [
+                    { entries: displayEntries, mode: 'screen' as const },
+                    { entries: statement.entries, mode: 'print' as const },
+                  ] as const
+                ).flatMap(({ entries: modeEntries, mode }) =>
+                  modeEntries.map((entry) => {
+                    const isOb =
+                      entry.id.startsWith('ob-') ||
+                      entry.particulars.startsWith('Opening Crate Balance');
+                    const manualTx = !isOb ? manualCrateTxById.get(entry.id) : undefined;
+                    const canEditRow =
+                      mode === 'screen' &&
+                      !isOb &&
+                      Boolean(
+                        manualTx ||
+                          creditSaleByEntryId.get(entry.id) ||
+                          cashSaleByEntryId.get(entry.id)
+                      );
+                    const visibilityClass =
+                      mode === 'screen' ? 'print:hidden' : 'hidden print:table-row';
+                    return (
+                      <tr
+                        key={`${mode}-${entry.id}`}
+                        className={`${visibilityClass} hover:bg-slate-50/60 transition-colors dark:hover:bg-slate-800/40 ${
+                          isOb ? 'crate-stmt-ob-row bg-sky-50/40 font-medium dark:bg-sky-950/30' : ''
+                        }`}
+                      >
+                        <td className="px-3 py-3 font-mono-numbers text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap align-middle">
+                          {formatDate(entry.date)}
+                        </td>
+                        <td className="px-3 py-3 text-slate-900 dark:text-slate-100 align-middle">
+                          <div
+                            className={`crate-stmt-particulars font-bold text-sm tracking-tight leading-snug ${
+                              isOb ? 'text-sky-900 dark:text-sky-200 font-bold' : 'text-slate-950 dark:text-slate-100'
+                            }`}
+                          >
+                            {mode === 'screen' ? (
+                              <span>{entry.particulars}</span>
+                            ) : (
+                              <span>
+                                {formatCrateStatementPrintParticulars(entry.particulars, entry.crateName)}
+                              </span>
                             )}
-                            <button
-                              type="button"
-                              data-crate-row-print-id={entry.id}
-                              data-crate-tx-print-id={manualTx ? manualTx.id : undefined}
-                              onClick={() => setPrintingLedgerEntry(entry)}
-                              title="Print Individual Crate Transaction"
-                              className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 hover:border-sky-400 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-200 dark:hover:bg-sky-900/70 transition-colors cursor-pointer shrink-0"
-                            >
-                              <Printer className="h-3 w-3" />
-                              <span>Print</span>
-                            </button>
                           </div>
+                          {mode === 'screen' && entry.referenceNo && entry.referenceNo !== 'OB' && (
+                            <div className="print:hidden no-print mt-1 flex flex-wrap items-center gap-2">
+                              <span className="crate-stmt-ref text-[11px] text-slate-500 font-mono">
+                                Ref: {entry.referenceNo}
+                              </span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-center align-middle">
+                          <span className="crate-stmt-type-pill inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold font-mono bg-sky-50 text-sky-900 dark:bg-sky-950/70 dark:text-sky-200 border border-sky-300 dark:border-sky-800">
+                            {entry.crateName || 'Crate'}
+                          </span>
+                        </td>
+                        {/* Issued */}
+                        <td className="crate-stmt-issued-cell px-2.5 py-3 text-center font-mono-numbers text-xs sm:text-sm font-semibold text-amber-600 dark:text-amber-400 align-middle whitespace-nowrap">
+                          {entry.outQuantity > 0 ? (
+                            <span className="crate-stmt-qty-badge inline-flex w-full items-center justify-center gap-1 font-bold leading-none">
+                              <ArrowUpRight className="crate-stmt-dir-icon h-3 w-3 shrink-0" />
+                              <span>{entry.outQuantity}</span>
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+                        {/* Returned */}
+                        <td className="crate-stmt-returned-cell px-2.5 py-3 text-center font-mono-numbers text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400 align-middle whitespace-nowrap">
+                          {entry.inQuantity > 0 ? (
+                            <span className="crate-stmt-qty-badge inline-flex w-full items-center justify-center gap-1 font-bold leading-none">
+                              <ArrowDownLeft className="crate-stmt-dir-icon h-3 w-3 shrink-0" />
+                              <span>{entry.inQuantity}</span>
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+                        {/* Type Balance */}
+                        <td className="px-2.5 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-sky-800 dark:text-sky-300 align-middle whitespace-nowrap">
+                          {entry.typeBalance !== undefined ? `${entry.typeBalance}` : `${entry.balance}`}
+                        </td>
+                        {/* Total Balance (Crates) */}
+                        <td className="px-3 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-slate-900 dark:text-white align-middle whitespace-nowrap">
+                          {entry.balance} {entry.balance === 1 ? 'Crate' : 'Crates'}
+                        </td>
+                        {/* Total KG */}
+                        <td className="px-3 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 align-middle whitespace-nowrap">
+                          {entry.totalKg} KG
+                        </td>
+                        {/* Actions */}
+                        {mode === 'screen' ? (
+                          <td className="px-2.5 py-3 text-center align-middle whitespace-nowrap print:hidden no-print">
+                            {isOb ? (
+                              <span className="text-xs text-slate-400 dark:text-slate-600">-</span>
+                            ) : (
+                              <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                                {canEditRow && (
+                                  <button
+                                    type="button"
+                                    data-crate-row-edit-id={entry.id}
+                                    onClick={() => handleEditLedgerEntry(entry)}
+                                    title="Edit Crate Transaction"
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                                  >
+                                    <Edit2 className="h-3 w-3" />
+                                    <span>Edit</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  data-crate-row-print-id={entry.id}
+                                  data-crate-tx-print-id={manualTx ? manualTx.id : undefined}
+                                  onClick={() => setPrintingLedgerEntry(entry)}
+                                  title="Print Individual Crate Transaction"
+                                  className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 hover:border-sky-400 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-200 dark:hover:bg-sky-900/70 transition-colors cursor-pointer shrink-0"
+                                >
+                                  <Printer className="h-3 w-3" />
+                                  <span>Print</span>
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        ) : (
+                          <td className="print:hidden no-print" />
                         )}
-                      </td>
-                    </tr>
-                  );
-                })
+                      </tr>
+                    );
+                  })
+                )
               )}
             </tbody>
             <tfoot>
@@ -1217,12 +1244,6 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                   {selectedModalTx && (
                     <div className="text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5">
                       <span>
-                        <strong>Type:</strong>{' '}
-                        {selectedModalTx.referenceType === 'Return'
-                          ? 'Crate Return'
-                          : 'Crate Adjustment'}
-                      </span>
-                      <span>
                         <strong>Crate:</strong> {selectedModalTx.crateName || 'Crate'}
                       </span>
                       <span>
@@ -1275,69 +1296,39 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div>
                 <DatePickerInput
                   label="Date"
                   required
                   value={adjustDate}
                   onChange={setAdjustDate}
                 />
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Type
-                  </label>
-                  <select
-                    value={adjustType}
-                    onChange={(e) => {
-                      setAdjustType(e.target.value as any);
-                      setValidationError(null);
-                    }}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  >
-                    <option value="Return">Empty Crate Return (IN)</option>
-                    <option value="Manual Adjustment">Manual Issue (OUT)</option>
-                  </select>
-                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Crate IN (Returned)
-                  </label>
-                  <QuantityInput
-                    min={0}
-                    step="any"
-                    value={inQty}
-                    onChange={(val) => {
-                      setInQty(val);
-                      if (Number(val) > availableReturnBalance && (adjustType === 'Return' || Number(val) > 0)) {
-                        setValidationError(
-                          `Validation Warning: Return quantity (${val}) exceeds issued balance (${availableReturnBalance}) for ${selectedAdjustCrateType?.name}. Cannot return more crates than issued.`
-                        );
-                      } else {
-                        setValidationError(null);
-                      }
-                    }}
-                    className={`w-full rounded-lg border px-3 py-2 text-sm font-mono-numbers text-slate-900 outline-none dark:bg-slate-800 dark:text-white ${
-                      isExcessReturn
-                        ? 'border-rose-500 bg-rose-50/50 dark:border-rose-600 dark:bg-rose-950/30'
-                        : 'border-slate-300 focus:border-sky-500 dark:border-slate-700'
-                    }`}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Crate OUT (Issued)
-                  </label>
-                  <QuantityInput
-                    min={0}
-                    step="any"
-                    value={outQty}
-                    onChange={(val) => setOutQty(val)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-numbers text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  />
-                </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Crate IN (Returned)
+                </label>
+                <QuantityInput
+                  min={0}
+                  step="any"
+                  value={inQty}
+                  onChange={(val) => {
+                    setInQty(val);
+                    if (Number(val) > availableReturnBalance && (adjustType === 'Return' || Number(val) > 0)) {
+                      setValidationError(
+                        `Validation Warning: Return quantity (${val}) exceeds issued balance (${availableReturnBalance}) for ${selectedAdjustCrateType?.name}. Cannot return more crates than issued.`
+                      );
+                    } else {
+                      setValidationError(null);
+                    }
+                  }}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm font-mono-numbers text-slate-900 outline-none dark:bg-slate-800 dark:text-white ${
+                    isExcessReturn
+                      ? 'border-rose-500 bg-rose-50/50 dark:border-rose-600 dark:bg-rose-950/30'
+                      : 'border-slate-300 focus:border-sky-500 dark:border-slate-700'
+                  }`}
+                />
               </div>
 
               {/* Total Balance after Crate Receipt transaction */}
@@ -1442,6 +1433,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
           entry={printingCrateTx.entry}
           customer={activeCustomer}
           initialProfileId={selectedProfileId}
+          replacedTransactionId={printingCrateTx.replacedTransactionId}
         />
       )}
 

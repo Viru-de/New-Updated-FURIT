@@ -268,7 +268,7 @@ export const CrateLedgerEntryPrintModal: React.FC<
                 <div
                   className={`crate-stmt-party-name font-black uppercase text-black leading-snug ${
                     pageSize === 'b7'
-                      ? 'text-[10px]'
+                      ? 'text-[11.5px] print:text-[12px]'
                       : pageSize === 'b6'
                       ? 'text-[11.5px]'
                       : 'text-[14px]'
@@ -278,7 +278,7 @@ export const CrateLedgerEntryPrintModal: React.FC<
                 </div>
                 <div
                   className={`crate-stmt-info-line font-bold text-black leading-snug mt-0.5 tabular-nums ${
-                    pageSize === 'b7' ? 'text-[7.5px]' : 'text-[11px]'
+                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
                   }`}
                 >
                   Contact: {customerContactValue || '-'}
@@ -466,7 +466,7 @@ export const CrateLedgerEntryPrintModal: React.FC<
               <div className="text-right">
                 <div
                   className={`font-bold uppercase text-black ${
-                    pageSize === 'b7' ? 'text-[8px]' : 'text-[11px]'
+                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : 'text-[11px]'
                   }`}
                 >
                   {formatCompanySignature(currentProfile)}

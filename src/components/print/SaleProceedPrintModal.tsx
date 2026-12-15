@@ -261,10 +261,10 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
       <div className={`flex justify-between items-start gap-2 ${isB7 ? 'text-[8.5px]' : isA5 ? 'text-[10.5px]' : 'text-xs'} pt-0 font-medium`}>
         {/* Left Side: Customer / Buyer Name and Wholesale Vendor Name */}
         <div className="min-w-0 max-w-[62%] break-words">
-          <div className={`font-bold uppercase text-black ${isB7 ? 'text-[9px] sm:text-[10px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
+          <div className={`font-bold uppercase text-black ${isB7 ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
             M/s:{customerName ? ` ${customerName}` : ''}
           </div>
-          <div className={`font-semibold uppercase text-black ${isB7 ? 'text-[8px] mt-0.5' : isB6 ? 'text-[10px] mt-0.5' : isA5 ? 'text-[10px] mt-0.5' : 'text-[11px] mt-0.5'}`}>
+          <div className={`font-semibold uppercase text-black ${isB7 ? 'text-[9px] print:text-[9.5px] mt-0.5' : isB6 ? 'text-[10px] mt-0.5' : isA5 ? 'text-[10px] mt-0.5' : 'text-[11px] mt-0.5'}`}>
             Vendor:{vendorName ? ` ${vendorName}` : ''}
           </div>
         </div>
@@ -427,7 +427,7 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
         <BillWordsAndTermsBlock amount={netTotal} pageSize={pageSize} />
 
         {/* Signatory for company profile */}
-        <div className={`${isB7 ? 'mt-1 text-[8px] print:text-[8.5px]' : isB6 ? 'mt-1 text-[9.5px] print:text-[10.5px]' : isA5 ? 'mt-1 text-[9.5px] print:text-[9.5px]' : 'mt-1.5 text-xs print:text-[12px]'} text-right font-bold uppercase break-words leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
+        <div className={`${isB7 ? 'mt-1 text-[9px] print:text-[9.5px]' : isB6 ? 'mt-1 text-[9.5px] print:text-[10.5px]' : isA5 ? 'mt-1 text-[9.5px] print:text-[9.5px]' : 'mt-1.5 text-xs print:text-[12px]'} text-right font-bold uppercase break-words leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
           <div>{formatCompanySignature(currentProfile)}</div>
         </div>
       </div>

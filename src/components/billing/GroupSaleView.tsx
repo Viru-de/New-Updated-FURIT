@@ -27,6 +27,7 @@ import { BillWordsAndTermsBlock } from '../common/BillWordsAndTermsBlock';
 import { exportCreditSales } from '../../utils/excelEngine';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { CreditSalePrintModal } from '../print/CreditSalePrintModal';
+import { AddFruitModal } from '../modals/AddFruitModal';
 import { triggerPrint } from '../../utils/pdfAndShareEngine';
 import {
   Plus,
@@ -110,9 +111,17 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
 
   // Modal for previewing/printing an individual customer's Credit Sale Bill
   const [printingSale, setPrintingSale] = useState<CreditSale | null>(null);
+  const [isAddFruitOpen, setIsAddFruitOpen] = useState(false);
+  const [addFruitInitialName, setAddFruitInitialName] = useState('');
+  const [addFruitTargetRowId, setAddFruitTargetRowId] = useState<string | null>(null);
+  const [, setDbVersion] = useState(0);
+
+  useEffect(() => {
+    return db.subscribe(() => setDbVersion((v) => v + 1));
+  }, []);
 
   // Cached masters
-  const customers = db.getCustomers();
+  const customers = db.getActiveCustomers();
   const fruits = db.getFruits();
   const crateTypes = db.getCrateTypes();
   const defaultCrate = crateTypes[0];
@@ -260,10 +269,11 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
     setHasUnsavedChanges(false);
   };
 
-  // Add new empty row matching Wholesale Credit Sale rules
+  // Add new empty row matching Group Sale bill-number sequence
   const handleAddRow = () => {
-    const nextSeq = db.getNextCreditSaleNumber() + rows.filter((r) => !r.isExisting).length;
-    const billNo = `Credit Sale No. ${formatSequence(nextSeq, 3)}`;
+    const maxRowSeq = rows.reduce((m, r) => Math.max(m, r.sequenceNumber || 0), 0);
+    const nextSeq = Math.max(db.getNextCreditSaleNumber(), maxRowSeq + 1);
+    const billNo = `Group Sale No. ${formatSequence(nextSeq, 3)}`;
 
     const newRow: GroupSaleRow = {
       rowId: `new-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -516,7 +526,9 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
 
   // Prepare CreditSale object for printing in Wholesale Credit Sale format
   const handlePrintRowBill = (row: GroupSaleRow) => {
-    const cust = customers.find((c) => c.id === row.customerId);
+    const cust =
+      customers.find((c) => c.id === row.customerId) ||
+      (row.customerId ? db.getCustomerById(row.customerId) : undefined);
     const q = typeof row.quantity === 'number' ? row.quantity : Number(row.quantity) || 0;
     const k = typeof row.kg === 'number' ? row.kg : Number(row.kg) || 0;
     const r = typeof row.rate === 'number' ? row.rate : Number(row.rate) || 0;
@@ -605,9 +617,22 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
     setIsSaving(true);
     setNotification(null);
 
-    // Validate rows
+    const latestFruits = db.getFruits();
+    // Validate rows (auto-resolving exact matching fruit name if recently created)
     let hasValidationErrors = false;
-    const validatedRows = rows.map((r) => {
+    const resolvedRows = rows.map((r) => {
+      if (!r.fruitId && r.fruitName?.trim()) {
+        const matched = latestFruits.find(
+          (f) => f.name.toLowerCase() === r.fruitName.trim().toLowerCase()
+        );
+        if (matched) {
+          return { ...r, fruitId: matched.id, fruitName: matched.name };
+        }
+      }
+      return r;
+    });
+
+    const validatedRows = resolvedRows.map((r) => {
       const errors: GroupSaleRow['errors'] = {};
 
       if (!r.customerId || !r.customerName) {
@@ -652,13 +677,21 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
       }
 
       // 2. Prepare sales records to save directly to each individual customer's ledger
-      let nextAvailableSeq = db.getNextCreditSaleNumber();
       const currentSavedSales = db.getCreditSales();
+      const deletedIdSet = new Set(deletedIds);
+      const remainingSavedSales = currentSavedSales.filter((s) => !deletedIdSet.has(s.id));
+      const usedSeqs = new Set<number>(
+        remainingSavedSales.map((s) => s.sequenceNumber || 0).filter((n) => n > 0)
+      );
+      const usedBillNos = new Set<string>(
+        remainingSavedSales.map((s) => (s.creditSaleNo || '').trim()).filter(Boolean)
+      );
+      let nextAvailableSeq = db.getNextCreditSaleNumber();
       const dateIso = toIsoDate(selectedDate);
 
       const salesToBatch: CreditSale[] = [];
 
-      for (const row of rows) {
+      for (const row of resolvedRows) {
         // Safe check: If any transaction has no assigned customer, do not touch any customer ledger
         if (!row.customerId) {
           continue;
@@ -756,11 +789,28 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           };
           salesToBatch.push(updatedSale);
         } else {
-          // INSERT NEW record under respective customer's account
-          const assignedSeq = nextAvailableSeq++;
-          const billNo = row.creditSaleNo && row.creditSaleNo.includes('Group')
-            ? row.creditSaleNo
-            : `Group Sale No. ${formatSequence(assignedSeq, 3)}`;
+          // INSERT NEW record under respective customer's account while preserving unique row Bill No.
+          const candidateBillNo = (row.creditSaleNo || '').trim();
+          const candidateSeq = row.sequenceNumber || 0;
+          let assignedSeq = candidateSeq;
+          let billNo = candidateBillNo;
+
+          if (!billNo || usedBillNos.has(billNo) || !assignedSeq || usedSeqs.has(assignedSeq)) {
+            while (
+              usedSeqs.has(nextAvailableSeq) ||
+              usedBillNos.has(`Group Sale No. ${formatSequence(nextAvailableSeq, 3)}`)
+            ) {
+              nextAvailableSeq++;
+            }
+            assignedSeq = nextAvailableSeq++;
+            billNo =
+              candidateBillNo && !usedBillNos.has(candidateBillNo) && candidateBillNo.includes('Group')
+                ? candidateBillNo
+                : `Group Sale No. ${formatSequence(assignedSeq, 3)}`;
+          }
+
+          usedSeqs.add(assignedSeq);
+          usedBillNos.add(billNo);
 
           const newSale: CreditSale = {
             id: row.id || `cs-grp-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
@@ -1160,6 +1210,19 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
 
           <button
             type="button"
+            onClick={() => {
+              setAddFruitTargetRowId(null);
+              setAddFruitInitialName('');
+              setIsAddFruitOpen(true);
+            }}
+            className="rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1 hover:bg-emerald-50 cursor-pointer shadow-2xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>New Item</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleAddRow}
             className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
           >
@@ -1271,6 +1334,11 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
                           valueFruitId={row.fruitId}
                           valueFruitName={row.fruitName}
                           onChange={(fruit, customName) => handleFruitSelect(row.rowId, fruit, customName)}
+                          onCreateNewFruit={(suggestedName) => {
+                            setAddFruitTargetRowId(row.rowId);
+                            setAddFruitInitialName(suggestedName);
+                            setIsAddFruitOpen(true);
+                          }}
                           hasError={!!row.errors?.item}
                         />
                         {row.errors?.item && (
@@ -1534,6 +1602,26 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           creditSale={printingSale}
         />
       )}
+
+      {/* Quick Add New Item modal during Group Sale (preserves row Bill No. and customer) */}
+      <AddFruitModal
+        isOpen={isAddFruitOpen}
+        onClose={() => {
+          setIsAddFruitOpen(false);
+          setAddFruitTargetRowId(null);
+          setAddFruitInitialName('');
+        }}
+        initialName={addFruitInitialName}
+        onFruitCreated={(newFruit) => {
+          setDbVersion((v) => v + 1);
+          if (addFruitTargetRowId) {
+            handleFruitSelect(addFruitTargetRowId, newFruit);
+          }
+          setIsAddFruitOpen(false);
+          setAddFruitTargetRowId(null);
+          setAddFruitInitialName('');
+        }}
+      />
 
       {/* Clean Printable Daily Summary for window.print() */}
       <div className="hidden print:block font-sans text-black pt-1 px-3 pb-4 print:pt-0 bg-white" id="group-sale-print-summary" style={{ fontFamily: "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif" }}>

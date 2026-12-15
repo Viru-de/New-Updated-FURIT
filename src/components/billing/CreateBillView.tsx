@@ -16,6 +16,7 @@ import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal
 import { CustomerAvatar } from '../common/CustomerAvatar';
 import { CustomerAutocomplete } from '../common/CustomerAutocomplete';
 import { getCustomerPrintContactLines, formatCustomerContactsInline } from '../../utils/customerContactUtils';
+import { normalizeAccountNo1 } from '../../utils/customerAccountUtils';
 import { FruitAutocomplete } from '../common/FruitAutocomplete';
 import { QuantityInput } from '../common/QuantityInput';
 import {
@@ -51,7 +52,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
 }) => {
   const profiles = db.getCompanyProfiles();
   const defaultProfile = db.getDefaultProfile();
-  const customers = db.getCustomers();
+  const customers = db.getActiveCustomers();
   const fruits = db.getFruits();
   const units = db.getUnits();
 
@@ -154,7 +155,10 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
 
   const activeProfile =
     profiles.find((p) => p.id === selectedProfileId) || defaultProfile || profiles[0];
-  const activeCustomer = customers.find((c) => c.id === selectedCustomerId) || customers[0];
+  const activeCustomer =
+    customers.find((c) => c.id === selectedCustomerId) ||
+    (selectedCustomerId ? db.getCustomerById(selectedCustomerId) : undefined) ||
+    customers[0];
 
   // Item manipulations
   const handleItemChange = (index: number, field: keyof BillItem, val: any) => {
@@ -254,7 +258,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
       id: editBill ? editBill.id : `bill-${Date.now()}`,
       billNo: finalBillNo,
       sequenceNumber: seq,
-      companyProfileId: selectedProfileId,
+      companyProfileId: activeProfile?.id || selectedProfileId,
       companyProfileSnapshot: activeProfile,
       customerId: selectedCustomerId,
       customerName: activeCustomer ? activeCustomer.name : '',
@@ -262,6 +266,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
       customerAddress: activeCustomer?.address || activeCustomer?.city,
       customerGstin: activeCustomer?.gstin,
       customerAadhaarNo: activeCustomer?.aadhaarNo,
+      customerAccountNo1: normalizeAccountNo1(activeCustomer?.accountNo1),
       sourceTransactionId: editBill?.sourceTransactionId || sourceProceeds?.id || undefined,
       sourceTransactionNo: editBill?.sourceTransactionNo || sourceProceeds?.proceedsNo || undefined,
       sourceType: editBill?.sourceType || (sourceProceeds ? 'saleProceeds' : 'direct'),
@@ -354,7 +359,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
 
             <div className="w-full md:w-80">
               <select
-                value={selectedProfileId}
+                value={activeProfile?.id || selectedProfileId}
                 onChange={(e) => setSelectedProfileId(e.target.value)}
                 className="w-full rounded-lg border-2 border-emerald-600 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-900 dark:text-white"
               >
@@ -731,12 +736,12 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
                 <div className={`flex justify-between items-start ${pageSize === 'b7' ? 'text-[8.5px] mb-0.5 pt-0.5' : pageSize === 'b6' ? 'text-xs mb-1 pt-0.5' : 'text-xs mb-2 pt-1'} font-medium`}>
                   {/* Left Side: M/s. Customer Name & Inline Contact */}
                   <div className="max-w-[65%]">
-                    <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[9px] sm:text-[10px]' : pageSize === 'b6' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
+                    <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : pageSize === 'b6' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                       <span className="font-bold text-slate-500 print:text-black mr-1">M/s.</span>
                       {activeCustomer?.name}
                     </div>
                     {activeCustomer && formatCustomerContactsInline(activeCustomer) && (
-                      <div className={`${pageSize === 'b7' ? 'text-[7.5px] print:text-[8.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
+                      <div className={`${pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'text-[8.5px] print:text-[9.5px]' : 'text-[10px] print:text-[11px]'} font-medium print:font-semibold text-slate-800 dark:text-slate-800 print:text-black leading-tight mt-0.5`}>
                         {formatCustomerContactsInline(activeCustomer)}
                       </div>
                     )}
@@ -915,7 +920,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
                   <div className={`${pageSize === 'b7' || pageSize === 'b6' ? 'mt-1 pt-0.5' : 'mt-2 pt-1'} text-slate-950 dark:text-slate-950 print:text-black`}>
                     <BillWordsAndTermsBlock amount={totalAmount} pageSize={pageSize} />
 
-                    <div className={`${pageSize === 'b7' ? 'mt-1 text-[7.5px] print:text-[8.5px]' : pageSize === 'b6' ? 'mt-1 text-[9.5px] print:text-[10.5px]' : 'mt-1.5 text-xs print:text-[12.5px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
+                    <div className={`${pageSize === 'b7' ? 'mt-1 text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'mt-1 text-[9.5px] print:text-[10.5px]' : 'mt-1.5 text-xs print:text-[12.5px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
                       <div>{formatCompanySignature(activeProfile)}</div>
                     </div>
                   </div>

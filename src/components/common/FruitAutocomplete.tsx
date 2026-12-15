@@ -10,6 +10,7 @@ interface FruitAutocompleteProps {
   valueFruitId?: string;
   valueFruitName?: string;
   onChange: (fruit: Fruit | null, customName?: string) => void;
+  onCreateNewFruit?: (suggestedName: string) => void;
   onEnterNext?: () => void;
   placeholder?: string;
   hasError?: boolean;
@@ -22,6 +23,7 @@ export const FruitAutocomplete: React.FC<FruitAutocompleteProps> = ({
   valueFruitId = '',
   valueFruitName = '',
   onChange,
+  onCreateNewFruit,
   onEnterNext,
   placeholder = 'Search fruit / item name...',
   hasError = false,
@@ -334,64 +336,100 @@ export const FruitAutocomplete: React.FC<FruitAutocompleteProps> = ({
             className="max-h-60 overflow-y-auto p-1.5 text-xs shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl"
           >
             {matchingFruits.length === 0 ? (
-              <div className="p-3 text-center text-slate-400 dark:text-slate-500">
-                <Apple className="mx-auto h-5 w-5 mb-1 opacity-50 text-slate-400 dark:text-slate-500" />
-                <span>No matching items</span>
-              </div>
-            ) : (
-              matchingFruits.map((fruit, idx) => {
-                const isSelected = selectedFruit?.id === fruit.id;
-                const isHighlighted = idx === highlightedIndex;
-                return (
-                  <div
-                    key={fruit.id}
-                    data-index={idx}
+              <div className="p-3 text-center text-slate-400 dark:text-slate-500 space-y-2">
+                <div>
+                  <Apple className="mx-auto h-5 w-5 mb-1 opacity-50 text-slate-400 dark:text-slate-500" />
+                  <span>No matching items</span>
+                </div>
+                {onCreateNewFruit && searchTerm.trim() && (
+                  <button
+                    type="button"
                     onMouseDown={(e) => {
                       e.preventDefault();
-                      handleSelect(fruit);
+                      const suggested = searchTerm.trim();
+                      setIsOpen(false);
+                      isUserInputActiveRef.current = false;
+                      onCreateNewFruit(suggested);
                     }}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                    className={`flex cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
-                      isHighlighted
-                        ? 'bg-emerald-600 text-white'
-                        : isSelected
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold'
-                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800'
-                    }`}
+                    className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 text-xs font-bold cursor-pointer transition-colors"
                   >
-                    <div className="flex items-center gap-2">
-                      <FruitBadge
-                        fruitIcon={fruit.fruitIcon}
-                        fruitName={fruit.name}
-                        size="sm"
-                      />
-                      <span className="font-semibold">{fruit.name}</span>
-                      {fruit.category && (
+                    + Add &quot;{searchTerm.trim()}&quot; as New Item
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                {matchingFruits.map((fruit, idx) => {
+                  const isSelected = selectedFruit?.id === fruit.id;
+                  const isHighlighted = idx === highlightedIndex;
+                  return (
+                    <div
+                      key={fruit.id}
+                      data-index={idx}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handleSelect(fruit);
+                      }}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      className={`flex cursor-pointer items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors ${
+                        isHighlighted
+                          ? 'bg-emerald-600 text-white'
+                          : isSelected
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <FruitBadge
+                          fruitIcon={fruit.fruitIcon}
+                          fruitName={fruit.name}
+                          size="sm"
+                        />
+                        <span className="font-semibold">{fruit.name}</span>
+                        {fruit.category && (
+                          <span
+                            className={`text-[10px] px-1 rounded ${
+                              isHighlighted
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {fruit.category}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
                         <span
-                          className={`text-[10px] px-1 rounded ${
+                          className={`font-mono-numbers text-[11px] ${
                             isHighlighted
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                              ? 'text-emerald-100'
+                              : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
-                          {fruit.category}
+                          ₹{getFruitEffectivePrice(fruit)}/{fruit.unit || fruit.defaultUnit}
                         </span>
-                      )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`font-mono-numbers text-[11px] ${
-                          isHighlighted
-                            ? 'text-emerald-100'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      >
-                        ₹{getFruitEffectivePrice(fruit)}/{fruit.unit || fruit.defaultUnit}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+                {onCreateNewFruit &&
+                  searchTerm.trim() &&
+                  !fruits.some((f) => f.name.toLowerCase() === searchTerm.trim().toLowerCase()) && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        const suggested = searchTerm.trim();
+                        setIsOpen(false);
+                        isUserInputActiveRef.current = false;
+                        onCreateNewFruit(suggested);
+                      }}
+                      className="mt-1 w-full rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200 px-2.5 py-1.5 text-xs font-bold text-left cursor-pointer transition-colors"
+                    >
+                      + Add &quot;{searchTerm.trim()}&quot; as New Item
+                    </button>
+                  )}
+              </>
             )}
           </div>,
           document.body

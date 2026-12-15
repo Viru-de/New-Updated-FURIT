@@ -48,7 +48,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   }, []);
 
   const metrics = getDashboardMetrics(toIsoDate(customDate), datePreset);
-  const totalCustomersCount = db.getCustomers().length;
+  const totalCustomersCount = db.getActiveCustomers().length;
 
   const handleLockClick = () => {
     setIsLocked(true);
