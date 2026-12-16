@@ -140,13 +140,14 @@ export function applyPrintPageSize(size: BillPaperSize = 'a5', targetElementId?:
   if (!styleEl) {
     styleEl = document.createElement('style');
     styleEl.id = 'dynamic-print-page-style';
-    document.head.appendChild(styleEl);
   }
+  document.head.appendChild(styleEl);
 
   const isMultiPageLedgerOrReport = Boolean(
     targetElementId &&
       [
         'customer-ledger-detailed-print-area',
+        'customer-ledger-a5-print-area',
         'customer-ledger-short-print-area',
         'ledger-print-area',
         'sale-proceeds-print-area',
@@ -159,7 +160,17 @@ export function applyPrintPageSize(size: BillPaperSize = 'a5', targetElementId?:
 
   const isReceiptPrint = targetElementId === 'receipt-print-area';
   const isCrateAdjPrint = targetElementId === 'crate-adjustment-print-area';
-  const margins: Record<BillPaperSize, string> = isCrateAdjPrint
+  const isCustomerLedgerA5 = targetElementId === 'customer-ledger-a5-print-area';
+  const isCustomerLedgerShort = targetElementId === 'customer-ledger-short-print-area';
+  const margins: Record<BillPaperSize, string> = isCustomerLedgerA5
+    ? {
+        b7: '3mm 3mm 3mm 3mm',
+        b6: '4mm 4mm 4mm 4mm',
+        a5: '4mm 4.5mm 4mm 4.5mm',
+        compact: '4mm 4.5mm 4mm 4.5mm',
+        a4: '7mm 6mm 9mm 6mm',
+      }
+    : isCrateAdjPrint
     ? {
         b7: '3.5mm 3mm 3.5mm 3mm',
         b6: '3mm 3mm 3mm 3mm',
@@ -178,13 +189,17 @@ export function applyPrintPageSize(size: BillPaperSize = 'a5', targetElementId?:
     : {
         b7: spec.widthMm === 105 ? '2mm 2.5mm 2mm 2.5mm' : '1.5mm 2.5mm 1.5mm 2.5mm',
         b6: '2mm 3mm 2mm 3mm',
-        a5: isMultiPageLedgerOrReport ? '3.5mm 3mm 4mm 3mm' : '2mm 3mm 2mm 3mm',
+        a5: '1mm 4mm 2mm 4mm',
         compact: '2mm 4mm 2.5mm 4mm',
-        a4: isMultiPageLedgerOrReport ? '7mm 6mm 9mm 6mm' : '3mm 5mm 3.5mm 5mm',
+        a4: isCustomerLedgerShort
+          ? '7mm 6mm 7mm 6mm'
+          : isMultiPageLedgerOrReport
+          ? '7mm 6mm 9mm 6mm'
+          : '1.5mm 5mm 3.5mm 5mm',
       };
   const margin = margins[size] || margins.a5;
   const pageSizeRule =
-    size === 'a4' || size === 'a5' || isCrateAdjPrint
+    size === 'a4' || isCrateAdjPrint || isCustomerLedgerA5
       ? `${spec.widthMm}mm ${spec.heightMm}mm portrait`
       : `${spec.widthMm}mm ${spec.heightMm}mm`;
 
@@ -261,11 +276,14 @@ function paginateDynamicLedgerCloneForPrint(
     tableContainerIndex > 0 ? cloneChildren.slice(0, tableContainerIndex) : [];
 
   const prevMountCssText = mountEl.style.cssText;
+  const isCustomerLedgerA5 = clone.id === 'customer-ledger-a5-print-area';
+  const isCustomerLedgerShort = clone.id === 'customer-ledger-short-print-area';
   const measureWidthMm = spec.widthMm >= 200 ? 198 : Math.max(76, spec.widthMm - 6);
+  const effectiveMeasureWidthMm = isCustomerLedgerA5 ? 139 : measureWidthMm;
   try {
     // Temporarily render offscreen at printable width to measure exact row heights
     mountEl.style.cssText =
-      `display: block !important; position: fixed !important; left: -99999px !important; top: 0 !important; width: ${measureWidthMm}mm !important; visibility: hidden !important; background-color: #ffffff !important; color: #000000 !important; color-scheme: light !important;`;
+      `display: block !important; position: fixed !important; left: -99999px !important; top: 0 !important; width: ${effectiveMeasureWidthMm}mm !important; visibility: hidden !important; background-color: #ffffff !important; color: #000000 !important; color-scheme: light !important;`;
 
     const docHeaderH = docHeaderNodes.reduce(
       (sum, el) => sum + (el.getBoundingClientRect?.().height || 0),
@@ -284,9 +302,17 @@ function paginateDynamicLedgerCloneForPrint(
       return;
     }
 
-    const safetyMarginMm = spec.heightMm >= 250 ? 20 : spec.heightMm >= 200 ? 22 : 18;
+    const safetyMarginMm = isCustomerLedgerA5
+      ? 10
+      : isCustomerLedgerShort && spec.heightMm >= 250
+      ? 16
+      : spec.heightMm >= 250
+      ? 20
+      : 18;
     const pageUsableHeightPx = Math.floor((spec.heightMm - safetyMarginMm) * 3.7795);
-    const footerReservePx = Math.max(24, footerH + 8);
+    const footerReservePx = isCustomerLedgerA5
+      ? Math.max(24, footerH + 6)
+      : Math.max(24, footerH + 8);
 
     interface PrintPageSlice {
       includeDocHeader: boolean;
@@ -332,20 +358,35 @@ function paginateDynamicLedgerCloneForPrint(
     clone.innerHTML = '';
 
     pages.forEach((page, pIdx) => {
+      const isLastPage = pIdx === totalPages - 1;
       const pageDiv = document.createElement('div');
       pageDiv.className = 'sp-print-page';
-      pageDiv.style.display = 'flex';
-      pageDiv.style.flexDirection = 'column';
-      pageDiv.style.justifyContent = 'space-between';
-      const minPageHeightMm =
-        spec.heightMm >= 250
-          ? spec.heightMm - 22
-          : spec.heightMm >= 200
-          ? spec.heightMm - 24
-          : Math.max(90, spec.heightMm - 14);
-      pageDiv.style.minHeight = `${minPageHeightMm}mm`;
+      if (isCustomerLedgerA5 && isLastPage) {
+        pageDiv.style.display = 'block';
+      } else {
+        pageDiv.style.display = 'flex';
+        pageDiv.style.flexDirection = 'column';
+        pageDiv.style.justifyContent = 'space-between';
+      }
+      const minPageHeightMm = isCustomerLedgerA5
+        ? isLastPage
+          ? 0
+          : 180
+        : isCustomerLedgerShort && spec.heightMm >= 250
+        ? isLastPage
+          ? 256
+          : 262
+        : spec.heightMm >= 250
+        ? spec.heightMm - 22
+        : Math.max(90, spec.heightMm - 14);
+      pageDiv.style.minHeight = minPageHeightMm > 0 ? `${minPageHeightMm}mm` : '0';
+      pageDiv.style.height = 'auto';
+      pageDiv.style.maxHeight = 'none';
+      pageDiv.style.margin = '0';
+      pageDiv.style.padding = '0';
+      pageDiv.style.overflow = 'visible';
       pageDiv.style.boxSizing = 'border-box';
-      if (pIdx < totalPages - 1) {
+      if (!isLastPage) {
         pageDiv.style.pageBreakAfter = 'always';
         (pageDiv.style as any).breakAfter = 'page';
       } else {
@@ -429,6 +470,7 @@ export async function triggerPrint(
       'mandi-print-area',
       'receipt-print-area',
       'customer-ledger-detailed-print-area',
+      'customer-ledger-a5-print-area',
       'ledger-print-area',
       'customer-ledger-short-print-area',
       'crate-statement-print-area',
@@ -519,10 +561,12 @@ export async function triggerPrint(
   clone.style.margin = '0 auto';
   const isReceiptClone = clone.id === 'receipt-print-area';
   const isCrateAdjClone = clone.id === 'crate-adjustment-print-area';
+  const isCustomerLedgerA5Clone = clone.id === 'customer-ledger-a5-print-area';
   // Provide print-safe internal padding so content never cuts at physical sheet boundaries
-  const safePad = hasPrepaginatedB7Pages
-    ? '0'
-    : isCrateAdjClone
+  const safePad =
+    hasPrepaginatedB7Pages || isCustomerLedgerA5Clone
+      ? '0'
+      : isCrateAdjClone
     ? chosenSize === 'b7'
       ? '2.5mm 2.5mm 2mm 2.5mm'
       : chosenSize === 'b6'
@@ -544,12 +588,11 @@ export async function triggerPrint(
     ? '0.5mm 1mm 0.5mm 1mm'
     : chosenSize === 'b6'
     ? '0.5mm 1.5mm 1mm 1.5mm'
-    : chosenSize === 'a5'
-    ? '1mm 2mm 1mm 2mm'
     : chosenSize === 'compact'
     ? '1mm 2.5mm 1.5mm 2.5mm'
     : '1mm 2.5mm 2mm 2.5mm';
   clone.style.padding = safePad;
+  clone.style.paddingTop = '0mm';
   clone.style.marginTop = '0';
 
   if (hasPrepaginatedB7Pages) {
@@ -886,7 +929,15 @@ export async function generatePdfDoc(
           }
         } else {
           clonedElement.style.paddingTop =
-            paperSize === 'b7' ? (spec.widthMm === 105 ? '6px' : '4px') : paperSize === 'b6' ? '5px' : '8px';
+            paperSize === 'b7'
+              ? spec.widthMm === 105
+                ? '6px'
+                : '4px'
+              : paperSize === 'b6'
+              ? '5px'
+              : paperSize === 'a4'
+              ? '4px'
+              : '3px';
           if (paperSize === 'b7') {
             clonedElement.style.paddingLeft = spec.widthMm === 105 ? '7px' : '5px';
             clonedElement.style.paddingRight = spec.widthMm === 105 ? '7px' : '5px';
@@ -895,10 +946,6 @@ export async function generatePdfDoc(
             clonedElement.style.paddingLeft = '7px';
             clonedElement.style.paddingRight = '7px';
             clonedElement.style.paddingBottom = '6px';
-          } else if (paperSize === 'a5' || paperSize === 'compact') {
-            clonedElement.style.paddingLeft = '10px';
-            clonedElement.style.paddingRight = '10px';
-            clonedElement.style.paddingBottom = '8px';
           }
         }
 
@@ -1066,7 +1113,7 @@ export async function generatePdfDoc(
     } else {
       // Case 1: Fits cleanly on a single page (reserve bottom margin when dynamic footer is stamped)
       const isReceiptPdf = elementId === 'receipt-print-area';
-      const singlePageTolerance = paperSize === 'b7' || paperSize === 'b6' ? 1.03 : paperSize === 'a5' ? 1.02 : 1.04;
+      const singlePageTolerance = paperSize === 'b7' || paperSize === 'b6' ? 1.03 : 1.04;
       const effectiveSinglePageHeightMm = hasDynamicPageNumbers ? pageHeightMm - 10 : pageHeightMm;
       if (totalContentHeightMm <= effectiveSinglePageHeightMm * singlePageTolerance) {
         if (isReceiptPdf) {

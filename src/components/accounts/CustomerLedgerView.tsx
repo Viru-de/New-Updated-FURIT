@@ -255,7 +255,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
   };
 
   const handlePrint = () => {
-    triggerPrint('a4', 'customer-ledger-detailed-print-area');
+    triggerPrint('a5', 'customer-ledger-a5-print-area');
   };
 
   const handleShortPrint = () => {
@@ -391,7 +391,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                 ? 'opacity-50 cursor-not-allowed bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                 : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500 cursor-pointer'
             }`}
-            title="Print full Customer Ledger statement"
+            title="Print Customer Ledger statement (A5)"
           >
             <Printer className="h-3.5 w-3.5 shrink-0" /> Print Ledger
           </button>
@@ -818,11 +818,11 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse bg-white dark:bg-slate-900">
+          <table className="w-full print:table-fixed text-left text-sm border-collapse bg-white dark:bg-slate-900">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-100 text-[11px] print:text-[13.5px] font-bold print:font-extrabold uppercase tracking-wider text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                 <th className="px-3 py-3 print:px-2 print:py-2 w-24 print:w-[94px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold whitespace-nowrap">Date</th>
-                <th className="px-3.5 py-3 print:px-2.5 print:py-2 min-w-[260px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold">Particulars / Transaction</th>
+                <th className="px-3.5 py-3 print:px-2.5 print:py-2 min-w-[260px] print:min-w-0 text-slate-800 dark:text-slate-100 font-bold print:font-extrabold">Particulars / Transaction</th>
                 <th className="px-3 py-3 print:px-2 print:py-2 text-right w-24 print:w-[104px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold whitespace-nowrap">Debit (Dr)</th>
                 <th className="px-3 py-3 print:px-2 print:py-2 text-right w-24 print:w-[104px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold whitespace-nowrap">Credit (Cr)</th>
                 <th className="px-3 py-3 print:px-2 print:py-2 text-right w-28 print:w-[116px] text-slate-800 dark:text-slate-100 font-bold print:font-extrabold whitespace-nowrap">Balance (₹)</th>
@@ -860,7 +860,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                       <td className="px-3 py-3 print:px-2 print:py-2 font-mono-numbers text-xs print:text-[13px] print:font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap align-top tabular-nums">
                         {formatDate(entry.date)}
                       </td>
-                      <td className="px-3.5 py-3 print:px-2.5 print:py-2 text-slate-900 dark:text-slate-100 align-top min-w-[260px]">
+                      <td className="px-3.5 py-3 print:px-2.5 print:py-2 text-slate-900 dark:text-slate-100 align-top min-w-[260px] print:min-w-0">
                         <div
                           className={`font-bold text-sm sm:text-[15px] print:text-[13px] tracking-tight leading-snug ${
                             !isOb && displayParticulars.length <= 32 ? 'whitespace-nowrap' : ''
@@ -1037,22 +1037,22 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         </div>
 
         {/* Ledger Table: DATE | PARTICULARS | DEBIT | CREDIT | BALANCE */}
-        <div className="overflow-x-auto">
+        <div className="w-full overflow-visible">
           <table className="ledger-ref-table w-full table-fixed box-border text-left text-[13px] border-collapse bg-white text-black">
             <colgroup>
-              <col style={{ width: '94px' }} />
-              <col />
-              <col style={{ width: '104px' }} />
-              <col style={{ width: '104px' }} />
-              <col style={{ width: '116px' }} />
+              <col style={{ width: '12.5%' }} />
+              <col style={{ width: '47.5%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '14%' }} />
             </colgroup>
             <thead>
               <tr className="border-t border-b border-black bg-white text-[13.5px] font-extrabold uppercase tracking-wider text-black">
-                <th className="py-2 px-2 text-left border-r border-black/35 whitespace-nowrap box-border">DATE</th>
-                <th className="py-2 px-2.5 text-left border-r border-black/35 box-border">PARTICULARS</th>
-                <th className="py-2 px-2 text-right border-r border-black/35 whitespace-nowrap box-border">DEBIT</th>
-                <th className="py-2 px-2 text-right border-r border-black/35 whitespace-nowrap box-border">CREDIT</th>
-                <th className="py-2 px-2 text-right whitespace-nowrap box-border">BALANCE</th>
+                <th className="py-2 px-1.5 text-left border-r border-black/35 whitespace-nowrap box-border">DATE</th>
+                <th className="py-2 px-2 text-left border-r border-black/35 box-border">PARTICULARS</th>
+                <th className="py-2 px-1.5 text-right border-r border-black/35 whitespace-nowrap box-border">DEBIT</th>
+                <th className="py-2 px-1.5 text-right border-r border-black/35 whitespace-nowrap box-border">CREDIT</th>
+                <th className="py-2 px-1.5 text-right whitespace-nowrap box-border">BALANCE</th>
               </tr>
             </thead>
             <tbody className="bg-white text-black">
@@ -1178,20 +1178,19 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                   const crateNameVal = csRecord?.crateName || cashRecord?.crateName || spRecord?.crateName || '';
 
                   let crateLeft = '';
-                  let crateRight = '';
+                  const crateParts: string[] = [];
                   if (crateMovements && crateMovements.length > 0) {
-                    const parts = crateMovements
-                      .filter((m) => (m.outQuantity || 0) > 0 || (m.inQuantity || 0) > 0)
-                      .map((m) => {
+                    for (const m of crateMovements) {
+                      if ((m.outQuantity || 0) > 0 || (m.inQuantity || 0) > 0) {
                         const sub: string[] = [];
                         if (m.outQuantity > 0) sub.push(`${m.outQuantity}`);
                         if (m.inQuantity > 0) sub.push(`${m.inQuantity}`);
                         const cleanCrateName = stripLedgerCrateInOut(m.crateName) || m.crateName;
-                        return `${cleanCrateName}: ${sub.join(', ')}`;
-                      });
-                    if (parts.length > 0) {
+                        crateParts.push(`${cleanCrateName}: ${sub.join(', ')}`);
+                      }
+                    }
+                    if (crateParts.length > 0) {
                       crateLeft = 'Crates';
-                      crateRight = parts.join(' | ');
                     }
                   } else if (crateOutVal > 0 || crateInVal > 0) {
                     const sub: string[] = [];
@@ -1199,7 +1198,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                     if (crateInVal > 0) sub.push(`${crateInVal}`);
                     const cleanCrateName = stripLedgerCrateInOut(crateNameVal) || crateNameVal;
                     crateLeft = `Crates${cleanCrateName ? ` (${cleanCrateName})` : ''}`;
-                    crateRight = sub.join(', ');
+                    crateParts.push(sub.join(', '));
                   }
 
                   const cleanPrimaryRef = stripLedgerCrateInOut(shortInfo.primaryRef);
@@ -1233,41 +1232,43 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                             className="ledger-tx-row border-b border-black/35"
                           >
                             {/* DATE */}
-                            <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35">
+                            <td className="py-1.5 px-1.5 text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35 box-border overflow-hidden">
                               {isFirstChunk ? formatDate(entry.date) : ''}
                             </td>
 
                             {/* PARTICULARS */}
-                            <td className="py-1.5 px-2.5 text-[13px] font-bold text-black align-top border-r border-black/35">
+                            <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top border-r border-black/35 box-border overflow-hidden">
                               {isOb ? (
-                                <div className="ledger-tx-block font-bold text-[13px] text-black uppercase">
+                                <div className="ledger-tx-block font-bold text-[13px] text-black uppercase break-words">
                                   {cleanObLabel}
                                 </div>
                               ) : (
-                                <div className="ledger-tx-block space-y-0.5">
+                                <div className="ledger-tx-block space-y-0.5 max-w-full min-w-0">
                                   {/* Line 1: Transaction heading on Left, Account Ref / Qty on Right */}
-                                  <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black">
-                                    <span className="font-bold text-black whitespace-nowrap">
+                                  <div className="cl-tx-header flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0">
+                                    <span className="cl-tx-ref font-bold text-black min-w-0 break-words">
                                       {cleanPrimaryRef}
                                       {!isFirstChunk ? ' (contd.)' : ''}
                                     </span>
-                                    <div className="flex items-baseline gap-2.5 shrink-0 font-bold text-black tabular-nums">
-                                      {cleanAccountRef && (
-                                        <span className="uppercase font-bold whitespace-nowrap">
-                                          {cleanAccountRef}
-                                        </span>
-                                      )}
-                                      {isFirstChunk && txQty > 0 && (
-                                        <span className="font-bold whitespace-nowrap">
-                                          Qty:{txQty}
-                                        </span>
-                                      )}
-                                    </div>
+                                    {(cleanAccountRef || (isFirstChunk && txQty > 0)) && (
+                                      <div className="cl-tx-meta flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
+                                        {cleanAccountRef && (
+                                          <span className="uppercase font-bold whitespace-nowrap">
+                                            {cleanAccountRef}
+                                          </span>
+                                        )}
+                                        {isFirstChunk && txQty > 0 && (
+                                          <span className="font-bold whitespace-nowrap">
+                                            Qty:{txQty}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
 
                                   {/* Item details: Name on Left, Qty Unit [Weight] / Rate = Amount on Right */}
                                   {chunkItems.length > 0 ? (
-                                    <div className="space-y-0.5 text-black">
+                                    <div className="space-y-0.5 text-black max-w-full min-w-0">
                                       {chunkItems.map((it, iIdx) => {
                                         const itRate = Number(it.rate ?? 0);
                                         const itAmount = Number(it.amount ?? (it.qty * itRate));
@@ -1275,45 +1276,60 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                                         return (
                                           <div
                                             key={iIdx}
-                                            className="sp-detail-line flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black"
+                                            className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0"
                                           >
-                                            <span className="font-bold text-black uppercase">
+                                            <span className="font-bold text-black uppercase min-w-0 break-words">
                                               {it.name}
                                             </span>
-                                            <span className="font-bold text-black text-right shrink-0 tabular-nums">
+                                            <span className="font-bold text-black text-right ml-auto max-w-full whitespace-normal tabular-nums">
                                               <span className="whitespace-nowrap sp-qty-nowrap">
                                                 {it.qty} {it.unit}
                                               </span>
-                                              {it.weight && Number(it.weight) > 0 ? ` ${it.weight}kg` : ''}
-                                              {` / ₹${Number(itRate.toFixed(2))}`}
-                                              {itAmount > 0 ? ` = ${Number(itAmount.toFixed(2))}` : ''}
+                                              {it.weight && Number(it.weight) > 0 ? (
+                                                <span className="whitespace-nowrap">{` ${it.weight}kg`}</span>
+                                              ) : null}
+                                              <span className="whitespace-nowrap">{` / ₹${Number(itRate.toFixed(2))}`}</span>
+                                              {itAmount > 0 ? (
+                                                <span className="whitespace-nowrap">{` = ${Number(itAmount.toFixed(2))}`}</span>
+                                              ) : null}
                                             </span>
                                           </div>
                                         );
                                       })}
                                     </div>
                                   ) : isFirstChunk && spRecord && (spRecord.quantity > 0 || spRecord.rate > 0) ? (
-                                    <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold text-black tabular-nums">
+                                    <div className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold text-black max-w-full min-w-0 tabular-nums">
                                       <span>&nbsp;</span>
-                                      <span>
+                                      <span className="text-right ml-auto max-w-full whitespace-normal">
                                         <span className="whitespace-nowrap sp-qty-nowrap">
                                           {spRecord.quantity} {spRecord.unit || 'Crate'}
                                         </span>
-                                        {(spRecord.weight ?? spRecord.kg) ? ` ${spRecord.weight ?? spRecord.kg}kg` : ''}
-                                        {spRecord.rate ? ` / ₹${spRecord.rate}` : ''}
-                                        {spRecord.amount ? ` = ${Number(Number(spRecord.amount).toFixed(2))}` : ''}
+                                        {(spRecord.weight ?? spRecord.kg) ? (
+                                          <span className="whitespace-nowrap">{` ${spRecord.weight ?? spRecord.kg}kg`}</span>
+                                        ) : null}
+                                        {spRecord.rate ? (
+                                          <span className="whitespace-nowrap">{` / ₹${spRecord.rate}`}</span>
+                                        ) : null}
+                                        {spRecord.amount ? (
+                                          <span className="whitespace-nowrap">{` = ${Number(Number(spRecord.amount).toFixed(2))}`}</span>
+                                        ) : null}
                                       </span>
                                     </div>
                                   ) : null}
 
                                   {/* Expenses Breakdown: attached to the transaction's final chunk */}
                                   {isLastChunk && txExpenses.length > 0 && (
-                                    <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black">
-                                      <span>
-                                        {txExpenses.map((e) => `${e.name} ${Number(Number(e.amount).toFixed(2))}`).join('  ')}
-                                      </span>
+                                    <div className="sp-expense-line flex items-start justify-between gap-x-2 text-[13px] font-bold leading-snug text-black max-w-full min-w-0">
+                                      <div className="flex flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                                        {txExpenses.map((e, eIdx) => (
+                                          <span key={eIdx} className="whitespace-nowrap">
+                                            {e.name} {Number(Number(e.amount).toFixed(2))}
+                                            {eIdx < txExpenses.length - 1 ? ',' : ''}
+                                          </span>
+                                        ))}
+                                      </div>
                                       {totalExpenseSum > 0 && (
-                                        <span className="font-bold shrink-0 tabular-nums">
+                                        <span className="font-bold shrink-0 whitespace-nowrap ml-auto tabular-nums">
                                           {Number(totalExpenseSum.toFixed(2))}
                                         </span>
                                       )}
@@ -1322,9 +1338,16 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
 
                                   {/* Crate Movement if present: attached to the transaction's final chunk */}
                                   {isLastChunk && crateLeft && (
-                                    <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black tabular-nums">
-                                      <span>{crateLeft}</span>
-                                      <span className="shrink-0">{crateRight}</span>
+                                    <div className="sp-crate-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0 tabular-nums">
+                                      <span className="min-w-0 break-words">{crateLeft}</span>
+                                      <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 min-w-0 ml-auto text-right">
+                                        {crateParts.map((part, pIdx) => (
+                                          <span key={pIdx} className="whitespace-nowrap">
+                                            {part}
+                                            {pIdx < crateParts.length - 1 ? ' |' : ''}
+                                          </span>
+                                        ))}
+                                      </div>
                                     </div>
                                   )}
                                 </div>
@@ -1332,17 +1355,17 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                             </td>
 
                             {/* DEBIT */}
-                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35">
+                            <td className="py-1.5 px-1.5 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35 box-border overflow-hidden">
                               {isLastChunk ? debitVal : ''}
                             </td>
 
                             {/* CREDIT */}
-                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35">
+                            <td className="py-1.5 px-1.5 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums border-r border-black/35 box-border overflow-hidden">
                               {isLastChunk ? creditVal : ''}
                             </td>
 
                             {/* BALANCE */}
-                            <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums">
+                            <td className="py-1.5 px-1.5 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
                               {isLastChunk ? balanceVal : ''}
                             </td>
                           </tr>
@@ -1356,20 +1379,20 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
             <tfoot>
               {/* Total Row with Crate Balance on Left and Debit/Credit Totals aligned under columns */}
               <tr className="border-t border-b border-black text-[13.5px] bg-white text-black">
-                <td colSpan={2} className="py-1.5 px-2 text-left text-[13.5px] font-extrabold text-black border-r border-black/35 align-top">
+                <td colSpan={2} className="py-1.5 px-2 text-left text-[13.5px] font-extrabold text-black border-r border-black/35 align-top box-border">
                   <div>Crate Balance: {crateBalance}</div>
                   <div className="flex items-center gap-4">
                     <span>= {crateBalance}</span>
                     {totalQty > 0 && <span>Total Qty: {totalQty}</span>}
                   </div>
                 </td>
-                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-r border-black/35 align-top">
+                <td className="py-1.5 px-1.5 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-r border-black/35 align-top box-border overflow-hidden">
                   {ledger.totalDebit > 0 ? Number(ledger.totalDebit).toFixed(2) : ''}
                 </td>
-                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-r border-black/35 align-top">
+                <td className="py-1.5 px-1.5 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-r border-black/35 align-top box-border overflow-hidden">
                   {ledger.totalCredit > 0 ? Number(ledger.totalCredit).toFixed(2) : ''}
                 </td>
-                <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap align-top">
+                <td className="py-1.5 px-1.5 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap align-top box-border overflow-hidden">
                   &nbsp;
                 </td>
               </tr>
@@ -1377,8 +1400,8 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
               {/* Closing Balance & Signature grouped inside tfoot so the entire closing section appears on the final page together */}
               <tr className="ledger-closing-meta-row bg-white text-black">
                 <td colSpan={5} className="ledger-closing-meta-cell p-0 bg-white text-black">
-                  <div className="pt-2 pb-1 px-2 flex justify-end items-baseline gap-6 bg-white text-black">
-                    <span className="sp-closing-label text-[14.5px] font-extrabold uppercase tracking-wide text-black">
+                  <div className="pt-2 pb-1 px-2 flex flex-wrap justify-end items-baseline gap-x-4 gap-y-0.5 bg-white text-black">
+                    <span className="sp-closing-label text-[14.5px] font-extrabold uppercase tracking-wide text-black whitespace-nowrap">
                       CLOSING BALANCE :
                     </span>
                     <span className="sp-closing-value text-[16px] font-black text-black whitespace-nowrap tabular-nums">
@@ -1426,10 +1449,10 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         <div className="pb-1.5 mb-1">
           <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" ledgerHeaderReadableSize />
           <div className="flex justify-between items-end gap-4 pt-1">
-            {/* Top-Left: M/s: Customer Name only */}
-            <div className="max-w-[65%]">
-              <div className="sp-ledger-party-name text-[17px] font-extrabold text-black uppercase tracking-tight leading-tight">
-                M/s: {activeCustomer?.name || 'Customer'}
+            {/* Top-Left: M/S: Customer Name only */}
+            <div className="max-w-[65%] min-w-0">
+              <div className="sp-ledger-party-name text-[16px] font-extrabold text-black uppercase tracking-tight leading-tight break-words">
+                M/S: {activeCustomer?.name || 'Customer'}
               </div>
             </div>
 
@@ -1446,22 +1469,22 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         </div>
 
         {/* Short Ledger Table: DATE | PARTICULARS | DEBIT | CREDIT | BALANCE */}
-        <div className="overflow-x-auto">
+        <div className="w-full overflow-visible">
           <table className="sp-short-table w-full table-fixed box-border text-left text-[13px] border-collapse bg-white text-black">
             <colgroup>
-              <col style={{ width: '94px' }} />
-              <col />
-              <col style={{ width: '104px' }} />
-              <col style={{ width: '104px' }} />
-              <col style={{ width: '116px' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '47%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '14%' }} />
             </colgroup>
             <thead>
               <tr className="sp-short-col-header border-t border-b border-black bg-white text-[13.5px] font-extrabold uppercase tracking-wider text-black">
-                <th className="py-2 px-2 text-left whitespace-nowrap box-border">DATE</th>
-                <th className="py-2 px-2.5 text-left box-border">PARTICULARS</th>
-                <th className="py-2 px-2 text-right whitespace-nowrap box-border">DEBIT</th>
-                <th className="py-2 px-2 text-right whitespace-nowrap box-border">CREDIT</th>
-                <th className="py-2 px-2 text-right whitespace-nowrap box-border">BALANCE</th>
+                <th className="py-2 px-1.5 text-left whitespace-nowrap box-border">DATE</th>
+                <th className="py-2 px-2 text-left box-border">PARTICULARS</th>
+                <th className="py-2 px-1.5 text-right whitespace-nowrap box-border">DEBIT</th>
+                <th className="py-2 px-1.5 text-right whitespace-nowrap box-border">CREDIT</th>
+                <th className="py-2 px-1.5 text-right whitespace-nowrap box-border">BALANCE</th>
               </tr>
             </thead>
             <tbody className="bg-white text-black">
@@ -1496,41 +1519,43 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                       key={`short-${entry.id}`}
                       className={`ledger-tx-row ${isShaded ? 'sp-zebra-even bg-[#eaedf1]' : 'sp-zebra-odd bg-white'}`}
                     >
-                      <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums">
+                      <td className="py-1.5 px-1.5 text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
                         {formatDate(entry.date)}
                       </td>
-                      <td className="py-1.5 px-2.5 text-[13px] font-bold text-black align-top">
+                      <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top box-border overflow-hidden">
                         {isOb ? (
-                          <span className="font-bold text-[13px] text-black uppercase">
+                          <span className="font-bold text-[13px] text-black uppercase break-words">
                             {cleanPrimaryRef || 'Opening Balance'}
                           </span>
                         ) : (
-                          <div className="flex items-baseline justify-between gap-3 text-[13px] font-bold leading-snug text-black">
-                            <span className="font-bold text-black whitespace-nowrap">
+                          <div className="cl-tx-header flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0">
+                            <span className="cl-tx-ref font-bold text-black min-w-0 break-words">
                               {cleanPrimaryRef}
                             </span>
-                            <div className="flex items-baseline gap-2.5 shrink-0 font-bold text-black tabular-nums">
-                              {cleanAccountRef && (
-                                <span className="uppercase font-bold whitespace-nowrap">
-                                  {cleanAccountRef}
-                                </span>
-                              )}
-                              {shortInfo.qty > 0 && (
-                                <span className="font-bold whitespace-nowrap">
-                                  Qty:{shortInfo.qty}
-                                </span>
-                              )}
-                            </div>
+                            {(cleanAccountRef || shortInfo.qty > 0) && (
+                              <div className="cl-tx-meta flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
+                                {cleanAccountRef && (
+                                  <span className="uppercase font-bold whitespace-nowrap">
+                                    {cleanAccountRef}
+                                  </span>
+                                )}
+                                {shortInfo.qty > 0 && (
+                                  <span className="font-bold whitespace-nowrap">
+                                    Qty:{shortInfo.qty}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         )}
                       </td>
-                      <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums">
+                      <td className="py-1.5 px-1.5 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
                         {debitVal}
                       </td>
-                      <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums">
+                      <td className="py-1.5 px-1.5 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
                         {creditVal}
                       </td>
-                      <td className="py-1.5 px-2 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums">
+                      <td className="py-1.5 px-1.5 text-right text-[13px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
                         {balanceVal}
                       </td>
                     </tr>
@@ -1540,32 +1565,32 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
             </tbody>
             <tfoot>
               <tr className="sp-short-total-row border-t border-black text-[13.5px] bg-white text-black">
-                <td colSpan={2} className="pt-1.5 pb-0.5 px-2 text-left text-[13.5px] font-extrabold text-black align-top">
+                <td colSpan={2} className="pt-1.5 pb-0.5 px-2 text-left text-[13.5px] font-extrabold text-black align-top box-border">
                   <div>Crate Balance: {crateBalance}</div>
                 </td>
-                <td className="pt-1.5 pb-0.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums align-top">
+                <td className="pt-1.5 pb-0.5 px-1.5 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums align-top box-border overflow-hidden">
                   {ledger.totalDebit > 0 ? Number(ledger.totalDebit).toFixed(2) : ''}
                 </td>
-                <td className="pt-1.5 pb-0.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums align-top">
+                <td className="pt-1.5 pb-0.5 px-1.5 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums align-top box-border overflow-hidden">
                   {ledger.totalCredit > 0 ? Number(ledger.totalCredit).toFixed(2) : ''}
                 </td>
-                <td className="pt-1.5 pb-0.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap align-top">
+                <td className="pt-1.5 pb-0.5 px-1.5 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap align-top box-border overflow-hidden">
                   &nbsp;
                 </td>
               </tr>
               <tr className="sp-short-closing-row bg-white text-black">
-                <td colSpan={2} className="py-1 px-2 text-left text-[13.5px] font-extrabold text-black align-top">
-                  <div className="flex items-center gap-4">
+                <td colSpan={2} className="py-1 px-2 text-left text-[13.5px] font-extrabold text-black align-top box-border">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
                     <span>= {crateBalance}</span>
                     {totalQty > 0 && <span>Total Qty: {totalQty}</span>}
                   </div>
                 </td>
-                <td colSpan={3} className="sp-short-closing-cell border-t border-black py-1.5 px-2 align-top">
-                  <div className="flex items-baseline justify-between gap-4">
+                <td colSpan={3} className="sp-short-closing-cell border-t border-black py-1.5 px-1.5 align-top box-border">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                     <span className="sp-closing-label text-[14.5px] font-extrabold uppercase tracking-wide text-black whitespace-nowrap">
                       CLOSING BALANCE :
                     </span>
-                    <span className="sp-closing-value text-[16px] font-black text-black whitespace-nowrap tabular-nums">
+                    <span className="sp-closing-value text-[16px] font-black text-black whitespace-nowrap ml-auto tabular-nums">
                       {Math.abs(ledger.closingBalance).toFixed(2)} {ledger.closingBalance > 0 ? 'Dr' : ledger.closingBalance < 0 ? 'Cr' : ''}
                     </span>
                   </div>
@@ -1595,9 +1620,424 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         {/* Dynamic Page Footer */}
         <div
           data-sp-page-footer="true"
-          className="sp-page-footer mt-2 pt-1 border-t border-slate-300 flex justify-between items-center text-[10.5px] font-medium text-black bg-white"
+          className="sp-page-footer mt-2 pt-1 border-t border-black flex justify-between items-center text-[10px] font-medium text-black bg-white"
         >
-          <span>{currentProfile.name || defaultProfile.name}</span>
+          <span className="uppercase">{currentProfile.name || defaultProfile.name}</span>
+          <span data-sp-page-number="true"></span>
+        </div>
+      </div>
+
+      {/* Restored Old A5 Portrait Print Ledger Layout (Matches uploaded A5 reference screenshot exactly) */}
+      <div
+        id="customer-ledger-a5-print-area"
+        data-theme-isolated="true"
+        data-dynamic-page-numbers="true"
+        className="hidden bg-white text-black print-bill-canvas sp-ledger-uniform-font cl-a5-ref-canvas max-w-[560px] w-full mx-auto pt-0.5 px-1 pb-1"
+        style={{ fontFamily: "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif" }}
+      >
+        {/* Header Layout: Centered Company Header, then M/S: Customer on Left & ACCOUNT DETAILS + Date Range on Right */}
+        <div className="pb-1.5 mb-1">
+          <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" paperSize="a5" ledgerHeaderReadableSize />
+          <div className="flex justify-between items-end gap-3 pt-1.5 pb-0.5">
+            <div className="max-w-[62%] min-w-0">
+              <div className="cl-a5-party-name text-[12.5px] font-extrabold text-black uppercase tracking-tight leading-tight break-words">
+                M/S: {activeCustomer?.name || 'Customer'}
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="cl-a5-account-heading text-[13px] font-black uppercase tracking-wide text-black leading-tight">
+                ACCOUNT DETAILS
+              </div>
+              <div className="cl-a5-date-range text-[10.5px] font-bold text-black mt-0.5 tabular-nums">
+                <span>{printedDateLabel}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* A5 Ledger Table: DATE | PARTICULARS | DEBIT | CREDIT | BALANCE with full 4-sided borders & grid */}
+        <div className="w-full overflow-visible">
+          <table className="cl-a5-table w-full table-fixed box-border text-left text-[10px] border-collapse bg-white text-black">
+            <colgroup>
+              <col style={{ width: '14.5%' }} />
+              <col style={{ width: '47.5%' }} />
+              <col style={{ width: '12.5%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '13.5%' }} />
+            </colgroup>
+            <thead>
+              <tr className="bg-white text-[10.5px] font-extrabold uppercase tracking-wide text-black">
+                <th className="py-1.5 px-1.5 text-left whitespace-nowrap box-border">DATE</th>
+                <th className="py-1.5 px-1.5 text-left box-border">PARTICULARS</th>
+                <th className="py-1.5 px-1.5 text-right whitespace-nowrap box-border">DEBIT</th>
+                <th className="py-1.5 px-1.5 text-right whitespace-nowrap box-border">CREDIT</th>
+                <th className="py-1.5 px-1.5 text-right whitespace-nowrap box-border">BALANCE</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white text-black">
+              {ledger.entries.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-[10px] font-bold text-black">
+                    {activeCustomer
+                      ? 'No transactions found for this customer in the selected period.'
+                      : 'Please select a customer to view their A5 ledger statement.'}
+                  </td>
+                </tr>
+              ) : (
+                ledger.entries.map((entry) => {
+                  const isOb = entry.referenceType === 'Opening Balance';
+                  const refKey = entry.referenceId || entry.id;
+                  const csRecord =
+                    entry.referenceType === 'Credit Sale' || entry.referenceType === 'Group Sale'
+                      ? creditSalesMap.get(refKey)
+                      : undefined;
+                  const cashRecord =
+                    entry.referenceType === 'Cash Sale'
+                      ? cashSalesMap.get(refKey)
+                      : undefined;
+                  const spRecord =
+                    entry.referenceType === 'Sale Proceeds'
+                      ? saleProceedsMap.get(refKey)
+                      : undefined;
+                  const receiptRecord =
+                    entry.referenceType === 'Receipt'
+                      ? receiptsMap.get(refKey)
+                      : undefined;
+
+                  const shortInfo = formatCustomerLedgerShortParticulars(entry, {
+                    csRecord,
+                    cashRecord,
+                    spRecord,
+                    receiptRecord,
+                  });
+
+                  const rawItems: Array<{
+                    name: string;
+                    qty: number;
+                    unit: string;
+                    weight?: number;
+                    rate: number;
+                    amount: number;
+                  }> = [];
+
+                  if (csRecord?.items && csRecord.items.length > 0) {
+                    for (const it of csRecord.items) {
+                      rawItems.push({
+                        name: it.fruitName,
+                        qty: it.quantity,
+                        unit: it.unit,
+                        weight: it.kg,
+                        rate: it.rate,
+                        amount: it.amount,
+                      });
+                    }
+                  } else if (cashRecord?.items && cashRecord.items.length > 0) {
+                    for (const it of cashRecord.items) {
+                      rawItems.push({
+                        name: it.fruitName,
+                        qty: it.quantity,
+                        unit: it.unit,
+                        weight: it.kg,
+                        rate: it.rate,
+                        amount: it.amount,
+                      });
+                    }
+                  } else if (spRecord?.items && spRecord.items.length > 0) {
+                    for (const it of spRecord.items) {
+                      rawItems.push({
+                        name: it.fruitName,
+                        qty: it.quantity,
+                        unit: it.unit,
+                        weight: it.weight ?? it.kg,
+                        rate: it.rate,
+                        amount: it.amount,
+                      });
+                    }
+                  } else if (entry.subDetails?.items && entry.subDetails.items.length > 0) {
+                    for (const it of entry.subDetails.items) {
+                      rawItems.push({
+                        name: it.name,
+                        qty: it.qty,
+                        unit: it.unit,
+                        rate: it.rate,
+                        amount: it.amount,
+                      });
+                    }
+                  }
+
+                  const txQty =
+                    rawItems.length > 0
+                      ? Math.round(rawItems.reduce((s, it) => s + (Number(it.qty) || 0), 0) * 1000) / 1000
+                      : spRecord
+                      ? spRecord.quantity
+                      : entry.subDetails?.qty || 0;
+
+                  const txExpenses =
+                    csRecord?.expenses?.length
+                      ? csRecord.expenses
+                      : cashRecord?.expenses?.length
+                      ? cashRecord.expenses
+                      : spRecord?.expenses?.length
+                      ? spRecord.expenses
+                      : entry.subDetails?.expenses || [];
+
+                  const totalExpenseSum =
+                    csRecord?.expenseTotal ??
+                    cashRecord?.expenseTotal ??
+                    spRecord?.totalExpense ??
+                    txExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+                  const crateMovements = csRecord?.crateMovements?.length
+                    ? csRecord.crateMovements
+                    : cashRecord?.crateMovements?.length
+                    ? cashRecord.crateMovements
+                    : undefined;
+                  const crateOutVal = csRecord?.crateOut ?? cashRecord?.crateOut ?? entry.subDetails?.crateOut ?? 0;
+                  const crateInVal = csRecord?.crateIn ?? cashRecord?.crateIn ?? entry.subDetails?.crateIn ?? 0;
+                  const crateNameVal = csRecord?.crateName || cashRecord?.crateName || spRecord?.crateName || '';
+
+                  let crateLeft = '';
+                  const crateParts: string[] = [];
+                  if (crateMovements && crateMovements.length > 0) {
+                    for (const m of crateMovements) {
+                      if ((m.outQuantity || 0) > 0 || (m.inQuantity || 0) > 0) {
+                        const sub: string[] = [];
+                        if (m.outQuantity > 0) sub.push(`${m.outQuantity}`);
+                        if (m.inQuantity > 0) sub.push(`${m.inQuantity}`);
+                        const cleanCrateName = stripLedgerCrateInOut(m.crateName) || m.crateName;
+                        crateParts.push(`${cleanCrateName}: ${sub.join(', ')}`);
+                      }
+                    }
+                    if (crateParts.length > 0) {
+                      crateLeft = 'Crates';
+                    }
+                  } else if (crateOutVal > 0 || crateInVal > 0) {
+                    const sub: string[] = [];
+                    if (crateOutVal > 0) sub.push(`${crateOutVal}`);
+                    if (crateInVal > 0) sub.push(`${crateInVal}`);
+                    const cleanCrateName = stripLedgerCrateInOut(crateNameVal) || crateNameVal;
+                    crateLeft = `Crates${cleanCrateName ? ` (${cleanCrateName})` : ''}`;
+                    crateParts.push(sub.join(', '));
+                  }
+
+                  const cleanPrimaryRef = stripLedgerCrateInOut(shortInfo.primaryRef);
+                  const cleanAccountRef = stripLedgerCrateInOut(shortInfo.accountRef);
+                  const cleanObLabel = stripLedgerCrateInOut(sanitizeOpeningBalanceLabel(entry.particulars)) || 'Opening Balance';
+
+                  const debitVal = entry.debit !== null && entry.debit !== undefined && entry.debit > 0 ? Number(entry.debit).toFixed(2) : '';
+                  const creditVal = entry.credit !== null && entry.credit !== undefined && entry.credit > 0 ? Number(entry.credit).toFixed(2) : '';
+                  const balanceVal = entry.balance < 0 ? `(${Math.abs(entry.balance).toFixed(2)})` : Number(entry.balance).toFixed(2);
+
+                  const ITEM_CHUNK_LIMIT = 18;
+                  const ITEM_CHUNK_SIZE = 16;
+                  const itemChunks: typeof rawItems[] =
+                    rawItems.length > ITEM_CHUNK_LIMIT
+                      ? Array.from(
+                          { length: Math.ceil(rawItems.length / ITEM_CHUNK_SIZE) },
+                          (_, cIdx) => rawItems.slice(cIdx * ITEM_CHUNK_SIZE, (cIdx + 1) * ITEM_CHUNK_SIZE)
+                        )
+                      : [rawItems];
+
+                  return (
+                    <React.Fragment key={`cl-a5-grp-${entry.id}`}>
+                      {itemChunks.map((chunkItems, chunkIdx) => {
+                        const isFirstChunk = chunkIdx === 0;
+                        const isLastChunk = chunkIdx === itemChunks.length - 1;
+                        return (
+                          <tr
+                            key={`cl-a5-${entry.id}${itemChunks.length > 1 ? `-c${chunkIdx}` : ''}`}
+                            className="ledger-tx-row"
+                          >
+                            <td className="py-1.5 px-1.5 text-[10px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
+                              {isFirstChunk ? formatDate(entry.date) : ''}
+                            </td>
+
+                            <td className="py-1.5 px-1.5 text-[10px] font-bold text-black align-top box-border overflow-hidden">
+                              {isOb ? (
+                                <div className="ledger-tx-block font-bold text-[10px] text-black uppercase break-words">
+                                  {cleanObLabel}
+                                </div>
+                              ) : (
+                                <div className="ledger-tx-block space-y-0.5 max-w-full min-w-0">
+                                  <div className="cl-tx-header flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10px] font-bold leading-snug text-black max-w-full min-w-0">
+                                    <span className="cl-tx-ref font-bold text-black min-w-0 break-words">
+                                      {cleanPrimaryRef}
+                                      {!isFirstChunk ? ' (contd.)' : ''}
+                                    </span>
+                                    {(cleanAccountRef || (isFirstChunk && txQty > 0)) && (
+                                      <div className="cl-tx-meta flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
+                                        {cleanAccountRef && (
+                                          <span className="uppercase font-bold whitespace-nowrap">
+                                            {cleanAccountRef}
+                                          </span>
+                                        )}
+                                        {isFirstChunk && txQty > 0 && (
+                                          <span className="font-bold whitespace-nowrap">
+                                            Qty:{txQty}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {chunkItems.length > 0 ? (
+                                    <div className="space-y-0.5 text-black max-w-full min-w-0">
+                                      {chunkItems.map((it, iIdx) => {
+                                        const itRate = Number(it.rate ?? 0);
+                                        const itAmount = Number(it.amount ?? (it.qty * itRate));
+
+                                        return (
+                                          <div
+                                            key={iIdx}
+                                            className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 text-[10px] font-bold leading-snug text-black max-w-full min-w-0"
+                                          >
+                                            <span className="font-bold text-black uppercase flex-1 min-w-[70px] break-words">
+                                              {it.name}
+                                            </span>
+                                            <span className="font-bold text-black text-right ml-auto max-w-full whitespace-normal tabular-nums">
+                                              <span className="whitespace-nowrap sp-qty-nowrap">
+                                                {it.qty} {it.unit}
+                                              </span>
+                                              {it.weight && Number(it.weight) > 0 ? (
+                                                <span className="whitespace-nowrap">{` ${it.weight}kg`}</span>
+                                              ) : null}
+                                              <span className="whitespace-nowrap">{` / ₹${Number(itRate.toFixed(2))}`}</span>
+                                              {itAmount > 0 ? (
+                                                <span className="whitespace-nowrap">{` = ${Number(itAmount.toFixed(2))}`}</span>
+                                              ) : null}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : isFirstChunk && spRecord && (spRecord.quantity > 0 || spRecord.rate > 0) ? (
+                                    <div className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 text-[10px] font-bold text-black max-w-full min-w-0 tabular-nums">
+                                      <span>&nbsp;</span>
+                                      <span className="text-right ml-auto max-w-full whitespace-normal">
+                                        <span className="whitespace-nowrap sp-qty-nowrap">
+                                          {spRecord.quantity} {spRecord.unit || 'Crate'}
+                                        </span>
+                                        {(spRecord.weight ?? spRecord.kg) ? (
+                                          <span className="whitespace-nowrap">{` ${spRecord.weight ?? spRecord.kg}kg`}</span>
+                                        ) : null}
+                                        {spRecord.rate ? (
+                                          <span className="whitespace-nowrap">{` / ₹${spRecord.rate}`}</span>
+                                        ) : null}
+                                        {spRecord.amount ? (
+                                          <span className="whitespace-nowrap">{` = ${Number(Number(spRecord.amount).toFixed(2))}`}</span>
+                                        ) : null}
+                                      </span>
+                                    </div>
+                                  ) : null}
+
+                                  {isLastChunk && txExpenses.length > 0 && (
+                                    <div className="sp-expense-line flex items-start justify-between gap-x-2 text-[10px] font-bold leading-snug text-black max-w-full min-w-0">
+                                      <div className="flex flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                                        {txExpenses.map((e, eIdx) => (
+                                          <span key={eIdx} className="whitespace-nowrap">
+                                            {e.name} {Number(Number(e.amount).toFixed(2))}
+                                          </span>
+                                        ))}
+                                      </div>
+                                      {totalExpenseSum > 0 && (
+                                        <span className="font-bold shrink-0 whitespace-nowrap ml-auto tabular-nums">
+                                          {Number(totalExpenseSum.toFixed(2))}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  {isLastChunk && crateLeft && (
+                                    <div className="sp-crate-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10px] font-bold leading-snug text-black max-w-full min-w-0 tabular-nums">
+                                      <span className="min-w-0 break-words">{crateLeft}</span>
+                                      <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 min-w-0 ml-auto text-right">
+                                        {crateParts.map((part, pIdx) => (
+                                          <span key={pIdx} className="whitespace-nowrap">
+                                            {part}
+                                            {pIdx < crateParts.length - 1 ? ' |' : ''}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="py-1.5 px-1.5 text-right text-[10px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
+                              {isLastChunk ? debitVal : ''}
+                            </td>
+
+                            <td className="py-1.5 px-1.5 text-right text-[10px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
+                              {isLastChunk ? creditVal : ''}
+                            </td>
+
+                            <td className="py-1.5 px-1.5 text-right text-[10px] font-bold text-black align-top whitespace-nowrap tabular-nums box-border overflow-hidden">
+                              {isLastChunk ? balanceVal : ''}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="cl-a5-total-row text-[10px] bg-white text-black">
+                <td colSpan={2} className="py-1.5 px-1.5 text-left text-[10px] font-extrabold text-black align-top box-border">
+                  <div>Crate Balance: {crateBalance}</div>
+                  <div className="flex items-center gap-3">
+                    <span>= {crateBalance}</span>
+                    {totalQty > 0 && <span>Total Qty: {totalQty}</span>}
+                  </div>
+                </td>
+                <td className="py-1.5 px-1.5 text-right text-[10px] font-extrabold text-black whitespace-nowrap tabular-nums align-top box-border overflow-hidden">
+                  {ledger.totalDebit > 0 ? Number(ledger.totalDebit).toFixed(2) : ''}
+                </td>
+                <td className="py-1.5 px-1.5 text-right text-[10px] font-extrabold text-black whitespace-nowrap tabular-nums align-top box-border overflow-hidden">
+                  {ledger.totalCredit > 0 ? Number(ledger.totalCredit).toFixed(2) : ''}
+                </td>
+                <td className="py-1.5 px-1.5 text-right text-[10px] font-extrabold text-black whitespace-nowrap align-top box-border overflow-hidden">
+                  &nbsp;
+                </td>
+              </tr>
+
+              <tr className="ledger-closing-meta-row bg-white text-black">
+                <td colSpan={5} className="ledger-closing-meta-cell p-0 bg-white text-black">
+                  <div className="pt-1.5 pb-1 px-1 flex flex-wrap justify-end items-baseline gap-x-3 gap-y-0.5 bg-white text-black">
+                    <span className="cl-a5-closing-label text-[11px] font-extrabold uppercase tracking-wide text-black whitespace-nowrap">
+                      CLOSING BALANCE :
+                    </span>
+                    <span className="cl-a5-closing-value text-[12px] font-black text-black whitespace-nowrap tabular-nums">
+                      {Math.abs(ledger.closingBalance).toFixed(2)} {ledger.closingBalance > 0 ? 'Dr' : ledger.closingBalance < 0 ? 'Cr' : ''}
+                    </span>
+                  </div>
+                  <div className="px-1 pt-1.5 pb-1 flex justify-between items-end text-[8.5px] bg-white text-black">
+                    <div className="text-[8.5px] font-semibold text-black">
+                      Software Developed By: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[8.5px] font-bold uppercase text-black">
+                        {formatCompanySignature(currentProfile)}
+                      </div>
+                      <div className="text-[8px] uppercase tracking-wider text-black mt-2.5">
+                        AUTHORISED SIGNATURE
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {/* Dynamic Page Footer */}
+        <div
+          data-sp-page-footer="true"
+          className="sp-page-footer mt-1.5 pt-1 border-t border-black flex justify-between items-center text-[8.5px] font-semibold text-black bg-white"
+        >
+          <span className="uppercase">{currentProfile.name || defaultProfile.name}</span>
           <span data-sp-page-number="true"></span>
         </div>
       </div>
