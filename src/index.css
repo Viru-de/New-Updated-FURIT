@@ -978,14 +978,6 @@ input.no-spinners {
   padding-bottom: 1px !important;
   overflow: visible !important;
 }
-#crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name,
-[data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name {
-  font-size: 14px !important;
-}
-#crate-adjustment-print-area[data-paper-size="b6"] .print-business-header--crate-adj-compact .print-business-short-name,
-[data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="b6"] .print-business-header--crate-adj-compact .print-business-short-name {
-  font-size: 11px !important;
-}
 #crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name,
 [data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name {
   font-size: 11px !important;
@@ -1090,80 +1082,158 @@ input.no-spinners {
 }
 
 /* Responsive PDF & Canvas Format Fit for A5, Small Bill (compact), B6, and B7 */
+[data-pdf-export="true"]#mandi-print-area[data-paper-size="a5"],
+[data-pdf-export="true"]#receipt-print-area[data-paper-size="a5"],
+[data-pdf-export="true"]#crate-receipt-print-area[data-paper-size="a5"],
+[data-pdf-export="true"]#crate-adjustment-print-area[data-paper-size="a5"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+[data-pdf-export="true"]#mandi-print-area[data-paper-size="a5"] .overflow-x-auto,
+[data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] .overflow-x-auto,
+[data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .overflow-x-auto,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] .overflow-x-auto,
+[data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] .overflow-x-auto,
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .overflow-x-auto,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] .overflow-x-auto {
+  overflow: visible !important;
+  max-width: 100% !important;
+}
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"],
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"],
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"],
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"],
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] {
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"],
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
   padding-left: 8px !important;
   padding-right: 8px !important;
 }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table {
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table {
   table-layout: fixed !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table th,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table td,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table th,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table td {
+  min-width: 0 !important;
+}
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table th:nth-child(6),
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table td:nth-child(6),
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table th:nth-child(6),
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table td:nth-child(6) {
+  display: none !important;
+}
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(1) { width: 16% !important; }
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table thead th:nth-child(1),
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(1) { width: 16% !important; }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(2) { width: 41% !important; }
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table thead th:nth-child(2),
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(2) { width: 41% !important; }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
 [data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table thead th:nth-child(3),
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(3),
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(4) { width: 13.5% !important; }
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table thead th:nth-child(4),
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(4) { width: 13.5% !important; }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(5) { width: 16% !important; }
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table thead th:nth-child(5),
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(5) { width: 16% !important; }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table th,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table th,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table th,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table th,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table th {
-  font-size: 11px !important;
-  padding: 4.5px 3.5px !important;
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table th,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table th {
+  font-size: 10.5px !important;
+  padding: 4px 2.5px !important;
   box-sizing: border-box !important;
 }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table tbody td,
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table tbody td *,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td *,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table tbody td,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table tbody td *,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td *,
 [data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td * {
-  font-size: 10.5px !important;
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td *,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table tbody td,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table tbody td * {
+  font-size: 10px !important;
   font-weight: 700 !important;
-  line-height: 1.3 !important;
+  line-height: 1.28 !important;
 }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table tbody td,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table tbody td,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td {
-  padding: 3.5px 3.5px !important;
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table tbody td {
+  padding: 3.5px 2.5px !important;
   box-sizing: border-box !important;
 }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex {
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex {
   flex-wrap: wrap !important;
   gap: 1px 6px !important;
+  min-width: 0 !important;
+}
+[data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+[data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+[data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+[data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+[data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+[data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+[data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .sp-detail-line > span.shrink-0,
+[data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .sp-detail-line > span.shrink-0 {
+  flex-shrink: 1 !important;
+  white-space: normal !important;
+  max-width: 100% !important;
 }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) > div,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div {
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div {
   max-width: 100% !important;
   overflow-wrap: anywhere !important;
   word-break: break-word !important;
@@ -1171,42 +1241,63 @@ input.no-spinners {
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] tfoot > tr.sp-short-closing-row > td,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] tfoot > tr:first-child > td,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
 [data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] tfoot > tr.sp-short-closing-row > td {
-  font-size: 11px !important;
-  padding: 4px 3.5px !important;
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] tfoot > tr.sp-short-closing-row > td,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] tfoot > tr:first-child > td {
+  font-size: 10.5px !important;
+  padding: 4px 2.5px !important;
+}
+[data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .sp-short-closing-cell > div,
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-short-closing-cell > div {
+  gap: 4px !important;
+  flex-wrap: wrap !important;
 }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child,
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child *,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child *,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child *,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child *,
 [data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child * {
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child *,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child * {
   font-size: 9.5px !important;
 }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] .sp-closing-label,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .sp-closing-label,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] .sp-closing-label,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] .sp-closing-label,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-closing-label { font-size: 12px !important; }
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-closing-label,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] .sp-closing-label { font-size: 11px !important; }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] .sp-closing-value,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .sp-closing-value,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] .sp-closing-value,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] .sp-closing-value,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-closing-value { font-size: 13px !important; }
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-closing-value,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] .sp-closing-value { font-size: 12px !important; }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] .sp-ledger-party-name,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .sp-ledger-party-name,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] .sp-ledger-party-name,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] .sp-ledger-party-name,
 [data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-ledger-party-name,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] .sp-ledger-party-name,
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] .sp-ledger-account-heading,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .sp-ledger-account-heading,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] .sp-ledger-account-heading,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] .sp-ledger-account-heading,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-ledger-account-heading { font-size: 13.5px !important; }
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-ledger-account-heading,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] .sp-ledger-account-heading { font-size: 13px !important; }
 [data-pdf-export="true"]#sale-proceeds-print-area[data-paper-size="a5"] .sp-ledger-date-range,
 [data-pdf-export="true"]#sale-proceeds-short-print-area[data-paper-size="a5"] .sp-ledger-date-range,
+[data-pdf-export="true"]#sale-proceeds-screen-table[data-paper-size="a5"] .sp-ledger-date-range,
 [data-pdf-export="true"]#customer-ledger-detailed-print-area[data-paper-size="a5"] .sp-ledger-date-range,
-[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-ledger-date-range { font-size: 10.5px !important; }
+[data-pdf-export="true"]#customer-ledger-short-print-area[data-paper-size="a5"] .sp-ledger-date-range,
+[data-pdf-export="true"]#ledger-print-area[data-paper-size="a5"] .sp-ledger-date-range { font-size: 10px !important; }
 [data-pdf-export="true"][data-paper-size="a5"] .sp-page-footer,
 [data-pdf-export="true"] [data-paper-size="a5"] .sp-page-footer { font-size: 9.5px !important; margin-top: 6px !important; padding-top: 3px !important; }
 
@@ -1616,6 +1707,23 @@ input.no-spinners {
   background-color: #f8fafc !important;
   border: 1px solid #94a3b8 !important;
 }
+[data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+[data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .overflow-x-auto {
+  overflow: visible !important;
+  max-width: 100% !important;
+}
+[data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-customer-col,
+[data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-summary-col,
+[data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-closing-card > div {
+  min-width: 0 !important;
+  overflow-wrap: break-word !important;
+}
 [data-pdf-export="true"]#crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-doc-header {
   padding: 2px 2px 6px 2px !important;
   margin-bottom: 6px !important;
@@ -1994,6 +2102,8 @@ input.no-spinners {
 
 /* Group Sale Daily Summary A5 PDF */
 [data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] {
+  width: 100% !important;
+  max-width: 100% !important;
   padding: 4px 6px !important;
   box-sizing: border-box !important;
 }
@@ -2013,31 +2123,41 @@ input.no-spinners {
   border-collapse: collapse !important;
   box-sizing: border-box !important;
 }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(1),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(1) { width: 5% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(2),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(2) { width: 10% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(3),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(3) { width: 19% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(4),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(4) { width: 17% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(5),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(5) { width: 6.5% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(6),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(6) { width: 7% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(7),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(7) { width: 8.5% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(8),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(8) { width: 8.5% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(9),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(9) { width: 6.5% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th:nth-child(10),
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td:nth-child(10) { width: 12% !important; }
-[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th,
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(1),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(1) { width: 5% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(2),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(2) { width: 10% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(3),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(3) { width: 19% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(4),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(4) { width: 16.5% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(5),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(5) { width: 6.5% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(6),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(6) { width: 7% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(7),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(7) { width: 8.5% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(8),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(8) { width: 8.5% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(9),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(9) { width: 6.5% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(10),
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(10) { width: 12.5% !important; }
+[data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table th {
+  padding: 3px 1.5px !important;
+  font-size: 7.5px !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.01em !important;
+  white-space: normal !important;
+  box-sizing: border-box !important;
+  overflow-wrap: break-word !important;
+  word-break: break-word !important;
+}
 [data-pdf-export="true"]#group-sale-print-summary[data-paper-size="a5"] table td {
-  padding: 3px 2px !important;
-  font-size: 8.5px !important;
-  line-height: 1.25 !important;
+  padding: 2.5px 1.5px !important;
+  font-size: 8px !important;
+  line-height: 1.22 !important;
+  white-space: normal !important;
   box-sizing: border-box !important;
   overflow-wrap: break-word !important;
   word-break: break-word !important;
@@ -2050,8 +2170,15 @@ input.no-spinners {
 
 /* Accounting Reports (6 Tabs) A5 PDF */
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] {
+  width: 100% !important;
+  max-width: 100% !important;
   padding: 4px 6px !important;
   box-sizing: border-box !important;
+}
+[data-pdf-export="true"]#report-print-area[data-paper-size="a5"] .overflow-hidden,
+[data-pdf-export="true"]#report-print-area[data-paper-size="a5"] .overflow-x-auto {
+  overflow: visible !important;
+  max-width: 100% !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] > div {
   margin-top: 4px !important;
@@ -2077,24 +2204,36 @@ input.no-spinners {
   line-height: 1.25 !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] table {
+  table-layout: fixed !important;
   width: 100% !important;
   max-width: 100% !important;
+  border-collapse: collapse !important;
   box-sizing: border-box !important;
+}
+[data-pdf-export="true"]#report-print-area[data-paper-size="a5"] table th.w-32,
+[data-pdf-export="true"]#report-print-area[data-paper-size="a5"] table th.w-36 {
+  width: 17% !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] table thead th {
-  padding: 4px 4px !important;
-  font-size: 9px !important;
-  line-height: 1.25 !important;
+  padding: 3px 2px !important;
+  font-size: 8px !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.01em !important;
+  white-space: normal !important;
   box-sizing: border-box !important;
+  overflow-wrap: break-word !important;
+  word-break: break-word !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] table tbody td {
-  padding: 4px 4px !important;
-  font-size: 9.5px !important;
+  padding: 3.5px 3px !important;
+  font-size: 8.5px !important;
   line-height: 1.25 !important;
   box-sizing: border-box !important;
+  overflow-wrap: break-word !important;
+  word-break: break-word !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] table tbody td * {
-  font-size: 9.5px !important;
+  font-size: 8.5px !important;
   line-height: 1.25 !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] .grid {
@@ -2105,12 +2244,13 @@ input.no-spinners {
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] .grid > div {
   padding: 8px !important;
+  min-width: 0 !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] .grid > div > span:first-child {
   font-size: 9px !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] .grid > div > span:nth-child(2) {
-  font-size: 13.5px !important;
+  font-size: 13px !important;
 }
 [data-pdf-export="true"]#report-print-area[data-paper-size="a5"] .grid > div > span:last-child {
   font-size: 8.5px !important;
@@ -3901,121 +4041,255 @@ input.no-spinners {
   }
 
   /* Responsive Print Format Fit for A5, Small Bill (compact), B6, and B7 */
+  #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"],
+  #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"],
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"],
+  #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"],
+  #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"],
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"],
+  #sale-proceeds-print-area[data-paper-size="a5"],
+  #sale-proceeds-short-print-area[data-paper-size="a5"],
+  #sale-proceeds-screen-table[data-paper-size="a5"],
+  #customer-ledger-detailed-print-area[data-paper-size="a5"],
+  #customer-ledger-short-print-area[data-paper-size="a5"],
+  #ledger-print-area[data-paper-size="a5"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  #erp-isolated-print-mount #mandi-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] .overflow-x-auto,
+  #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #mandi-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #sale-proceeds-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #sale-proceeds-short-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #sale-proceeds-screen-table[data-paper-size="a5"] .overflow-x-auto,
+  #customer-ledger-detailed-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #customer-ledger-short-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #ledger-print-area[data-paper-size="a5"] .overflow-x-auto {
+    overflow: visible !important;
+    max-width: 100% !important;
+  }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table,
   #sale-proceeds-print-area[data-paper-size="a5"] table,
   #sale-proceeds-short-print-area[data-paper-size="a5"] table,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table,
   #customer-ledger-detailed-print-area[data-paper-size="a5"] table,
-  #customer-ledger-short-print-area[data-paper-size="a5"] table {
+  #customer-ledger-short-print-area[data-paper-size="a5"] table,
+  #ledger-print-area[data-paper-size="a5"] table {
     table-layout: fixed !important;
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
   }
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table th,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table td,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table th,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table td,
+  #ledger-print-area[data-paper-size="a5"] table th,
+  #ledger-print-area[data-paper-size="a5"] table td,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table th,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table td {
+    min-width: 0 !important;
+  }
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table th:nth-child(6),
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table td:nth-child(6),
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table th:nth-child(6),
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table td:nth-child(6),
+  #ledger-print-area[data-paper-size="a5"] table th:nth-child(6),
+  #ledger-print-area[data-paper-size="a5"] table td:nth-child(6),
+  #sale-proceeds-screen-table[data-paper-size="a5"] table th:nth-child(6),
+  #sale-proceeds-screen-table[data-paper-size="a5"] table td:nth-child(6) {
+    display: none !important;
+  }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(1),
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(1),
   #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
   #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
   #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
-  #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(1) { width: 16% !important; }
+  #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(1),
+  #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(1),
+  #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(1) { width: 16% !important; }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(2),
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(2),
   #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
   #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
   #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
-  #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(2) { width: 41% !important; }
+  #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(2),
+  #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(2),
+  #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(2) { width: 41% !important; }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(3),
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(3),
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(4),
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(4),
   #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
   #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
   #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
   #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(3),
+  #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(3),
+  #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(3),
   #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
   #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
   #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
-  #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(4) { width: 13.5% !important; }
+  #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(4),
+  #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(4),
+  #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(4) { width: 13.5% !important; }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(5),
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(5),
   #sale-proceeds-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
   #sale-proceeds-short-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
   #customer-ledger-detailed-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
-  #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(5) { width: 16% !important; }
+  #customer-ledger-short-print-area[data-paper-size="a5"] colgroup col:nth-child(5),
+  #ledger-print-area[data-paper-size="a5"] table thead th:nth-child(5),
+  #sale-proceeds-screen-table[data-paper-size="a5"] table thead th:nth-child(5) { width: 16% !important; }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table thead th,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table thead th,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table thead th,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table thead th,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table thead th,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table thead th,
   #sale-proceeds-print-area[data-paper-size="a5"] table thead th,
   #sale-proceeds-short-print-area[data-paper-size="a5"] table thead th,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table thead th,
   #customer-ledger-detailed-print-area[data-paper-size="a5"] table thead th,
-  #customer-ledger-short-print-area[data-paper-size="a5"] table thead th {
-    font-size: 11px !important;
-    padding: 4.5px 3.5px !important;
+  #customer-ledger-short-print-area[data-paper-size="a5"] table thead th,
+  #ledger-print-area[data-paper-size="a5"] table thead th {
+    font-size: 10.5px !important;
+    padding: 4px 2.5px !important;
     box-sizing: border-box !important;
   }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table tbody td,
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table tbody td *,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td *,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td *,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td *,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td *,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table tbody td,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table tbody td *,
   #sale-proceeds-print-area[data-paper-size="a5"] table tbody td,
   #sale-proceeds-print-area[data-paper-size="a5"] table tbody td *,
   #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td,
   #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td *,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td *,
   #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td,
   #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td *,
   #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td,
-  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td * {
-    font-size: 10.5px !important;
+  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td *,
+  #ledger-print-area[data-paper-size="a5"] table tbody td,
+  #ledger-print-area[data-paper-size="a5"] table tbody td * {
+    font-size: 10px !important;
     font-weight: 700 !important;
-    line-height: 1.3 !important;
+    line-height: 1.28 !important;
   }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table tbody td,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table tbody td,
   #sale-proceeds-print-area[data-paper-size="a5"] table tbody td,
   #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td,
   #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td,
-  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td {
-    padding: 3.5px 3.5px !important;
+  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td,
+  #ledger-print-area[data-paper-size="a5"] table tbody td {
+    padding: 3.5px 2.5px !important;
     box-sizing: border-box !important;
   }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
   #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
   #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
   #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
-  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex {
+  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex,
+  #ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex {
     flex-wrap: wrap !important;
     gap: 1px 6px !important;
+    min-width: 0 !important;
+  }
+  #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .sp-detail-line > span.shrink-0,
+  #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .sp-detail-line > span.shrink-0,
+  #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .whitespace-nowrap,
+  #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .flex > .shrink-0,
+  #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .sp-detail-line > span.shrink-0,
+  #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) .sp-detail-line > span.shrink-0 {
+    flex-shrink: 1 !important;
+    white-space: normal !important;
+    max-width: 100% !important;
   }
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) > div,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
   #sale-proceeds-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
   #sale-proceeds-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
+  #sale-proceeds-screen-table[data-paper-size="a5"] table tbody td:nth-child(2) > div,
   #customer-ledger-detailed-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
-  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div {
+  #customer-ledger-short-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div,
+  #ledger-print-area[data-paper-size="a5"] table tbody td:nth-child(2) > div {
     max-width: 100% !important;
     overflow-wrap: anywhere !important;
     word-break: break-word !important;
@@ -4023,17 +4297,28 @@ input.no-spinners {
   #erp-isolated-print-mount #sale-proceeds-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
   #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] tfoot > tr.sp-short-closing-row > td,
+  #erp-isolated-print-mount #sale-proceeds-screen-table[data-paper-size="a5"] tfoot > tr:first-child > td,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
   #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] tfoot > tr.sp-short-closing-row > td,
+  #erp-isolated-print-mount #ledger-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
   #sale-proceeds-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
   #sale-proceeds-short-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
   #sale-proceeds-short-print-area[data-paper-size="a5"] tfoot > tr.sp-short-closing-row > td,
+  #sale-proceeds-screen-table[data-paper-size="a5"] tfoot > tr:first-child > td,
   #customer-ledger-detailed-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
   #customer-ledger-short-print-area[data-paper-size="a5"] tfoot > tr:first-child > td,
-  #customer-ledger-short-print-area[data-paper-size="a5"] tfoot > tr.sp-short-closing-row > td {
-    font-size: 11px !important;
-    padding: 4px 3.5px !important;
+  #customer-ledger-short-print-area[data-paper-size="a5"] tfoot > tr.sp-short-closing-row > td,
+  #ledger-print-area[data-paper-size="a5"] tfoot > tr:first-child > td {
+    font-size: 10.5px !important;
+    padding: 4px 2.5px !important;
+  }
+  #erp-isolated-print-mount #sale-proceeds-short-print-area[data-paper-size="a5"] .sp-short-closing-cell > div,
+  #erp-isolated-print-mount #customer-ledger-short-print-area[data-paper-size="a5"] .sp-short-closing-cell > div,
+  #sale-proceeds-short-print-area[data-paper-size="a5"] .sp-short-closing-cell > div,
+  #customer-ledger-short-print-area[data-paper-size="a5"] .sp-short-closing-cell > div {
+    gap: 4px !important;
+    flex-wrap: wrap !important;
   }
   #erp-isolated-print-mount [data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child,
   #erp-isolated-print-mount [data-paper-size="a5"] .ledger-closing-meta-cell > div:last-child *,
@@ -4042,15 +4327,15 @@ input.no-spinners {
     font-size: 9.5px !important;
   }
   #erp-isolated-print-mount [data-paper-size="a5"] .sp-closing-label,
-  [data-paper-size="a5"] .sp-closing-label { font-size: 12px !important; }
+  [data-paper-size="a5"] .sp-closing-label { font-size: 11px !important; }
   #erp-isolated-print-mount [data-paper-size="a5"] .sp-closing-value,
-  [data-paper-size="a5"] .sp-closing-value { font-size: 13px !important; }
+  [data-paper-size="a5"] .sp-closing-value { font-size: 12px !important; }
   #erp-isolated-print-mount [data-paper-size="a5"] .sp-ledger-party-name,
   #erp-isolated-print-mount [data-paper-size="a5"] .sp-ledger-account-heading,
   [data-paper-size="a5"] .sp-ledger-party-name,
-  [data-paper-size="a5"] .sp-ledger-account-heading { font-size: 13.5px !important; }
+  [data-paper-size="a5"] .sp-ledger-account-heading { font-size: 13px !important; }
   #erp-isolated-print-mount [data-paper-size="a5"] .sp-ledger-date-range,
-  [data-paper-size="a5"] .sp-ledger-date-range { font-size: 10.5px !important; }
+  [data-paper-size="a5"] .sp-ledger-date-range { font-size: 10px !important; }
   #erp-isolated-print-mount [data-paper-size="a5"] .sp-page-footer,
   [data-paper-size="a5"] .sp-page-footer { font-size: 9.5px !important; margin-top: 6px !important; padding-top: 3px !important; }
 
@@ -4540,6 +4825,26 @@ input.no-spinners {
   }
 
   /* Responsive sizing for smaller paper presets (A5, Compact, B6, B7) */
+  #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"],
+  #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .overflow-x-auto,
+  #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .overflow-x-auto {
+    overflow: visible !important;
+    max-width: 100% !important;
+  }
+  #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-customer-col,
+  #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-summary-col,
+  #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-closing-card > div,
+  #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-customer-col,
+  #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-summary-col,
+  #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-closing-card > div {
+    min-width: 0 !important;
+    overflow-wrap: break-word !important;
+  }
   #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-doc-header,
   #erp-isolated-print-mount #crate-statement-print-area.crate-statement-modern-print[data-paper-size="a5"] .crate-stmt-doc-header {
     padding: 2px 2px 6px 2px !important;
@@ -4811,14 +5116,6 @@ input.no-spinners {
     padding-bottom: 1px !important;
     overflow: visible !important;
   }
-  #crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name,
-  #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="a4"] .print-business-header--crate-adj-compact .print-business-short-name {
-    font-size: 14px !important;
-  }
-  #crate-adjustment-print-area[data-paper-size="b6"] .print-business-header--crate-adj-compact .print-business-short-name,
-  #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="b6"] .print-business-header--crate-adj-compact .print-business-short-name {
-    font-size: 11px !important;
-  }
   #crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name,
   #erp-isolated-print-mount #crate-adjustment-print-area[data-paper-size="b7"] .print-business-header--crate-adj-compact .print-business-short-name {
     font-size: 11px !important;
@@ -5058,7 +5355,14 @@ input.no-spinners {
   }
 
   #mandi-print-area[data-paper-size="a5"],
-  #erp-isolated-print-mount #mandi-print-area[data-paper-size="a5"],
+  #erp-isolated-print-mount #mandi-print-area[data-paper-size="a5"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 1.5mm 2.5mm 1.5mm 2.5mm !important;
+    margin: 0 auto !important;
+  }
+
   #crate-receipt-print-area[data-paper-size="a5"],
   #erp-isolated-print-mount #crate-receipt-print-area[data-paper-size="a5"],
   #crate-adjustment-print-area[data-paper-size="a5"],
@@ -5066,7 +5370,7 @@ input.no-spinners {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding: 1.5mm 2.5mm 1.5mm 2.5mm !important;
+    padding: 2.5mm 3mm 2mm 3mm !important;
     margin: 0 auto !important;
   }
 
@@ -5142,6 +5446,8 @@ input.no-spinners {
   /* Group Sale Daily Summary A5 Print */
   #group-sale-print-summary[data-paper-size="a5"],
   #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] {
+    width: 100% !important;
+    max-width: 100% !important;
     padding: 1.5mm 2.5mm 1.5mm 2.5mm !important;
     box-sizing: border-box !important;
   }
@@ -5164,53 +5470,63 @@ input.no-spinners {
     border-collapse: collapse !important;
     box-sizing: border-box !important;
   }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(1),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(1),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(1),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(1) { width: 5% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(2),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(2),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(2),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(2) { width: 10% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(3),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(3),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(3),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(3) { width: 19% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(4),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(4),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(4),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(4) { width: 17% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(5),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(5),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(5),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(5) { width: 6.5% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(6),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(6),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(6),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(6) { width: 7% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(7),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(7),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(7),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(7) { width: 8.5% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(8),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(8),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(8),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(8) { width: 8.5% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(9),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(9),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(9),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(9) { width: 6.5% !important; }
-  #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(10),
-  #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(10),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th:nth-child(10),
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td:nth-child(10) { width: 12% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(1),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(1),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(1),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(1) { width: 5% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(2),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(2),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(2),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(2) { width: 10% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(3),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(3),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(3),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(3) { width: 19% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(4),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(4),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(4),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(4) { width: 16.5% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(5),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(5),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(5),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(5) { width: 6.5% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(6),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(6),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(6),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(6) { width: 7% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(7),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(7),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(7),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(7) { width: 8.5% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(8),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(8),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(8),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(8) { width: 8.5% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(9),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(9),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(9),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(9) { width: 6.5% !important; }
+  #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(10),
+  #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(10),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table colgroup col:nth-child(10),
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table thead th:nth-child(10) { width: 12.5% !important; }
   #group-sale-print-summary[data-paper-size="a5"] table th,
+  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th {
+    padding: 3px 1.5px !important;
+    font-size: 7.5px !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0.01em !important;
+    white-space: normal !important;
+    box-sizing: border-box !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+  }
   #group-sale-print-summary[data-paper-size="a5"] table td,
-  #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table th,
   #erp-isolated-print-mount #group-sale-print-summary[data-paper-size="a5"] table td {
-    padding: 3px 2px !important;
-    font-size: 8.5px !important;
-    line-height: 1.25 !important;
+    padding: 2.5px 1.5px !important;
+    font-size: 8px !important;
+    line-height: 1.22 !important;
+    white-space: normal !important;
     box-sizing: border-box !important;
     overflow-wrap: break-word !important;
     word-break: break-word !important;
@@ -5225,8 +5541,17 @@ input.no-spinners {
   /* Accounting Reports (6 Tabs) A5 Print */
   #report-print-area[data-paper-size="a5"],
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] {
+    width: 100% !important;
+    max-width: 100% !important;
     padding: 1.5mm 2.5mm 1.5mm 2.5mm !important;
     box-sizing: border-box !important;
+  }
+  #report-print-area[data-paper-size="a5"] .overflow-hidden,
+  #report-print-area[data-paper-size="a5"] .overflow-x-auto,
+  #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] .overflow-hidden,
+  #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] .overflow-x-auto {
+    overflow: visible !important;
+    max-width: 100% !important;
   }
   #report-print-area[data-paper-size="a5"] > div,
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] > div {
@@ -5259,27 +5584,41 @@ input.no-spinners {
   }
   #report-print-area[data-paper-size="a5"] table,
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] table {
+    table-layout: fixed !important;
     width: 100% !important;
     max-width: 100% !important;
+    border-collapse: collapse !important;
     box-sizing: border-box !important;
+  }
+  #report-print-area[data-paper-size="a5"] table th.w-32,
+  #report-print-area[data-paper-size="a5"] table th.w-36,
+  #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] table th.w-32,
+  #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] table th.w-36 {
+    width: 17% !important;
   }
   #report-print-area[data-paper-size="a5"] table thead th,
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] table thead th {
-    padding: 4px 4px !important;
-    font-size: 9px !important;
-    line-height: 1.25 !important;
+    padding: 3px 2px !important;
+    font-size: 8px !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0.01em !important;
+    white-space: normal !important;
     box-sizing: border-box !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
   }
   #report-print-area[data-paper-size="a5"] table tbody td,
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] table tbody td {
-    padding: 4px 4px !important;
-    font-size: 9.5px !important;
+    padding: 3.5px 3px !important;
+    font-size: 8.5px !important;
     line-height: 1.25 !important;
     box-sizing: border-box !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
   }
   #report-print-area[data-paper-size="a5"] table tbody td *,
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] table tbody td * {
-    font-size: 9.5px !important;
+    font-size: 8.5px !important;
     line-height: 1.25 !important;
   }
   #report-print-area[data-paper-size="a5"] .grid,
@@ -5292,6 +5631,7 @@ input.no-spinners {
   #report-print-area[data-paper-size="a5"] .grid > div,
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] .grid > div {
     padding: 8px !important;
+    min-width: 0 !important;
   }
   #report-print-area[data-paper-size="a5"] .grid > div > span:first-child,
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] .grid > div > span:first-child {
@@ -5299,7 +5639,7 @@ input.no-spinners {
   }
   #report-print-area[data-paper-size="a5"] .grid > div > span:nth-child(2),
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] .grid > div > span:nth-child(2) {
-    font-size: 13.5px !important;
+    font-size: 13px !important;
   }
   #report-print-area[data-paper-size="a5"] .grid > div > span:last-child,
   #erp-isolated-print-mount #report-print-area[data-paper-size="a5"] .grid > div > span:last-child {

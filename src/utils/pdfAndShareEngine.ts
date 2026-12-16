@@ -284,9 +284,8 @@ function paginateDynamicLedgerCloneForPrint(
       return;
     }
 
-    const pageUsableHeightPx = Math.floor(
-      (spec.heightMm >= 200 ? spec.heightMm - 20 : spec.heightMm - 18) * 3.7795
-    );
+    const safetyMarginMm = spec.heightMm >= 250 ? 20 : spec.heightMm >= 200 ? 22 : 18;
+    const pageUsableHeightPx = Math.floor((spec.heightMm - safetyMarginMm) * 3.7795);
     const footerReservePx = Math.max(24, footerH + 8);
 
     interface PrintPageSlice {
@@ -339,7 +338,11 @@ function paginateDynamicLedgerCloneForPrint(
       pageDiv.style.flexDirection = 'column';
       pageDiv.style.justifyContent = 'space-between';
       const minPageHeightMm =
-        spec.heightMm >= 200 ? spec.heightMm - 22 : Math.max(90, spec.heightMm - 14);
+        spec.heightMm >= 250
+          ? spec.heightMm - 22
+          : spec.heightMm >= 200
+          ? spec.heightMm - 24
+          : Math.max(90, spec.heightMm - 14);
       pageDiv.style.minHeight = `${minPageHeightMm}mm`;
       pageDiv.style.boxSizing = 'border-box';
       if (pIdx < totalPages - 1) {

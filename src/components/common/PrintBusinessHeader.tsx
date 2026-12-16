@@ -72,12 +72,8 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
   const shortClass = isCompactCrateAdj
     ? paperSize === 'b7'
       ? 'text-[11px] print:text-[11px] tracking-[0.08em]'
-      : paperSize === 'b6'
-      ? 'text-[11px] print:text-[11px] tracking-[0.10em]'
       : paperSize === 'a5'
       ? 'text-[12px] print:text-[12px] tracking-[0.10em]'
-      : paperSize === 'a4'
-      ? 'text-[14px] print:text-[14px] tracking-[0.12em]'
       : 'text-[12.5px] print:text-[12.5px] tracking-[0.11em]'
     : isLedgerCentered
     ? 'text-[19px] sm:text-[21px] print:text-[20px] tracking-[0.14em]'
@@ -96,12 +92,8 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
   const englishClass = isCompactCrateAdj
     ? paperSize === 'b7'
       ? 'text-[11.5px] print:text-[11.5px]'
-      : paperSize === 'b6'
-      ? 'text-[11.5px] print:text-[11.5px]'
       : paperSize === 'a5'
       ? 'text-[12.5px] print:text-[12.5px]'
-      : paperSize === 'a4'
-      ? 'text-[14.5px] print:text-[14.5px]'
       : 'text-[13px] print:text-[13px]'
     : !isBill
     ? 'text-[19px] sm:text-[21px] print:text-[20px]'
@@ -118,12 +110,8 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
   const hindiClass = isCompactCrateAdj
     ? paperSize === 'b7'
       ? 'text-[9.5px] print:text-[10px]'
-      : paperSize === 'b6'
-      ? 'text-[9px] print:text-[9px]'
       : paperSize === 'a5'
       ? 'text-[9.5px] print:text-[9.5px]'
-      : paperSize === 'a4'
-      ? 'text-[11px] print:text-[11px]'
       : 'text-[10px] print:text-[10px]'
     : !isBill
     ? 'text-[14.5px] sm:text-[16px] print:text-[15.5px]'
@@ -140,19 +128,19 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
   const addressClass = isCompactCrateAdj
     ? paperSize === 'b7'
       ? 'text-[8px] print:text-[8.5px] leading-[1.2] font-semibold text-black'
-      : paperSize === 'b6'
-      ? 'text-[7.5px] print:text-[7.5px] leading-tight font-semibold text-black'
       : paperSize === 'a5'
       ? 'text-[8px] print:text-[8px] leading-tight font-semibold text-black'
-      : paperSize === 'a4'
-      ? 'text-[9.5px] print:text-[9.5px] leading-tight font-semibold text-black'
       : 'text-[8.5px] print:text-[8.5px] leading-tight font-semibold text-black'
     : !isBill
     ? ledgerHeaderReadableSize
       ? 'text-[12.5px] sm:text-[13.5px] print:text-[13.5px]'
       : 'text-[11px] sm:text-[12px] print:text-[11.5px]'
     : isB7
-    ? 'text-[8px] print:text-[8.5px] leading-[1.2] font-semibold text-black'
+    ? enlargeContactAndAddressOnB7
+      ? 'text-[9px] print:text-[9.5px] font-semibold text-black leading-[1.2]'
+      : boldContactAndAddressOnB7
+      ? 'text-[7.5px] print:text-[8px] font-bold text-black leading-[1.2]'
+      : 'text-[8px] print:text-[8.5px] leading-[1.2] font-semibold text-black'
     : isB6
     ? 'text-[9px] print:text-[9.5px]'
     : isA5Bill
@@ -164,19 +152,19 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
   const contactClass = isCompactCrateAdj
     ? paperSize === 'b7'
       ? 'text-[7.5px] print:text-[8px] leading-[1.2] tracking-tight font-semibold text-black'
-      : paperSize === 'b6'
-      ? 'text-[7px] print:text-[7px] leading-tight font-semibold text-black'
       : paperSize === 'a5'
       ? 'text-[7.5px] print:text-[7.5px] leading-tight font-semibold text-black'
-      : paperSize === 'a4'
-      ? 'text-[9px] print:text-[9px] leading-tight font-semibold text-black'
       : 'text-[8px] print:text-[8px] leading-tight font-semibold text-black'
     : !isBill
     ? ledgerHeaderReadableSize
       ? 'text-[12px] sm:text-[13px] print:text-[13px] font-semibold text-black'
       : 'text-[10.5px] sm:text-[11.5px] print:text-[11px] font-semibold text-black'
     : isB7
-    ? 'text-[7.5px] print:text-[8px] leading-[1.2] tracking-tight font-semibold text-black'
+    ? enlargeContactAndAddressOnB7
+      ? 'text-[8.5px] print:text-[9px] tracking-tight font-bold text-black leading-[1.2]'
+      : boldContactAndAddressOnB7
+      ? 'text-[6.5px] print:text-[7px] tracking-tight font-bold text-black leading-[1.2]'
+      : 'text-[7.5px] print:text-[8px] leading-[1.2] tracking-tight font-semibold text-black'
     : isB6
     ? 'text-[8.5px] print:text-[9px] font-medium text-slate-800 dark:text-slate-800 print:text-black'
     : isA5Bill

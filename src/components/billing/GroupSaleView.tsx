@@ -1666,6 +1666,18 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
         </div>
 
         <table className="w-full border-collapse border border-black text-xs print:text-[13.5px]">
+          <colgroup>
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+          </colgroup>
           <thead>
             <tr className="border-b border-black bg-slate-100">
               <th className="border border-black p-1 text-center">S.No.</th>

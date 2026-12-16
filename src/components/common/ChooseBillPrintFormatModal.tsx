@@ -69,6 +69,17 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
     onPaperSizeChange?.(size);
   };
 
+  const waitForLayoutFlush = () =>
+    new Promise<void>((resolve) => {
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => resolve());
+        });
+      } else {
+        setTimeout(resolve, 32);
+      }
+    });
+
   const handlePrint = async () => {
     try {
       setIsPrinting(true);
@@ -80,14 +91,8 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
       // and CANNOT be printed or cause any blank page
       onClose();
 
-      // Yield a single animation frame for React to unmount the modal while preserving user activation
-      await new Promise<void>((resolve) => {
-        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(() => resolve());
-        } else {
-          setTimeout(resolve, 16);
-        }
-      });
+      // Yield frames for React to apply selected paperSize DOM updates and unmount modal
+      await waitForLayoutFlush();
 
       // Now invoke print on the target bill element with the selected paper size
       await triggerPrint(selectedSize, elementId);
@@ -107,6 +112,9 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
       setDownloadSuccess(false);
       saveLastSelectedPaperSize(selectedSize);
       onPaperSizeChange?.(selectedSize);
+
+      // Allow React to flush updated data-paper-size DOM & colgroups before html2canvas capture
+      await waitForLayoutFlush();
 
       const res = await downloadPdfFromElement(elementId, filename, selectedSize);
       if (res.success) {
