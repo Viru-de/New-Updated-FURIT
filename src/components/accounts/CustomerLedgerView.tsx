@@ -13,8 +13,8 @@ import { CustomerAutocomplete } from '../common/CustomerAutocomplete';
 import { SearchCustomerModal } from '../modals/SearchCustomerModal';
 import { exportCustomerLedger } from '../../utils/excelEngine';
 import { BillShareButtons } from '../common/BillShareButtons';
-import { triggerPrint } from '../../utils/pdfAndShareEngine';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
+import { CustomerLedgerPrintModal } from '../print/CustomerLedgerPrintModal';
 import { QuantityInput } from '../common/QuantityInput';
 import {
   formatCustomerLedgerShortParticulars,
@@ -102,6 +102,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
   const [editingSaleProceeds, setEditingSaleProceeds] = useState<SaleProceeds | null>(null);
 
   const [isEditCustomerObOpen, setIsEditCustomerObOpen] = useState(false);
+  const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
   const [custObDate, setCustObDate] = useState('');
   const [custObAmount, setCustObAmount] = useState<number | ''>('');
   const [custObType, setCustObType] = useState<'debit' | 'credit'>('debit');
@@ -254,18 +255,6 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
     setRefreshKey((k) => k + 1);
   };
 
-  const handlePrint = () => {
-    triggerPrint('a5', 'customer-ledger-a5-print-area');
-  };
-
-  const handleShortPrint = () => {
-    triggerPrint('a4', 'customer-ledger-short-print-area');
-  };
-
-  const handleA4Print = () => {
-    triggerPrint('a4', 'customer-ledger-detailed-print-area');
-  };
-
   const handleExportCsv = () => {
     if (!activeCustomer) return;
     const headers = ['Date', 'Particulars', 'Debit (₹)', 'Credit (₹)', 'Balance (₹)'];
@@ -385,41 +374,15 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
           <button
             type="button"
             disabled={!activeCustomer}
-            onClick={handlePrint}
-            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold shadow-xs transition-colors ${
-              !activeCustomer
-                ? 'opacity-50 cursor-not-allowed bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500 cursor-pointer'
-            }`}
-            title="Print Customer Ledger statement (A5)"
-          >
-            <Printer className="h-3.5 w-3.5 shrink-0" /> Print Ledger
-          </button>
-          <button
-            type="button"
-            disabled={!activeCustomer}
-            onClick={handleShortPrint}
+            onClick={() => setIsPrintPreviewOpen(true)}
             className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors ${
               !activeCustomer
                 ? 'opacity-40 cursor-not-allowed border-slate-200 text-slate-400 dark:border-slate-800 dark:text-slate-600'
-                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer'
+                : 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700 dark:border-indigo-500 dark:bg-indigo-600 dark:hover:bg-indigo-500 cursor-pointer'
             }`}
-            title="Short Print: compact statement without expense or item breakdowns"
+            title="Open Print Preview (A5, A5 Short, A4, A4 Short), WhatsApp Share, PDF, and Print"
           >
-            <Printer className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" /> Short Print
-          </button>
-          <button
-            type="button"
-            disabled={!activeCustomer}
-            onClick={handleA4Print}
-            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors ${
-              !activeCustomer
-                ? 'opacity-40 cursor-not-allowed border-slate-200 text-slate-400 dark:border-slate-800 dark:text-slate-600'
-                : 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700 dark:border-blue-500 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer'
-            }`}
-            title="Print complete Customer Ledger statement on A4 Portrait paper"
-          >
-            <Printer className="h-3.5 w-3.5 shrink-0" /> A4 Print
+            <Printer className="h-3.5 w-3.5 shrink-0" /> Print Preview
           </button>
         </div>
       </div>
@@ -2170,6 +2133,25 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         customerType="credit_sale"
         subtitle="Select a Credit Sale customer to view their profile & statement"
       />
+
+      {/* Interactive Customer Ledger Print Preview Modal (Credit Sale Bill Print Preview interface) */}
+      {activeCustomer && (
+        <CustomerLedgerPrintModal
+          isOpen={isPrintPreviewOpen}
+          onClose={() => setIsPrintPreviewOpen(false)}
+          customer={activeCustomer}
+          selectedProfileId={selectedProfileId}
+          onProfileChange={setSelectedProfileId}
+          ledger={ledger}
+          printedDateLabel={printedDateLabel}
+          crateBalance={crateBalance}
+          totalQty={totalQty}
+          creditSalesMap={creditSalesMap}
+          cashSalesMap={cashSalesMap}
+          saleProceedsMap={saleProceedsMap}
+          receiptsMap={receiptsMap}
+        />
+      )}
     </div>
   );
 };

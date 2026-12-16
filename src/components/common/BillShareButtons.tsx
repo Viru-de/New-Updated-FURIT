@@ -20,6 +20,7 @@ export interface BillShareButtonsProps {
   showPrintButton?: boolean;
   useCompatB7?: boolean;
   optionLabelOverrides?: Partial<Record<BillPaperSize, string>>;
+  directPdfDownload?: boolean;
 }
 
 export const BillShareButtons: React.FC<BillShareButtonsProps> = ({
@@ -35,14 +36,29 @@ export const BillShareButtons: React.FC<BillShareButtonsProps> = ({
   showPrintButton = false,
   useCompatB7 = false,
   optionLabelOverrides,
+  directPdfDownload = false,
 }) => {
   const [isFormatModalOpen, setIsFormatModalOpen] = useState(false);
   const [modalAction, setModalAction] = useState<'print' | 'download'>('download');
   const [isSharingWhatsApp, setIsSharingWhatsApp] = useState(false);
+  const [isDownloadingDirect, setIsDownloadingDirect] = useState(false);
 
   const handleOpenFormatModal = (action: 'print' | 'download') => {
     setModalAction(action);
     setIsFormatModalOpen(true);
+  };
+
+  const handleDirectPdfDownload = async () => {
+    if (isDownloadingDirect) return;
+    try {
+      setIsDownloadingDirect(true);
+      const { downloadPdfFromElement } = await import('../../utils/pdfAndShareEngine');
+      await downloadPdfFromElement(elementId, filename, defaultPaperSize);
+    } catch (err) {
+      console.error('Failed to download PDF:', err);
+    } finally {
+      setIsDownloadingDirect(false);
+    }
   };
 
   const handleWhatsAppShare = async () => {
@@ -103,28 +119,39 @@ export const BillShareButtons: React.FC<BillShareButtonsProps> = ({
         {/* Download PDF Button */}
         <button
           type="button"
-          onClick={() => handleOpenFormatModal('download')}
+          disabled={isDownloadingDirect}
+          onClick={() => (directPdfDownload ? handleDirectPdfDownload() : handleOpenFormatModal('download'))}
           className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 disabled:opacity-60 transition-colors cursor-pointer ${btnPadding}`}
-          title="Choose format and download actual PDF invoice"
+          title={
+            directPdfDownload
+              ? 'Download formatted PDF in the selected format'
+              : 'Choose format and download actual PDF invoice'
+          }
         >
-          <Download className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
-          <span>Download PDF</span>
+          {isDownloadingDirect ? (
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
+          ) : (
+            <Download className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+          )}
+          <span>{isDownloadingDirect ? 'Downloading...' : 'Download PDF'}</span>
         </button>
       </div>
 
       {/* Format Selection Dialog */}
-      <ChooseBillPrintFormatModal
-        isOpen={isFormatModalOpen}
-        onClose={() => setIsFormatModalOpen(false)}
-        documentTitle={title}
-        elementId={elementId}
-        filename={filename}
-        defaultSize={defaultPaperSize}
-        initialAction={modalAction}
-        onPaperSizeChange={onPaperSizeChange}
-        useCompatB7={useCompatB7}
-        optionLabelOverrides={optionLabelOverrides}
-      />
+      {!directPdfDownload && (
+        <ChooseBillPrintFormatModal
+          isOpen={isFormatModalOpen}
+          onClose={() => setIsFormatModalOpen(false)}
+          documentTitle={title}
+          elementId={elementId}
+          filename={filename}
+          defaultSize={defaultPaperSize}
+          initialAction={modalAction}
+          onPaperSizeChange={onPaperSizeChange}
+          useCompatB7={useCompatB7}
+          optionLabelOverrides={optionLabelOverrides}
+        />
+      )}
     </>
   );
 };
