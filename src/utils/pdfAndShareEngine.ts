@@ -201,34 +201,34 @@ export function applyPrintPageSize(
   const margins: Record<BillPaperSize, string> = isLedgerPreview
     ? previewLedgerFormat === 'a5'
       ? {
-          b7: '4mm 4.5mm 4mm 4.5mm',
-          b6: '4mm 4.5mm 4mm 4.5mm',
-          a5: '4mm 4.5mm 4mm 4.5mm',
-          compact: '4mm 4.5mm 4mm 4.5mm',
-          a4: '4mm 4.5mm 4mm 4.5mm',
+          b7: '4mm 5mm 4mm 5mm',
+          b6: '4mm 5mm 4mm 5mm',
+          a5: '4mm 5mm 4mm 5mm',
+          compact: '4mm 5mm 4mm 5mm',
+          a4: '4mm 5mm 4mm 5mm',
         }
       : previewLedgerFormat === 'a5-short'
       ? {
-          b7: '3.5mm 4mm 4mm 4mm',
-          b6: '3.5mm 4mm 4mm 4mm',
-          a5: '3.5mm 4mm 4mm 4mm',
-          compact: '3.5mm 4mm 4mm 4mm',
-          a4: '3.5mm 4mm 4mm 4mm',
+          b7: '3.5mm 5mm 4mm 5mm',
+          b6: '3.5mm 5mm 4mm 5mm',
+          a5: '3.5mm 5mm 4mm 5mm',
+          compact: '3.5mm 5mm 4mm 5mm',
+          a4: '3.5mm 5mm 4mm 5mm',
         }
       : previewLedgerFormat === 'a4-short'
       ? {
-          b7: '7mm 6mm 7mm 6mm',
-          b6: '7mm 6mm 7mm 6mm',
-          a5: '7mm 6mm 7mm 6mm',
-          compact: '7mm 6mm 7mm 6mm',
-          a4: '7mm 6mm 7mm 6mm',
+          b7: '7mm 7mm 7mm 7mm',
+          b6: '7mm 7mm 7mm 7mm',
+          a5: '7mm 7mm 7mm 7mm',
+          compact: '7mm 7mm 7mm 7mm',
+          a4: '7mm 7mm 7mm 7mm',
         }
       : {
-          b7: '3.5mm 4mm 4mm 4mm',
-          b6: '3.5mm 4mm 4mm 4mm',
-          a5: '3.5mm 4mm 4mm 4mm',
-          compact: '3.5mm 4mm 4mm 4mm',
-          a4: '7mm 6mm 9mm 6mm',
+          b7: '3.5mm 5mm 4mm 5mm',
+          b6: '3.5mm 5mm 4mm 5mm',
+          a5: '3.5mm 5mm 4mm 5mm',
+          compact: '3.5mm 5mm 4mm 5mm',
+          a4: '7mm 7mm 9mm 7mm',
         }
     : isCustomerLedgerA5
     ? {
@@ -392,10 +392,12 @@ function paginateDynamicLedgerCloneForPrint(
     : null;
   const measureWidthMm = spec.widthMm >= 200 ? 198 : Math.max(76, spec.widthMm - 6);
   const effectiveMeasureWidthMm =
-    isCustomerLedgerA5 || previewLedgerFormat === 'a5'
+    isLedgerPreview && (previewLedgerFormat === 'a5' || previewLedgerFormat === 'a5-short')
+      ? 138
+      : isLedgerPreview && spec.widthMm >= 200
+      ? 196
+      : isCustomerLedgerA5
       ? 139
-      : previewLedgerFormat === 'a5-short'
-      ? 140
       : isCrateStatement && spec.widthMm >= 200
       ? 193
       : measureWidthMm;
@@ -730,9 +732,12 @@ export async function triggerPrint(
   const isA5SaleBillClone =
     clone.getAttribute('data-bill-kind') === 'sale-bill' && chosenSize === 'a5';
   // Provide print-safe internal padding so content never cuts at physical sheet boundaries
-  const safePad =
-    hasPrepaginatedB7Pages || isCustomerLedgerA5Clone || isLedgerPreviewClone
-      ? '0'
+  const safePad = isLedgerPreviewClone
+    ? chosenSize === 'a5'
+      ? '0 1mm'
+      : '0 1.5mm'
+    : hasPrepaginatedB7Pages || isCustomerLedgerA5Clone
+    ? '0'
       : isCrateAdjClone
     ? chosenSize === 'b7'
       ? '2.5mm 2.5mm 2mm 2.5mm'
@@ -1111,15 +1116,10 @@ export async function generatePdfDoc(
           clonedElement.id === 'sale-proceeds-preview-print-area'
         ) {
           const previewFmt = clonedElement.getAttribute('data-ledger-format');
-          if (previewFmt === 'a5') {
-            clonedElement.style.padding =
-              clonedElement.id === 'sale-proceeds-preview-print-area'
-                ? '4px 8px 6px 8px'
-                : '3px 6px 5px 6px';
-          } else if (previewFmt === 'a5-short') {
-            clonedElement.style.padding = '4px 8px 6px 8px';
+          if (previewFmt === 'a5' || previewFmt === 'a5-short') {
+            clonedElement.style.padding = '5px 12px 6px 12px';
           } else {
-            clonedElement.style.padding = '5px 12px 8px 12px';
+            clonedElement.style.padding = '6px 16px 8px 16px';
           }
         } else if (
           clonedElement.getAttribute('data-bill-kind') === 'sale-bill' &&

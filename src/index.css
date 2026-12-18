@@ -1208,15 +1208,71 @@ input.no-spinners {
 
 /* Customer Ledger Print & Short Print: enforce fixed column boundaries and prevent horizontal bleed in measurement and PDF export */
 #customer-ledger-detailed-print-area table.ledger-ref-table,
-#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table,
-#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table,
-#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table,
 #customer-ledger-short-print-area table.sp-short-table {
   table-layout: fixed !important;
   width: 100% !important;
   max-width: 100% !important;
   border-collapse: collapse !important;
   box-sizing: border-box !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"]:not([data-pdf-export="true"]),
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"]:not([data-pdf-export="true"]) {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+[data-pdf-export="true"]#customer-ledger-preview-print-area[data-ledger-format="a4"],
+[data-pdf-export="true"]#customer-ledger-preview-print-area[data-ledger-format="a4-short"] {
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table,
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table {
+  table-layout: fixed !important;
+  width: calc(100% - 2px) !important;
+  max-width: calc(100% - 2px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  border-collapse: collapse !important;
+  box-sizing: border-box !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th {
+  border-top: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  border-right: 1px solid #94a3b8 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td {
+  border-top: none !important;
+  border-bottom: 1px solid #94a3b8 !important;
+  border-right: 1px solid #94a3b8 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td {
+  border-top: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  border-right: 1px solid #94a3b8 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr.ledger-closing-meta-row,
+#customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot td.ledger-closing-meta-cell {
+  border: none !important;
+  background-color: #ffffff !important;
 }
 #customer-ledger-detailed-print-area table.ledger-ref-table th,
 #customer-ledger-detailed-print-area table.ledger-ref-table td,
@@ -1921,6 +1977,14 @@ input.no-spinners {
   border-top: 1px solid #000000 !important;
   border-bottom: 1px solid #000000 !important;
 }
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table thead tr.sp-short-col-header th:first-child,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table thead tr.sp-short-col-header th:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table thead tr.sp-short-col-header th:last-child,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table thead tr.sp-short-col-header th:last-child {
+  border-right: 1px solid #000000 !important;
+}
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td,
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td:nth-child(2) * {
   font-size: 12px !important;
@@ -1930,6 +1994,14 @@ input.no-spinners {
 }
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td {
   padding: 4.5px 6px !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td:first-child,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td:last-child,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td:last-child {
+  border-right: 1px solid #000000 !important;
 }
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr.sp-short-total-row td {
   font-size: 12.5px !important;
@@ -1943,6 +2015,25 @@ input.no-spinners {
 }
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr.sp-short-closing-row td.sp-short-closing-cell {
   padding: 5px 6px !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr.sp-short-closing-row td,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr.sp-short-closing-row td {
+  border-bottom: 1px solid #000000 !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr.ledger-closing-meta-row,
+#customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot td.ledger-closing-meta-cell,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr.ledger-closing-meta-row,
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot td.ledger-closing-meta-cell {
+  border: none !important;
+  background-color: #ffffff !important;
 }
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-closing-label {
   font-size: 13.5px !important;
@@ -1962,9 +2053,13 @@ input.no-spinners {
 }
 
 /* A5 Short (exact match to #customer-ledger-short-print-area[data-paper-size="a5"] live preview & PDF export) */
-#customer-ledger-preview-print-area[data-ledger-format="a5-short"] {
-  padding-left: 8px !important;
-  padding-right: 8px !important;
+#customer-ledger-preview-print-area[data-ledger-format="a5-short"]:not([data-pdf-export="true"]) {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+[data-pdf-export="true"]#customer-ledger-preview-print-area[data-ledger-format="a5-short"] {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
 }
 #customer-ledger-preview-print-area[data-ledger-format="a5-short"] .print-business-header--ledger-centered .print-business-short-name {
   font-size: 15.5px !important;
@@ -2010,6 +2105,14 @@ input.no-spinners {
   font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif !important;
   color: #000000 !important;
   background-color: #ffffff !important;
+}
+#customer-ledger-preview-print-area[data-ledger-format="a5"]:not([data-pdf-export="true"]) {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+[data-pdf-export="true"]#customer-ledger-preview-print-area[data-ledger-format="a5"] {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
 }
 #customer-ledger-preview-print-area[data-ledger-format="a5"] .print-business-header--ledger-centered {
   padding-top: 0 !important;
@@ -2069,8 +2172,10 @@ input.no-spinners {
 }
 #customer-ledger-preview-print-area[data-ledger-format="a5"] table.cl-a5-table {
   table-layout: fixed !important;
-  width: 100% !important;
-  max-width: 100% !important;
+  width: calc(100% - 2px) !important;
+  max-width: calc(100% - 2px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
   border-collapse: collapse !important;
   box-sizing: border-box !important;
   background-color: #ffffff !important;
@@ -2191,11 +2296,23 @@ input.no-spinners {
 }
 
 /* Live Modal Preview & PDF Export Format Fit for Sale Proceeds Ledger Print Preview (#sale-proceeds-preview-print-area) */
+#sale-proceeds-preview-print-area[data-ledger-format="a4"]:not([data-pdf-export="true"]),
+#sale-proceeds-preview-print-area[data-ledger-format="a4-short"]:not([data-pdf-export="true"]) {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+[data-pdf-export="true"]#sale-proceeds-preview-print-area[data-ledger-format="a4"],
+[data-pdf-export="true"]#sale-proceeds-preview-print-area[data-ledger-format="a4-short"] {
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
 #sale-proceeds-preview-print-area .sp-detailed-ref-table,
 #sale-proceeds-preview-print-area table.sp-short-table {
   table-layout: fixed !important;
-  width: 100% !important;
-  max-width: 100% !important;
+  width: calc(100% - 2px) !important;
+  max-width: calc(100% - 2px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
   border-collapse: collapse !important;
   box-sizing: border-box !important;
   background-color: #ffffff !important;
@@ -2207,6 +2324,64 @@ input.no-spinners {
   box-sizing: border-box !important;
   overflow: hidden !important;
   vertical-align: top !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table thead th {
+  border-top: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  border-right: 1px solid #94a3b8 !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table thead th:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table thead th:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table tbody td {
+  border-top: none !important;
+  border-bottom: 1px solid #94a3b8 !important;
+  border-right: 1px solid #94a3b8 !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table tbody td:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table tbody td:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td {
+  border-top: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  border-right: 1px solid #94a3b8 !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area .sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header th {
+  border-top: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header th:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header th:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area table.sp-short-table tbody > tr > td:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area table.sp-short-table tbody > tr > td:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+  border-left: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+  border-right: 1px solid #000000 !important;
+}
+#sale-proceeds-preview-print-area table.sp-short-table tfoot tr.sp-short-closing-row td {
+  border-bottom: 1px solid #000000 !important;
 }
 #sale-proceeds-preview-print-area .sp-detailed-ref-table tbody td:nth-child(2),
 #sale-proceeds-preview-print-area table.sp-short-table tbody td:nth-child(2) {
@@ -2278,10 +2453,15 @@ input.no-spinners {
 }
 
 /* Sale Proceeds A5 & A5 Short (exact match to Sale Proceeds [data-paper-size="a5"] PDF & Print rules) */
-#sale-proceeds-preview-print-area[data-ledger-format="a5"],
-#sale-proceeds-preview-print-area[data-ledger-format="a5-short"] {
-  padding-left: 8px !important;
-  padding-right: 8px !important;
+#sale-proceeds-preview-print-area[data-ledger-format="a5"]:not([data-pdf-export="true"]),
+#sale-proceeds-preview-print-area[data-ledger-format="a5-short"]:not([data-pdf-export="true"]) {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+[data-pdf-export="true"]#sale-proceeds-preview-print-area[data-ledger-format="a5"],
+[data-pdf-export="true"]#sale-proceeds-preview-print-area[data-ledger-format="a5-short"] {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
 }
 #sale-proceeds-preview-print-area[data-ledger-format="a5"] .print-business-header--ledger-centered,
 #sale-proceeds-preview-print-area[data-ledger-format="a5-short"] .print-business-header--ledger-centered {
@@ -4605,18 +4785,26 @@ input.no-spinners {
 
   /* Customer Ledger Detailed Print & Short Print: hard column containment and clean wrapping inside Particulars in print */
   #customer-ledger-detailed-print-area table.ledger-ref-table,
-  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table,
   #erp-isolated-print-mount #customer-ledger-detailed-print-area table.ledger-ref-table,
-  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table,
   #customer-ledger-short-print-area table.sp-short-table,
-  #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table,
-  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table,
-  #erp-isolated-print-mount #customer-ledger-short-print-area table.sp-short-table,
-  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table,
-  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table {
+  #erp-isolated-print-mount #customer-ledger-short-print-area table.sp-short-table {
     table-layout: fixed !important;
     width: 100% !important;
     max-width: 100% !important;
+    border-collapse: collapse !important;
+    box-sizing: border-box !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table,
+  #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table,
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table {
+    table-layout: fixed !important;
+    width: calc(100% - 2px) !important;
+    max-width: calc(100% - 2px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
     border-collapse: collapse !important;
     box-sizing: border-box !important;
   }
@@ -5755,12 +5943,19 @@ input.no-spinners {
     min-height: 0 !important;
     max-height: none !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 0 1.5mm !important;
+    box-sizing: border-box !important;
     border: none !important;
     box-shadow: none !important;
     overflow: visible !important;
     background-color: #ffffff !important;
     color: #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a5"],
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5"],
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"],
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] {
+    padding: 0 1mm !important;
   }
   #customer-ledger-preview-print-area .sp-print-page,
   #erp-isolated-print-mount #customer-ledger-preview-print-area .sp-print-page {
@@ -5802,6 +5997,77 @@ input.no-spinners {
   }
 
   /* 1) A4 Full Preview Print Overrides */
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table {
+    table-layout: fixed !important;
+    width: calc(100% - 2px) !important;
+    max-width: calc(100% - 2px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    border-collapse: collapse !important;
+    box-sizing: border-box !important;
+    background-color: #ffffff !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th {
+    background-color: #ffffff !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-top: 1px solid #000000 !important;
+    border-bottom: 1px solid #000000 !important;
+    border-left: none !important;
+    border-right: 1px solid #94a3b8 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table thead th:last-child {
+    border-right: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td {
+    background-color: #ffffff !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-bottom: 1px solid #94a3b8 !important;
+    border-right: 1px solid #94a3b8 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tbody td:last-child {
+    border-right: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td {
+    background-color: #ffffff !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-top: 1px solid #000000 !important;
+    border-bottom: 1px solid #000000 !important;
+    border-left: none !important;
+    border-right: 1px solid #94a3b8 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+    border-right: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr.ledger-closing-meta-row,
+  #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot td.ledger-closing-meta-cell,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot tr.ledger-closing-meta-row,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] table.ledger-ref-table tfoot td.ledger-closing-meta-cell {
+    border: none !important;
+  }
   #customer-ledger-preview-print-area[data-ledger-format="a4"] colgroup col:nth-child(1),
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] colgroup col:nth-child(1) { width: 12.5% !important; }
   #customer-ledger-preview-print-area[data-ledger-format="a4"] colgroup col:nth-child(2),
@@ -5869,8 +6135,10 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table {
     table-layout: fixed !important;
-    width: 100% !important;
-    max-width: 100% !important;
+    width: calc(100% - 2px) !important;
+    max-width: calc(100% - 2px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
     border-collapse: collapse !important;
     box-sizing: border-box !important;
     background-color: #ffffff !important;
@@ -5891,6 +6159,14 @@ input.no-spinners {
     border-bottom: 1px solid #000000 !important;
     border-left: none !important;
     border-right: none !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table thead tr.sp-short-col-header th:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table thead tr.sp-short-col-header th:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table thead tr.sp-short-col-header th:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table thead tr.sp-short-col-header th:last-child {
+    border-right: 1px solid #000000 !important;
   }
   #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody tr.sp-zebra-even,
   #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody tr.sp-zebra-even td,
@@ -5944,6 +6220,14 @@ input.no-spinners {
     padding: 4.5px 6px !important;
     border: none !important;
   }
+  #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody > tr > td:last-child {
+    border-right: 1px solid #000000 !important;
+  }
   #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody td:nth-child(2) .cl-tx-header,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tbody td:nth-child(2) .cl-tx-header,
   #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody td:nth-child(2) .cl-tx-header,
@@ -5976,7 +6260,7 @@ input.no-spinners {
     line-height: 1.32 !important;
     padding: 3px 6px !important;
     border-top: none !important;
-    border-bottom: none !important;
+    border-bottom: 1px solid #000000 !important;
     border-left: none !important;
     border-right: none !important;
     background-color: #ffffff !important;
@@ -5988,6 +6272,14 @@ input.no-spinners {
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr.sp-short-closing-row td.sp-short-closing-cell {
     border-top: 1px solid #000000 !important;
     padding: 5px 6px !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+    border-right: 1px solid #000000 !important;
   }
   #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-closing-label,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-closing-label {
@@ -6093,6 +6385,14 @@ input.no-spinners {
     border-left: none !important;
     border-right: none !important;
   }
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table thead tr.sp-short-col-header th:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table thead tr.sp-short-col-header th:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table thead tr.sp-short-col-header th:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table thead tr.sp-short-col-header th:last-child {
+    border-right: 1px solid #000000 !important;
+  }
   #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td,
   #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td:nth-child(2) *,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td,
@@ -6107,6 +6407,14 @@ input.no-spinners {
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td {
     padding: 4px 3px !important;
     border: none !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tbody > tr > td:last-child {
+    border-right: 1px solid #000000 !important;
   }
   #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr.sp-short-total-row td,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr.sp-short-total-row td {
@@ -6128,9 +6436,25 @@ input.no-spinners {
     line-height: 1.3 !important;
     padding: 4.5px 3px !important;
     border-top: none !important;
-    border-bottom: none !important;
+    border-bottom: 1px solid #000000 !important;
     border-left: none !important;
     border-right: none !important;
+    background-color: #ffffff !important;
+    background: #ffffff !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+    border-right: 1px solid #000000 !important;
+  }
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr.ledger-closing-meta-row,
+  #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot td.ledger-closing-meta-cell,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot tr.ledger-closing-meta-row,
+  #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] table.sp-short-table tfoot td.ledger-closing-meta-cell {
+    border: none !important;
     background-color: #ffffff !important;
     background: #ffffff !important;
   }
@@ -6254,8 +6578,10 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a5"] table.cl-a5-table,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5"] table.cl-a5-table {
     table-layout: fixed !important;
-    width: 100% !important;
-    max-width: 100% !important;
+    width: calc(100% - 2px) !important;
+    max-width: calc(100% - 2px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
     border-collapse: collapse !important;
     box-sizing: border-box !important;
     background-color: #ffffff !important;
@@ -6410,7 +6736,8 @@ input.no-spinners {
     min-height: 0 !important;
     max-height: none !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 0 1.5mm !important;
+    box-sizing: border-box !important;
     border: none !important;
     box-shadow: none !important;
     overflow: visible !important;
@@ -6418,6 +6745,12 @@ input.no-spinners {
     color: #000000 !important;
     page-break-after: auto !important;
     break-after: auto !important;
+  }
+  #sale-proceeds-preview-print-area[data-ledger-format="a5"],
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area[data-ledger-format="a5"],
+  #sale-proceeds-preview-print-area[data-ledger-format="a5-short"],
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area[data-ledger-format="a5-short"] {
+    padding: 0 1mm !important;
   }
   #sale-proceeds-preview-print-area .sp-print-page,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area .sp-print-page {
@@ -6446,8 +6779,10 @@ input.no-spinners {
   #sale-proceeds-preview-print-area table.sp-short-table,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table {
     table-layout: fixed !important;
-    width: 100% !important;
-    max-width: 100% !important;
+    width: calc(100% - 2px) !important;
+    max-width: calc(100% - 2px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
     border-collapse: collapse !important;
     box-sizing: border-box !important;
     background-color: #ffffff !important;
@@ -6508,9 +6843,13 @@ input.no-spinners {
     border-left: none !important;
     border-right: 1px solid #94a3b8 !important;
   }
+  #sale-proceeds-preview-print-area table.sp-detailed-ref-table thead th:first-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table thead th:first-child {
+    border-left: 1px solid #000000 !important;
+  }
   #sale-proceeds-preview-print-area table.sp-detailed-ref-table thead th:last-child,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table thead th:last-child {
-    border-right: none !important;
+    border-right: 1px solid #000000 !important;
   }
   #sale-proceeds-preview-print-area table.sp-detailed-ref-table tbody td,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table tbody td {
@@ -6522,12 +6861,16 @@ input.no-spinners {
     border-bottom: 1px solid #94a3b8 !important;
     border-right: 1px solid #94a3b8 !important;
   }
+  #sale-proceeds-preview-print-area table.sp-detailed-ref-table tbody td:first-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table tbody td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
   #sale-proceeds-preview-print-area table.sp-detailed-ref-table tbody td:last-child,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table tbody td:last-child {
-    border-right: none !important;
+    border-right: 1px solid #000000 !important;
   }
-  #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot td,
-  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot td {
+  #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td {
     background-color: #ffffff !important;
     background: #ffffff !important;
     color: #000000 !important;
@@ -6536,9 +6879,13 @@ input.no-spinners {
     border-left: none !important;
     border-right: 1px solid #94a3b8 !important;
   }
-  #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot td:last-child,
-  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot td:last-child {
-    border-right: none !important;
+  #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td:first-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td:last-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-detailed-ref-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+    border-right: 1px solid #000000 !important;
   }
   #sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header,
   #sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header th,
@@ -6553,6 +6900,14 @@ input.no-spinners {
     border-right: none !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+  #sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header th:first-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header th:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header th:last-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table thead tr.sp-short-col-header th:last-child {
+    border-right: 1px solid #000000 !important;
   }
   #sale-proceeds-preview-print-area table.sp-short-table tbody tr.sp-zebra-odd,
   #sale-proceeds-preview-print-area table.sp-short-table tbody tr.sp-zebra-odd td,
@@ -6573,6 +6928,14 @@ input.no-spinners {
     border: none !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+  #sale-proceeds-preview-print-area table.sp-short-table tbody tr > td:first-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table tbody tr > td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #sale-proceeds-preview-print-area table.sp-short-table tbody tr > td:last-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table tbody tr > td:last-child {
+    border-right: 1px solid #000000 !important;
   }
   #sale-proceeds-preview-print-area table.sp-short-table tbody td > div,
   #sale-proceeds-preview-print-area table.sp-short-table tbody td > div *,
@@ -6599,11 +6962,19 @@ input.no-spinners {
   #sale-proceeds-preview-print-area table.sp-short-table tfoot tr.sp-short-closing-row td,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table tfoot tr.sp-short-closing-row td {
     border-top: none !important;
-    border-bottom: none !important;
+    border-bottom: 1px solid #000000 !important;
   }
   #sale-proceeds-preview-print-area table.sp-short-table tfoot tr.sp-short-closing-row td.sp-short-closing-cell,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table tfoot tr.sp-short-closing-row td.sp-short-closing-cell {
     border-top: 1px solid #000000 !important;
+  }
+  #sale-proceeds-preview-print-area table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:first-child {
+    border-left: 1px solid #000000 !important;
+  }
+  #sale-proceeds-preview-print-area table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child,
+  #erp-isolated-print-mount #sale-proceeds-preview-print-area table.sp-short-table tfoot tr:not(.ledger-closing-meta-row) td:last-child {
+    border-right: 1px solid #000000 !important;
   }
   #sale-proceeds-preview-print-area table tfoot tr.ledger-closing-meta-row,
   #sale-proceeds-preview-print-area table tfoot td.ledger-closing-meta-cell,

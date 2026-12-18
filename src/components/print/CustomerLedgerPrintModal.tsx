@@ -55,8 +55,8 @@ export interface CustomerLedgerPrintModalProps {
 }
 
 const PREVIEW_CANVAS_CLASS: Record<CustomerLedgerPrintFormat, string> = {
-  a5: 'cl-a5-ref-canvas max-w-[560px] w-full mx-auto pt-0.5 px-1 pb-1',
-  'a5-short': 'sp-ledger-uniform-font max-w-[559px] w-full mx-auto pt-1 px-2 pb-1.5',
+  a5: 'cl-a5-ref-canvas max-w-[560px] w-full mx-auto pt-0.5 px-2.5 pb-1',
+  'a5-short': 'sp-ledger-uniform-font max-w-[559px] w-full mx-auto pt-1 px-2.5 pb-1.5',
   a4: 'sp-ledger-uniform-font max-w-[760px] w-full mx-auto pt-1.5 print:pt-1 px-3 pb-2',
   'a4-short': 'sp-ledger-uniform-font max-w-[760px] w-full mx-auto pt-1.5 print:pt-1 px-3 pb-2',
 };
