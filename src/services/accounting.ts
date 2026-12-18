@@ -786,6 +786,7 @@ export function getAllCustomerOutstandings(filter?: DateFilterRange): {
 export function getDashboardMetrics(selectedDateIso: string, datePreset: 'today' | 'yesterday' | 'week' | 'month' | 'all') {
   const saleProceeds = db.getSaleProceeds();
   const creditSales = db.getCreditSales();
+  const cashSales = db.getCashSales();
   const receipts = db.getReceipts();
   const outstandings = getAllCustomerOutstandings();
 
@@ -817,10 +818,12 @@ export function getDashboardMetrics(selectedDateIso: string, datePreset: 'today'
 
   const periodSaleProceeds = saleProceeds.filter((sp) => isInRange(sp.date));
   const periodCreditSales = creditSales.filter((cs) => isInRange(cs.date));
+  const periodCashSales = cashSales.filter((cs) => isInRange(cs.date));
   const periodReceipts = receipts.filter((r) => isInRange(r.date));
 
   const totalSaleProceeds = periodSaleProceeds.reduce((sum, sp) => sum + sp.netAmount, 0);
   const totalCreditSales = periodCreditSales.reduce((sum, cs) => sum + cs.finalAmount, 0);
+  const totalCashSales = periodCashSales.reduce((sum, cs) => sum + (cs.finalAmount || 0), 0);
   const totalReceipts = periodReceipts.reduce((sum, r) => sum + r.amount, 0);
 
   // Total expenses = sale proceeds expenses + credit sales expenses
@@ -851,6 +854,8 @@ export function getDashboardMetrics(selectedDateIso: string, datePreset: 'today'
     totalSaleProceeds,
     creditSalesCount: periodCreditSales.length,
     totalCreditSales,
+    cashSalesCount: periodCashSales.length,
+    totalCashSales,
     receiptsCount: periodReceipts.length,
     totalReceipts,
     totalExpenses,

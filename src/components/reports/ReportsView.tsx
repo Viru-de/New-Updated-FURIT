@@ -536,8 +536,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* Report Printable Area */}
       <div id="report-print-area" className="erp-print-area space-y-4">
         {/* Printable Traditional Mandi Report Header */}
-        <div className="hidden print:block pt-0 px-3 pb-2 border-b border-black text-center mb-1">
-          <PrintBusinessHeader profile={currentProfile} variant="ledger" className="mb-1" />
+        <div className="hidden print:block pt-1 px-3 pb-2 border-b border-black text-center mb-1">
+          <PrintBusinessHeader
+            profile={currentProfile}
+            variant="ledger-centered"
+            paperSize="a4"
+            ledgerHeaderReadableSize
+            boostHindi
+            className="mb-1"
+          />
           <div className="my-1 text-xs font-bold uppercase tracking-widest border-b border-t border-black py-0.5 inline-block">
             {tabTitles[activeTab] || 'BUSINESS REPORT'}
           </div>

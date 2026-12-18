@@ -28,6 +28,7 @@ import { BillShareButtons } from '../common/BillShareButtons';
 import { exportCreditSales } from '../../utils/excelEngine';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { CreditSalePrintModal } from '../print/CreditSalePrintModal';
+import { CreditSaleModal } from '../accounts/CreditSaleModal';
 import { AddFruitModal } from '../modals/AddFruitModal';
 import { triggerPrint, BillPaperSize, saveLastSelectedPaperSize } from '../../utils/pdfAndShareEngine';
 import {
@@ -36,6 +37,7 @@ import {
   RotateCcw,
   Trash2,
   Printer,
+  Edit2,
   Search,
   AlertCircle,
   CheckCircle2,
@@ -110,8 +112,10 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Modal for previewing/printing an individual customer's Credit Sale Bill
+  // Modal for previewing/printing or editing an individual Group Sale record
   const [printingSale, setPrintingSale] = useState<CreditSale | null>(null);
+  const [editingSale, setEditingSale] = useState<CreditSale | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [summaryPaperSize, setSummaryPaperSize] = useState<BillPaperSize>('a4');
   const [isAddFruitOpen, setIsAddFruitOpen] = useState(false);
   const [addFruitInitialName, setAddFruitInitialName] = useState('');
@@ -136,6 +140,88 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
   );
   const currentProfile = profiles.find((p) => p.id === selectedProfileId) || defaultProfile || profiles[0];
 
+  const mapSaleToRows = (sale: CreditSale): GroupSaleRow[] => {
+    const mappedRows: GroupSaleRow[] = [];
+    if (sale.items && sale.items.length > 0) {
+      sale.items.forEach((item, itemIdx) => {
+        const isCrate = isCrateUnit(item.unit);
+        const kgVal = item.kg !== undefined ? item.kg : 0;
+        const rateVal = item.rate || 0;
+        const calculatedAmount = calculateWholesaleItemAmount(
+          item.quantity,
+          item.unit,
+          kgVal,
+          rateVal
+        );
+
+        const freightExp = sale.expenses?.find((e) => e.name.toLowerCase().includes('freight'))?.amount || 0;
+        const hamaliExp = sale.expenses?.find((e) => e.name.toLowerCase().includes('hamali'))?.amount || 0;
+        const othersExp = sale.expenses?.find((e) => !e.name.toLowerCase().includes('freight') && !e.name.toLowerCase().includes('hamali'))?.amount || 0;
+
+        mappedRows.push({
+          rowId: `row-${sale.id}-${item.id || itemIdx}`,
+          id: sale.id,
+          creditSaleNo: sale.creditSaleNo,
+          sequenceNumber: sale.sequenceNumber,
+          customerId: sale.customerId,
+          customerName: sale.customerName,
+          fruitId: item.fruitId || '',
+          fruitName: item.fruitName,
+          quantity: item.quantity,
+          unit: item.unit || 'Crate',
+          kg: kgVal,
+          crateSize: isCrate
+            ? (item.crateSize !== undefined ? item.crateSize : (sale.crateWeightKg || undefined))
+            : undefined,
+          rate: rateVal,
+          crateTypeId: item.crateTypeId || sale.crateTypeId || '',
+          crateName: item.crateName !== undefined ? item.crateName : (sale.crateName !== undefined ? sale.crateName : ''),
+          crateCount: isCrate ? (sale.crateOut || item.quantity || 0) : 0,
+          totalAmount: item.amount !== undefined ? item.amount : calculatedAmount,
+          freight: itemIdx === 0 ? freightExp : 0,
+          hamali: itemIdx === 0 ? hamaliExp : 0,
+          othersExpense: itemIdx === 0 ? othersExp : 0,
+          expenseTotal: itemIdx === 0 ? (sale.expenseTotal || 0) : 0,
+          netTotal: itemIdx === 0 ? (sale.finalAmount || item.amount) : item.amount,
+          notes: sale.notes,
+          isExisting: true,
+          isDirty: false,
+        });
+      });
+    } else {
+      const rateVal = sale.finalAmount || 0;
+      const calculatedAmount = calculateWholesaleItemAmount(1, 'Crate', 0, rateVal);
+      mappedRows.push({
+        rowId: `row-${sale.id}`,
+        id: sale.id,
+        creditSaleNo: sale.creditSaleNo,
+        sequenceNumber: sale.sequenceNumber,
+        customerId: sale.customerId,
+        customerName: sale.customerName,
+        fruitId: fruits[0]?.id || '',
+        fruitName: fruits[0]?.name || 'Fruit',
+        quantity: 1,
+        unit: 'Crate',
+        kg: 0,
+        crateSize: sale.crateWeightKg || undefined,
+        rate: rateVal,
+        crateTypeId: sale.crateTypeId || '',
+        crateName: sale.crateName !== undefined ? sale.crateName : '',
+        crateCount: sale.crateOut || 1,
+        totalAmount: sale.productTotal !== undefined ? sale.productTotal : calculatedAmount,
+        freight: 0,
+        hamali: 0,
+        othersExpense: 0,
+        expenseTotal: sale.expenseTotal || 0,
+        netTotal: sale.finalAmount || calculatedAmount,
+        notes: sale.notes,
+        isExisting: true,
+        isDirty: false,
+      });
+    }
+    return mappedRows;
+  };
+
   // Load sales records for the selected date
   const loadSalesForDate = (dateToLoad: string) => {
     const allCreditSales = db.getCreditSales();
@@ -147,86 +233,8 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
 
     // Map existing credit sales into editable rows
     const loadedRows: GroupSaleRow[] = [];
-
     dateSales.forEach((sale) => {
-      if (sale.items && sale.items.length > 0) {
-        sale.items.forEach((item, itemIdx) => {
-          const isCrate = isCrateUnit(item.unit);
-          const kgVal = item.kg !== undefined ? item.kg : 0;
-          const rateVal = item.rate || 0;
-          const calculatedAmount = calculateWholesaleItemAmount(
-            item.quantity,
-            item.unit,
-            kgVal,
-            rateVal
-          );
-
-          const freightExp = sale.expenses?.find((e) => e.name.toLowerCase().includes('freight'))?.amount || 0;
-          const hamaliExp = sale.expenses?.find((e) => e.name.toLowerCase().includes('hamali'))?.amount || 0;
-          const othersExp = sale.expenses?.find((e) => !e.name.toLowerCase().includes('freight') && !e.name.toLowerCase().includes('hamali'))?.amount || 0;
-
-          loadedRows.push({
-            rowId: `row-${sale.id}-${item.id || itemIdx}`,
-            id: sale.id,
-            creditSaleNo: sale.creditSaleNo,
-            sequenceNumber: sale.sequenceNumber,
-            customerId: sale.customerId,
-            customerName: sale.customerName,
-            fruitId: item.fruitId || '',
-            fruitName: item.fruitName,
-            quantity: item.quantity,
-            unit: item.unit || 'Crate',
-            kg: kgVal,
-            crateSize: isCrate
-              ? (item.crateSize !== undefined ? item.crateSize : (sale.crateWeightKg || undefined))
-              : undefined,
-            rate: rateVal,
-            crateTypeId: item.crateTypeId || sale.crateTypeId || '',
-            crateName: item.crateName !== undefined ? item.crateName : (sale.crateName !== undefined ? sale.crateName : ''),
-            crateCount: isCrate ? (sale.crateOut || item.quantity || 0) : 0,
-            totalAmount: item.amount !== undefined ? item.amount : calculatedAmount,
-            freight: itemIdx === 0 ? freightExp : 0,
-            hamali: itemIdx === 0 ? hamaliExp : 0,
-            othersExpense: itemIdx === 0 ? othersExp : 0,
-            expenseTotal: itemIdx === 0 ? (sale.expenseTotal || 0) : 0,
-            netTotal: itemIdx === 0 ? (sale.finalAmount || item.amount) : item.amount,
-            notes: sale.notes,
-            isExisting: true,
-            isDirty: false,
-          });
-        });
-      } else {
-        // Fallback for flat structure
-        const rateVal = sale.finalAmount || 0;
-        const calculatedAmount = calculateWholesaleItemAmount(1, 'Crate', 0, rateVal);
-        loadedRows.push({
-          rowId: `row-${sale.id}`,
-          id: sale.id,
-          creditSaleNo: sale.creditSaleNo,
-          sequenceNumber: sale.sequenceNumber,
-          customerId: sale.customerId,
-          customerName: sale.customerName,
-          fruitId: fruits[0]?.id || '',
-          fruitName: fruits[0]?.name || 'Fruit',
-          quantity: 1,
-          unit: 'Crate',
-          kg: 0,
-          crateSize: sale.crateWeightKg || undefined,
-          rate: rateVal,
-          crateTypeId: sale.crateTypeId || '',
-          crateName: sale.crateName !== undefined ? sale.crateName : '',
-          crateCount: sale.crateOut || 1,
-          totalAmount: sale.productTotal !== undefined ? sale.productTotal : calculatedAmount,
-          freight: 0,
-          hamali: 0,
-          othersExpense: 0,
-          expenseTotal: sale.expenseTotal || 0,
-          netTotal: sale.finalAmount || calculatedAmount,
-          notes: sale.notes,
-          isExisting: true,
-          isDirty: false,
-        });
-      }
+      loadedRows.push(...mapSaleToRows(sale));
     });
 
     setRows(loadedRows);
@@ -614,6 +622,56 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
     setPrintingSale(saleRecord);
   };
 
+  // Open existing Group Sale record for editing with pre-filled details
+  const handleEditRow = (row: GroupSaleRow) => {
+    if (!row.isExisting || !row.id) return;
+    const existingSale = db.getCreditSales().find((s) => s.id === row.id);
+    if (!existingSale) return;
+    setEditingSale(existingSale);
+    setIsEditModalOpen(true);
+  };
+
+  // Sync Group Sale table after editing an existing record in the modal
+  const handleGroupSaleEdited = (updatedSale: CreditSale) => {
+    const hasOtherPendingEdits =
+      deletedIds.length > 0 ||
+      rows.some((r) => r.id !== updatedSale.id && (!r.isExisting || r.isDirty));
+
+    if (!hasOtherPendingEdits) {
+      loadSalesForDate(selectedDate);
+    } else {
+      const targetIso = toIsoDate(selectedDate);
+      const belongsToCurrentDate =
+        updatedSale.date === targetIso &&
+        (updatedSale.saleType === 'group' || updatedSale.isGroupSale === true);
+
+      setRows((prev) => {
+        const next: GroupSaleRow[] = [];
+        let inserted = false;
+        for (const r of prev) {
+          if (r.id === updatedSale.id) {
+            if (!inserted && belongsToCurrentDate) {
+              next.push(...mapSaleToRows(updatedSale));
+              inserted = true;
+            }
+          } else {
+            next.push(r);
+          }
+        }
+        return next;
+      });
+    }
+
+    setDbVersion((v) => v + 1);
+    setNotification({
+      type: 'success',
+      message: `Updated ${updatedSale.creditSaleNo} and refreshed customer ledger balances.`,
+    });
+    setTimeout(() => {
+      setNotification(null);
+    }, 4000);
+  };
+
   // Validate and Save All Rows to Individual Customer Ledgers
   const handleSaveAll = () => {
     setIsSaving(true);
@@ -959,9 +1017,6 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
               Group Sale (Bulk Daily Sales Entry)
             </h1>
-            <span className="rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300 font-bold text-[11px] sm:text-xs uppercase px-2.5 py-1">
-              Multi-Customer Ledger Posting
-            </span>
           </div>
         </div>
 
@@ -1262,7 +1317,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
                 <th className="py-3 px-2 w-28 text-center">Crate Type</th>
                 <th className="py-3 px-2 w-24 text-right">Rate (₹) *</th>
                 <th className="py-3 px-3 w-28 text-right">Amount (₹)</th>
-                <th className="py-3 px-2 w-24 text-center no-print">Actions</th>
+                <th className="py-3 px-2 w-28 text-center no-print">Actions</th>
               </tr>
             </thead>
 
@@ -1460,9 +1515,19 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
                         </span>
                       </td>
 
-                      {/* 11. Actions: Print Bill & Remove */}
+                      {/* 11. Actions: Edit, Print Bill & Remove */}
                       <td className="py-3 px-2 text-center no-print">
                         <div className="flex items-center justify-center gap-1">
+                          {row.isExisting && row.id && (
+                            <button
+                              type="button"
+                              onClick={() => handleEditRow(row)}
+                              title="Edit Group Sale"
+                              className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors"
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handlePrintRowBill(row)}
@@ -1607,6 +1672,27 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Edit modal for an existing Group Sale record */}
+      <CreditSaleModal
+        isOpen={isEditModalOpen}
+        onClose={() => {
+          setIsEditModalOpen(false);
+          setEditingSale(null);
+        }}
+        editItem={editingSale}
+        onSaved={(savedSale) => {
+          handleGroupSaleEdited(savedSale);
+          setIsEditModalOpen(false);
+          setEditingSale(null);
+        }}
+        onSaveAndPrint={(savedSale) => {
+          handleGroupSaleEdited(savedSale);
+          setIsEditModalOpen(false);
+          setEditingSale(null);
+          setPrintingSale(savedSale);
+        }}
+      />
 
       {/* Credit Sale Print Modal for individual customer bills */}
       {printingSale && (

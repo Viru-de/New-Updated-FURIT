@@ -5,6 +5,7 @@ import { formatCurrency, formatDate, toIsoDate, getTodayIso, formatCompanySignat
 import { DatePickerInput } from '../common/DatePickerInput';
 import { Customer, LedgerEntry, SaleProceeds, SaleProceedsOpeningBalance } from '../../types';
 import { SaleProceedsModal } from './SaleProceedsModal';
+import { CreditSaleModal } from './CreditSaleModal';
 import { SearchCustomerModal } from '../modals/SearchCustomerModal';
 import { CustomerAvatar, getCustomerInitials } from '../common/CustomerAvatar';
 import { CustomerAutocomplete } from '../common/CustomerAutocomplete';
@@ -26,6 +27,7 @@ import {
   Phone,
   MapPin,
   CreditCard,
+  ShoppingBag,
   Box,
   Wallet,
 } from 'lucide-react';
@@ -48,6 +50,7 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
   const [isEditObOpen, setIsEditObOpen] = useState(false);
   const [editingSaleProceeds, setEditingSaleProceeds] = useState<SaleProceeds | null>(null);
   const [isSaleProceedsModalOpen, setIsSaleProceedsModalOpen] = useState(false);
+  const [isCreditSaleOpen, setIsCreditSaleOpen] = useState(false);
 
   // Customer search & print preview state
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(initialCustomerId || '');
@@ -340,12 +343,10 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 no-print">
           <button
             type="button"
-            onClick={() => setIsSearchCustomerOpen(true)}
-            className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-lg border border-emerald-500 bg-emerald-50/70 px-4 sm:px-5 py-2 text-xs sm:text-[13px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/80 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/70 cursor-pointer shadow-2xs transition-colors whitespace-nowrap shrink-0"
-            title="Search and filter by customer"
+            onClick={() => setIsCreditSaleOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 dark:hover:border-slate-600 cursor-pointer transition-colors"
           >
-            <Search className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Search Customer</span>
+            <ShoppingBag className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" /> + Credit Sale
           </button>
           <button
             type="button"
@@ -1722,6 +1723,17 @@ export const SaleProceedsLedgerView: React.FC<SaleProceedsLedgerViewProps> = ({
         onSaved={() => {
           setIsSaleProceedsModalOpen(false);
           setEditingSaleProceeds(null);
+          setRefreshKey((k) => k + 1);
+        }}
+      />
+
+      {/* Credit Sale Entry Modal */}
+      <CreditSaleModal
+        isOpen={isCreditSaleOpen}
+        onClose={() => setIsCreditSaleOpen(false)}
+        preselectedCustomerId={selectedCustomerId || undefined}
+        onSaved={() => {
+          setIsCreditSaleOpen(false);
           setRefreshKey((k) => k + 1);
         }}
       />

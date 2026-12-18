@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { SaleProceeds } from '../../types';
 import { db } from '../../services/db';
-import { formatCurrency, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, getTodayIso, toIsoDate } from '../../utils/formatters';
 import { SaleProceedsModal } from './SaleProceedsModal';
 import { SaleProceedPrintModal } from '../print/SaleProceedPrintModal';
 import { ExcelActionBar } from '../common/ExcelActionBar';
+import { DatePickerInput } from '../common/DatePickerInput';
 import { exportSaleProceeds } from '../../utils/excelEngine';
 import {
   Plus,
@@ -34,6 +35,9 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
   const [sales, setSales] = useState<SaleProceeds[]>(db.getSaleProceeds());
   const sortedSales = React.useMemo(() => sortTransactionsNewestFirst(sales), [sales]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilterMode, setDateFilterMode] = useState<'all' | 'today' | 'date'>('all');
+  const [selectedDate, setSelectedDate] = useState('');
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
   const [expandedId, setExpandedId] = useState<string | null>(() => sortedSales[0]?.id || null);
 
   // Modal
@@ -82,16 +86,30 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
     }
   };
 
+  const todayIso = getTodayIso();
+  const activeTargetDateIso =
+    dateFilterMode === 'today'
+      ? todayIso
+      : dateFilterMode === 'date' && selectedDate
+      ? toIsoDate(selectedDate)
+      : '';
+
   const filteredSales = React.useMemo(() => {
-    if (!searchTerm.trim()) return sortedSales;
+    const dateFiltered = activeTargetDateIso
+      ? sortedSales.filter((s) => (s.date ? toIsoDate(s.date) === activeTargetDateIso : false))
+      : sortedSales;
+
+    if (!searchTerm.trim()) return dateFiltered;
     const q = searchTerm.trim().toLowerCase();
 
-    const matches = sortedSales.filter((s) => {
+    const matches = dateFiltered.filter((s) => {
       const noMatch = s.proceedsNo.toLowerCase().includes(q);
       const fruitMatch = s.items?.some((it) => it.fruitName.toLowerCase().includes(q));
       const billMatch = s.billNumber?.toLowerCase().includes(q);
       const vendorMatch = s.vendorName?.toLowerCase().includes(q);
-      return noMatch || fruitMatch || billMatch || vendorMatch;
+      const customerMatch = s.customerName?.toLowerCase().includes(q);
+      const notesMatch = s.notes?.toLowerCase().includes(q);
+      return noMatch || fruitMatch || billMatch || vendorMatch || customerMatch || notesMatch;
     });
 
     return matches.sort((a, b) => {
@@ -120,7 +138,7 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
 
       return 0;
     });
-  }, [sortedSales, searchTerm]);
+  }, [sortedSales, searchTerm, activeTargetDateIso]);
 
   return (
     <div className="space-y-6">
@@ -155,27 +173,106 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
         </div>
       </div>
 
-      {/* Search Filter (Neumorphic Inset) */}
-      <div className="neu-inset flex items-center px-4 py-2.5 no-print">
-        <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
-        <input
-          type="text"
-          placeholder="Search by proceeds number, fruit name, bill number, vendor..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full text-xs text-slate-800 bg-transparent outline-none placeholder:text-slate-400"
-        />
-        {searchTerm && (
-          <button
-            type="button"
-            onClick={() => setSearchTerm('')}
-            className="neu-btn flex items-center gap-1 px-2 py-0.5 text-xs text-slate-600 hover:text-slate-900"
-            title="Clear search"
+      {/* Search & Date Filter Bar */}
+      <div className="neu-card p-3.5 space-y-3 no-print">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+          {/* Search Input & Search Button */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchInputRef.current?.focus();
+            }}
+            className="flex flex-1 items-center gap-2 min-w-0"
           >
-            <X className="h-3 w-3" />
-            <span>Clear</span>
-          </button>
-        )}
+            <div className="neu-inset flex flex-1 items-center px-3.5 py-2 min-w-0">
+              <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search by proceeds number, fruit name, bill number, vendor, customer..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full text-xs text-slate-800 dark:text-slate-100 bg-transparent outline-none placeholder:text-slate-400"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm('');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="neu-btn flex items-center gap-1 px-2 py-0.5 text-xs text-slate-600 hover:text-slate-900 shrink-0 ml-1"
+                  title="Clear search"
+                >
+                  <X className="h-3 w-3" />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 cursor-pointer transition-colors shrink-0"
+              title="Search Sale Proceeds records"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Search</span>
+            </button>
+          </form>
+
+          {/* Date Filter Buttons & Date Picker */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const today = getTodayIso();
+                setDateFilterMode('today');
+                setSelectedDate(today);
+              }}
+              aria-pressed={dateFilterMode === 'today'}
+              className={`rounded-lg px-3 py-2 text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+                dateFilterMode === 'today'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+              }`}
+              title="Show only today's Sale Proceeds records"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDateFilterMode('all');
+                setSelectedDate('');
+              }}
+              aria-pressed={dateFilterMode === 'all'}
+              className={`rounded-lg px-3 py-2 text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+                dateFilterMode === 'all'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+              }`}
+              title="Show all historical Sale Proceeds records"
+            >
+              All Time
+            </button>
+            <div className="w-40 sm:w-44">
+              <DatePickerInput
+                value={dateFilterMode === 'today' ? todayIso : selectedDate}
+                allowEmpty
+                placeholder="Select Date"
+                onChange={(iso) => {
+                  if (iso && iso.trim()) {
+                    const normalized = toIsoDate(iso.trim());
+                    setSelectedDate(normalized);
+                    setDateFilterMode(normalized === getTodayIso() ? 'today' : 'date');
+                  } else {
+                    setSelectedDate('');
+                    setDateFilterMode('all');
+                  }
+                }}
+              />
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Transaction List Cards */}
@@ -185,7 +282,9 @@ export const SaleProceedsListView: React.FC<SaleProceedsListViewProps> = ({
             <FileText className="mx-auto h-8 w-8 text-slate-400 mb-2" />
             <p className="text-sm font-semibold">No Sale Proceeds records found.</p>
             <p className="text-xs text-slate-400 mt-1">
-              Click &quot;+ Create Sale Proceeds&quot; to enter a new consignment transaction.
+              {searchTerm.trim() || dateFilterMode !== 'all'
+                ? 'Try clearing your search or switching to All Time.'
+                : 'Click "+ Create Sale Proceeds" to enter a new consignment transaction.'}
             </p>
           </div>
         ) : (

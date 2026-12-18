@@ -2,6 +2,7 @@ import React from 'react';
 import { CompanyProfile } from '../../types';
 import { BillPaperSize } from '../../utils/pdfAndShareEngine';
 import { CompanyContactsHeader } from './CompanyContactsHeader';
+import { renderWithHindiTextBoost } from '../../utils/hindiTextHelper';
 
 interface PrintBusinessHeaderProps {
   profile?: Partial<CompanyProfile> | null;
@@ -12,6 +13,7 @@ interface PrintBusinessHeaderProps {
   boldContactAndAddressOnB7?: boolean;
   compactCrateAdjustment?: boolean;
   ledgerHeaderReadableSize?: boolean;
+  boostHindi?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
   boldContactAndAddressOnB7 = false,
   compactCrateAdjustment = false,
   ledgerHeaderReadableSize = false,
+  boostHindi = false,
 }) => {
   if (!profile) return null;
 
@@ -189,26 +192,28 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
             ? 'print-business-header--ledger-centered print-business-header--crate-adj-compact pb-0.5 mb-0.5 pt-0'
             : isLedgerCentered
             ? 'print-business-header--ledger-centered pb-1.5 mb-1 pt-1'
-            : `print-business-header--bill ${isB7 ? 'pb-0.5 mb-0.5' : 'pb-1 mb-0.5'} pt-0`
+            : `print-business-header--bill ${isB7 ? 'pb-0.5 mb-0.5 pt-0' : isA5Bill ? 'pb-1 mb-0.5 pt-[2px] overflow-visible' : 'pb-1 mb-0.5 pt-0'}`
         } text-center border-b border-black mt-0 ${className}`}
       >
         {showShortLabel && (
           <div
             className={`print-business-short-name font-black text-slate-950 dark:text-slate-950 uppercase print:text-black break-words overflow-visible m-0 px-0 pb-0 ${
-              isCompactHeader ? 'leading-[1.14] pt-0' : 'leading-[1.22] pt-[2px]'
+              isCompactHeader ? 'leading-[1.14] pt-0' : isA5Bill ? 'leading-[1.28] pt-[3px]' : 'leading-[1.22] pt-[2px]'
             } ${shortClass}`}
           >
-            {shortLabel}
+            {renderWithHindiTextBoost(shortLabel, boostHindi)}
           </div>
         )}
 
         {englishName && (
           <h1
-            className={`font-black tracking-wide text-slate-950 dark:text-slate-950 print:text-black m-0 p-0 break-words ${
-              isCompactHeader ? 'leading-[1.12] mt-0' : `leading-[1.12] ${showShortLabel ? 'mt-0.5' : 'mt-0'}`
+            className={`font-black tracking-wide text-slate-950 dark:text-slate-950 print:text-black m-0 p-0 break-words overflow-visible ${
+              isCompactHeader
+                ? 'leading-[1.12] mt-0'
+                : `${isA5Bill ? 'leading-[1.18] pt-[1px]' : 'leading-[1.12]'} ${showShortLabel ? 'mt-0.5' : 'mt-0'}`
             } ${englishClass}`}
           >
-            {englishName}
+            {renderWithHindiTextBoost(englishName, boostHindi)}
           </h1>
         )}
 
@@ -228,7 +233,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
               isCompactHeader ? 'leading-[1.18] mt-0' : 'leading-snug mt-0.5'
             } ${addressClass}`.trim()}
           >
-            {addressLine}
+            {renderWithHindiTextBoost(addressLine, boostHindi)}
           </div>
         )}
 

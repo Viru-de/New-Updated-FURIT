@@ -498,18 +498,18 @@ export const CrateAdjustmentPrintModal: React.FC<
         </div>
 
         {/* Printable Individual Crate Return / Adjustment Statement Canvas */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto pt-4 px-3 pb-4 sm:p-6 flex justify-center items-start bg-slate-100 dark:bg-slate-950">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto pt-3 px-3 pb-4 sm:pt-4 sm:px-6 sm:pb-6 bg-slate-100 dark:bg-slate-950">
           <div
             id="crate-adjustment-print-area"
             data-paper-size={pageSize}
             data-compat-105="true"
             data-theme-isolated="true"
             data-crate-tx-id={transaction.id}
-            className={`crate-statement-modern-print crate-adjustment-modern-print bg-white text-slate-900 border border-slate-300 print:border-none print:shadow-none print:m-0 box-border shadow-sm print-bill-canvas overflow-visible ${
+            className={`crate-statement-modern-print crate-adjustment-modern-print mx-auto bg-white text-slate-900 border border-slate-300 print:border-none print:shadow-none print:m-0 box-border shadow-sm print-bill-canvas overflow-visible ${
               pageSize === 'a4'
-                ? 'max-w-[730px] w-full text-[12px] pt-3 px-5 pb-5 sm:pt-3.5 sm:px-6 sm:pb-6'
+                ? 'max-w-[730px] w-full text-[12px] pt-1.5 px-5 pb-5 sm:pt-2 sm:px-6 sm:pb-6'
                 : pageSize === 'a5'
-                ? 'max-w-[550px] w-full text-[10.5px] pt-2.5 px-3.5 pb-4 sm:pt-3 sm:px-4 sm:pb-4'
+                ? 'max-w-[550px] w-full text-[10.5px] pt-1.5 px-3.5 pb-4 sm:pt-1.5 sm:px-4 sm:pb-4'
                 : pageSize === 'b6'
                 ? 'max-w-[430px] w-full text-[10px] pt-2.5 px-2.5 pb-2 sm:px-3'
                 : pageSize === 'b7'
@@ -522,13 +522,13 @@ export const CrateAdjustmentPrintModal: React.FC<
             }}
           >
             {/* Centered HKC Company Header (No Logo, Compact Sizing) */}
-            <div className={`crate-adj-business-header text-center border-b border-black overflow-visible ${pageSize === 'b7' ? 'pt-0.5 pb-1 mb-1.5' : 'pt-0.5 pb-1 mb-1.5'}`}>
+            <div className={`crate-adj-business-header text-center border-b border-black overflow-visible ${pageSize === 'b7' ? 'pt-0.5 pb-1 mb-1.5' : pageSize === 'a5' || pageSize === 'a4' ? 'pt-0 pb-1 mb-1' : 'pt-0.5 pb-1 mb-1.5'}`}>
               <PrintBusinessHeader
                 profile={currentProfile}
                 variant="ledger-centered"
                 paperSize={pageSize}
                 compactCrateAdjustment={true}
-                className="border-b-0 pb-0 mb-0 pt-0.5 overflow-visible"
+                className={`border-b-0 pb-0 mb-0 ${pageSize === 'a5' || pageSize === 'a4' ? 'pt-0' : 'pt-0.5'} overflow-visible`}
               />
             </div>
 

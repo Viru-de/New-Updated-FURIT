@@ -503,12 +503,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                       Accounts Modules
                     </div>
                     {[
-                      { id: 'saleProceeds', label: 'Sale Proceeds', icon: TrendingUp },
                       { id: 'cashSales', label: 'Cash Sale', icon: Banknote },
                       { id: 'creditSales', label: 'Credit Sale', icon: ShoppingBag },
                       { id: 'receipts', label: 'Receipt / Cash A/C', icon: CreditCard },
-                      { id: 'saleProceedsLedger', label: 'Sale Proceeds Ledger', icon: BookOpen },
                       { id: 'customerLedger', label: 'Customer Ledger', icon: Users },
+                      { id: 'saleProceeds', label: 'Sale Proceeds', icon: TrendingUp },
+                      { id: 'saleProceedsLedger', label: 'Sale Proceeds Ledger', icon: BookOpen },
                       { id: 'crateStatement', label: 'Crate Statement', icon: Box },
                     ].map((item) => {
                       const isActive = currentView === item.id;
@@ -918,12 +918,12 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 {mobileExpandedSection.accounts && (
                   <div className="pl-3 pr-1 py-1.5 space-y-1 ml-2 mt-1">
                     {[
-                      { id: 'saleProceeds', label: 'Sale Proceeds', icon: TrendingUp },
                       { id: 'cashSales', label: 'Cash Sale', icon: Banknote },
                       { id: 'creditSales', label: 'Credit Sale', icon: ShoppingBag },
                       { id: 'receipts', label: 'Receipt / Cash A/C', icon: CreditCard },
-                      { id: 'saleProceedsLedger', label: 'Sale Proceeds Ledger', icon: BookOpen },
                       { id: 'customerLedger', label: 'Customer Ledger', icon: Users },
+                      { id: 'saleProceeds', label: 'Sale Proceeds', icon: TrendingUp },
+                      { id: 'saleProceedsLedger', label: 'Sale Proceeds Ledger', icon: BookOpen },
                       { id: 'crateStatement', label: 'Crate Statement', icon: Box },
                     ].map((item) => {
                       const isActive = currentView === item.id;

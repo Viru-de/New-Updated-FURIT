@@ -300,15 +300,6 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 no-print">
           <button
             type="button"
-            onClick={() => setIsSearchCustomerOpen(true)}
-            className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-lg border border-emerald-500 bg-emerald-50/70 px-4 sm:px-5 py-2 text-xs sm:text-[13px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/80 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/70 cursor-pointer shadow-2xs transition-colors whitespace-nowrap shrink-0"
-            title="Search and filter by customer"
-          >
-            <Search className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Search Customer</span>
-          </button>
-          <button
-            type="button"
             onClick={() => setIsCreditSaleOpen(true)}
             className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
           >

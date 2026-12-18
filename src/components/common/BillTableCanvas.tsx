@@ -137,7 +137,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
     pageSize === 'a4'
       ? 'max-w-[730px] w-full text-[12px] pt-1 px-4 pb-3 sm:pt-1.5 sm:px-5 sm:pb-4'
       : pageSize === 'a5'
-      ? 'max-w-[550px] w-full text-[10px] pt-0.5 px-2.5 pb-1.5 sm:pt-1 sm:px-3 sm:pb-2'
+      ? 'max-w-[550px] w-full text-[10px] pt-2 px-3 pb-2 sm:pt-2.5 sm:px-3.5 sm:pb-2.5'
       : pageSize === 'b6'
       ? 'max-w-[430px] w-full text-[10px] pt-1 px-2.5 pb-1.5 sm:px-3'
       : isB7
@@ -712,6 +712,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
       <div
         id={isLivePreview ? 'mandi-live-preview-canvas' : 'mandi-print-area'}
         data-paper-size={pageSize}
+        data-bill-kind="sale-bill"
         data-compat-105="true"
         data-theme-isolated="true"
         className={`bg-white text-slate-900 font-sans leading-tight ${
@@ -823,6 +824,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
     <div
       id={isLivePreview ? 'mandi-live-preview-canvas' : 'mandi-print-area'}
       data-paper-size={pageSize}
+      data-bill-kind="sale-bill"
       data-theme-isolated="true"
       className={`bg-white text-slate-900 font-sans leading-tight ${
         isLivePreview

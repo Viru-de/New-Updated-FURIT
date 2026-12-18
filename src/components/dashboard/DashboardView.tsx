@@ -10,7 +10,7 @@ import {
   Users,
   Building,
   Box,
-  Wallet,
+  Banknote,
   TableProperties,
   Lock,
   Unlock,
@@ -238,21 +238,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* 3. Today's Receipts */}
+        {/* 3. Today's Cash Sale */}
         <div
-          onClick={() => onNavigate('receipts')}
+          onClick={() => onNavigate('cashSales')}
           className="neu-card cursor-pointer p-4 hover:translate-y-[-2px] transition-all"
-          title="Click to view Receipts & Collections"
+          title="Click to view Cash Sale"
         >
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-xs font-semibold">Receipts / Cash</span>
-            <CreditCard className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <span className="text-xs font-semibold">Cash Sale</span>
+            <Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="font-mono-numbers text-xl font-bold text-emerald-600 dark:text-emerald-400 tracking-tight">
-            {maskAmount(metrics.totalReceipts)}
+          <div className="font-mono-numbers text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+            {maskAmount(metrics.totalCashSales)}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-between">
-            <span>{metrics.receiptsCount} Collections</span>
+            <span>{metrics.cashSalesCount} Cash Bills</span>
             <span className="text-emerald-700 dark:text-emerald-400 font-semibold">View &rarr;</span>
           </div>
         </div>
@@ -276,21 +276,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* 5. Net Profit */}
+        {/* 5. Today's Receipt */}
         <div
-          onClick={() => onNavigate('reports', 'profit')}
-          className="neu-card cursor-pointer p-4 hover:translate-y-[-2px] transition-all border border-emerald-300/40 dark:border-emerald-800/50"
-          title="Click to view Profit report"
+          onClick={() => onNavigate('receipts')}
+          className="neu-card cursor-pointer p-4 hover:translate-y-[-2px] transition-all"
+          title="Click to view Receipt"
         >
-          <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider">Net Profit</span>
-            <Wallet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+            <span className="text-xs font-semibold">Receipt</span>
+            <CreditCard className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="font-mono-numbers text-xl font-black text-emerald-700 dark:text-emerald-400 tracking-tight">
-            {maskAmount(metrics.netProfit)}
+          <div className="font-mono-numbers text-xl font-bold text-emerald-600 dark:text-emerald-400 tracking-tight">
+            {maskAmount(metrics.totalReceipts)}
           </div>
-          <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
-            Revenue minus Expenses
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-between">
+            <span>{metrics.receiptsCount} Collections</span>
+            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">View &rarr;</span>
           </div>
         </div>
 

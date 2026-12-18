@@ -27,10 +27,10 @@ const LEDGER_FORMAT_OPTIONS: Array<{
   label: string;
   paperSize: 'a5' | 'a4';
 }> = [
-  { key: 'a5', label: 'A5', paperSize: 'a5' },
-  { key: 'a5-short', label: 'A5 Short', paperSize: 'a5' },
-  { key: 'a4', label: 'A4', paperSize: 'a4' },
-  { key: 'a4-short', label: 'A4 Short', paperSize: 'a4' },
+  { key: 'a5', label: 'A5 Long ST', paperSize: 'a5' },
+  { key: 'a5-short', label: 'A5 Short ST', paperSize: 'a5' },
+  { key: 'a4', label: 'A4 Long ST', paperSize: 'a4' },
+  { key: 'a4-short', label: 'A4 Short ST', paperSize: 'a4' },
 ];
 
 export interface CustomerLedgerPrintModalProps {
@@ -110,6 +110,7 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
     LEDGER_FORMAT_OPTIONS.find((opt) => opt.key === selectedFormat) || LEDGER_FORMAT_OPTIONS[2];
   const paperSize: 'a5' | 'a4' = activeOption.paperSize;
   const isShortFormat = selectedFormat === 'a5-short' || selectedFormat === 'a4-short';
+  const statementHeading = isShortFormat ? 'Short Statement' : 'Long Statement';
   const isA5FullFormat = selectedFormat === 'a5';
 
   useEffect(() => {
@@ -296,7 +297,10 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                   paperSize="a5"
                   ledgerHeaderReadableSize
                 />
-                <div className="flex justify-between items-end gap-3 pt-1.5 pb-0.5">
+                <div className="sp-statement-type-heading text-center text-[12.5px] font-extrabold tracking-wide text-black pt-0.5 pb-0.5 leading-tight">
+                  {statementHeading}
+                </div>
+                <div className="flex justify-between items-end gap-3 pt-1 pb-0.5">
                   <div className="max-w-[62%] min-w-0">
                     <div className="cl-a5-party-name text-[12.5px] font-extrabold text-black uppercase tracking-tight leading-tight break-words">
                       M/S: {customer.name || 'Customer'}
@@ -320,6 +324,9 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                   ledgerHeaderReadableSize
                   paperSize={paperSize}
                 />
+                <div className="sp-statement-type-heading text-center text-[13.5px] font-extrabold tracking-wide text-black pt-1 pb-0.5 leading-tight">
+                  {statementHeading}
+                </div>
                 <div className="flex justify-between items-end gap-4 pt-1">
                   <div className="max-w-[65%] min-w-0">
                     <div

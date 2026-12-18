@@ -16,6 +16,7 @@ import {
   sanitizeOpeningBalanceLabel,
   stripLedgerCrateInOut,
 } from '../../utils/shortPrintUtils';
+import { renderWithHindiTextBoost } from '../../utils/hindiTextHelper';
 
 export type SaleProceedsLedgerPrintFormat = 'a5' | 'a5-short' | 'a4' | 'a4-short';
 
@@ -24,10 +25,10 @@ const SALE_PROCEEDS_FORMAT_OPTIONS: Array<{
   label: string;
   paperSize: 'a5' | 'a4';
 }> = [
-  { key: 'a5', label: 'A5', paperSize: 'a5' },
-  { key: 'a5-short', label: 'A5 Short', paperSize: 'a5' },
-  { key: 'a4', label: 'A4', paperSize: 'a4' },
-  { key: 'a4-short', label: 'A4 Short', paperSize: 'a4' },
+  { key: 'a5', label: 'A5 Long ST', paperSize: 'a5' },
+  { key: 'a5-short', label: 'A5 Short ST', paperSize: 'a5' },
+  { key: 'a4', label: 'A4 Long ST', paperSize: 'a4' },
+  { key: 'a4-short', label: 'A4 Short ST', paperSize: 'a4' },
 ];
 
 export interface SaleProceedsLedgerPrintModalProps {
@@ -112,6 +113,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
     SALE_PROCEEDS_FORMAT_OPTIONS[2];
   const paperSize: 'a5' | 'a4' = activeOption.paperSize;
   const isShortFormat = selectedFormat === 'a5-short' || selectedFormat === 'a4-short';
+  const statementHeading = isShortFormat ? 'Short Statement' : 'Long Statement';
   const isA5Paper = paperSize === 'a5';
 
   useEffect(() => {
@@ -326,20 +328,24 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
             className={`bg-white text-black print-bill-canvas shadow-sm border border-slate-200 print:shadow-none print:border-0 ${PREVIEW_CANVAS_CLASS[selectedFormat]}`}
             style={{ fontFamily: "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif" }}
           >
-            {/* Header Layout: Centered Company Header, then Customer on Left & ACCOUNT DETAILS on Right */}
+            {/* Header Layout: Centered Company Header, Statement Type Heading, then Customer on Left & ACCOUNT DETAILS on Right */}
             <div className="pb-1.5 mb-1">
               <PrintBusinessHeader
                 profile={currentProfile}
                 variant="ledger-centered"
                 ledgerHeaderReadableSize
                 paperSize={paperSize}
+                boostHindi
               />
-              <div className="flex justify-between items-end gap-4 pt-1">
+              <div className="sp-statement-type-heading text-center text-[13.5px] font-extrabold tracking-wide text-black pt-1 pb-0.5 leading-tight">
+                {statementHeading}
+              </div>
+              <div className="flex justify-between items-end gap-4 pt-0.5">
                 {/* Top-Left: M/s: Customer Name or ALL CUSTOMERS */}
                 <div className="max-w-[65%] min-w-0">
                   {resolvedPrintCustomer ? (
                     <div className="sp-ledger-party-name text-[17px] font-extrabold text-black uppercase tracking-tight leading-tight break-words">
-                      M/s: {resolvedPrintCustomer.name || 'Customer'}
+                      M/s: {renderWithHindiTextBoost(resolvedPrintCustomer.name || 'Customer')}
                     </div>
                   ) : (
                     <div className="sp-ledger-party-name text-[17px] font-extrabold text-black uppercase tracking-tight leading-tight">
@@ -423,17 +429,17 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                             <td className="py-1.5 px-2.5 text-[13px] font-bold text-black align-top box-border overflow-hidden">
                               {isOb ? (
                                 <span className="font-bold text-[13px] text-black uppercase break-words">
-                                  {cleanPrimaryRef || 'Opening Balance'}
+                                  {renderWithHindiTextBoost(cleanPrimaryRef || 'Opening Balance')}
                                 </span>
                               ) : (
                                 <div className="sp-tx-header flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0">
                                   <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
                                     <span className="sp-tx-ref font-bold text-black min-w-0 break-words">
-                                      {cleanPrimaryRef}
+                                      {renderWithHindiTextBoost(cleanPrimaryRef)}
                                     </span>
                                     {!resolvedPrintCustomer && (sp?.customerName || entry.customerName) && (
                                       <span className="font-bold text-black break-words">
-                                        ({sp?.customerName || entry.customerName})
+                                        ({renderWithHindiTextBoost(sp?.customerName || entry.customerName)})
                                       </span>
                                     )}
                                   </div>
@@ -441,7 +447,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                     <div className="sp-tx-meta flex items-baseline gap-2.5 shrink-0 ml-auto font-bold text-black tabular-nums">
                                       {cleanAccountRef && (
                                         <span className="uppercase font-bold whitespace-nowrap">
-                                          {cleanAccountRef}
+                                          {renderWithHindiTextBoost(cleanAccountRef)}
                                         </span>
                                       )}
                                       {shortInfo.qty > 0 && (
@@ -520,13 +526,15 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                         <div className="flex justify-between items-end text-[10.5px] bg-white text-black">
                           <div className="text-[10.5px] font-medium text-black">
                             Software Developed By:{' '}
-                            {currentProfile.softwareDevelopedBy ||
-                              defaultProfile.softwareDevelopedBy ||
-                              'Klyia Technology'}
+                            {renderWithHindiTextBoost(
+                              currentProfile.softwareDevelopedBy ||
+                                defaultProfile.softwareDevelopedBy ||
+                                'Klyia Technology'
+                            )}
                           </div>
                           <div className="text-right shrink-0">
                             <div className="text-[10.5px] font-bold uppercase text-black">
-                              {formatCompanySignature(currentProfile)}
+                              {renderWithHindiTextBoost(formatCompanySignature(currentProfile))}
                             </div>
                             <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
                               AUTHORISED SIGNATURE
@@ -683,7 +691,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                   <td className="py-1.5 px-2.5 text-[13px] font-bold text-black align-top border-r border-black/35 box-border overflow-hidden">
                                     {isOb ? (
                                       <div className="ledger-tx-block font-bold text-[13px] text-black uppercase break-words">
-                                        {cleanObLabel}
+                                        {renderWithHindiTextBoost(cleanObLabel)}
                                       </div>
                                     ) : (
                                       <div className="ledger-tx-block space-y-0.5 max-w-full min-w-0">
@@ -691,7 +699,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                         <div className="sp-tx-header flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0">
                                           <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
                                             <span className="sp-tx-ref font-bold text-black min-w-0 break-words">
-                                              {cleanPrimaryRef}
+                                              {renderWithHindiTextBoost(cleanPrimaryRef)}
                                               {!isFirstChunk ? ' (contd.)' : ''}
                                             </span>
                                             {isFirstChunk &&
@@ -705,14 +713,14 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                               !resolvedPrintCustomer &&
                                               (sp?.customerName || entry.customerName) && (
                                                 <span className="text-[13px] font-bold text-black break-words">
-                                                  ({sp?.customerName || entry.customerName})
+                                                  ({renderWithHindiTextBoost(sp?.customerName || entry.customerName)})
                                                 </span>
                                               )}
                                           </div>
                                           <div className="flex items-baseline gap-2.5 shrink-0 ml-auto font-bold text-black tabular-nums">
                                             {cleanAccountRef && (
                                               <span className="uppercase font-bold whitespace-nowrap">
-                                                {cleanAccountRef}
+                                                {renderWithHindiTextBoost(cleanAccountRef)}
                                               </span>
                                             )}
                                             {isFirstChunk && txQty > 0 && (
@@ -738,11 +746,11 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                                   className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0"
                                                 >
                                                   <span className="font-bold text-black uppercase min-w-0 break-words">
-                                                    {it.name || 'Item'}
+                                                    {renderWithHindiTextBoost(it.name || 'Item')}
                                                   </span>
                                                   <span className="font-bold text-black text-right ml-auto max-w-full whitespace-normal tabular-nums">
                                                     <span className="whitespace-nowrap sp-qty-nowrap">
-                                                      {it.qty} {it.unit}
+                                                      {it.qty} {renderWithHindiTextBoost(it.unit)}
                                                     </span>
                                                     {it.weight && Number(it.weight) > 0 ? (
                                                       <span className="whitespace-nowrap">{` ${it.weight}kg`}</span>
@@ -767,7 +775,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                             <span>&nbsp;</span>
                                             <span className="text-right ml-auto max-w-full whitespace-normal">
                                               <span className="whitespace-nowrap sp-qty-nowrap">
-                                                {sp.quantity} {sp.unit || 'Crate'}
+                                                {sp.quantity} {renderWithHindiTextBoost(sp.unit || 'Crate')}
                                               </span>
                                               {topWeight ? (
                                                 <span className="whitespace-nowrap">{` ${topWeight}kg`}</span>
@@ -788,12 +796,13 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                         {isLastChunk && txExpenses.length > 0 && (
                                           <div className="sp-expense-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0">
                                             <span className="min-w-0 break-words">
-                                              {txExpenses
-                                                .map(
-                                                  (e) =>
-                                                    `${e.name} ${Number(Number(e.amount).toFixed(2))}`
-                                                )
-                                                .join('  ')}
+                                              {txExpenses.map((e, eIdx) => (
+                                                <React.Fragment key={eIdx}>
+                                                  {eIdx > 0 ? '  ' : ''}
+                                                  {renderWithHindiTextBoost(e.name)}{' '}
+                                                  {Number(Number(e.amount).toFixed(2))}
+                                                </React.Fragment>
+                                              ))}
                                             </span>
                                             {totalExpenseSum > 0 && (
                                               <span className="font-bold shrink-0 ml-auto tabular-nums">
@@ -871,13 +880,15 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                         <div className="px-2 pt-2 pb-1 flex justify-between items-end text-[10.5px] bg-white text-black">
                           <div className="text-[10.5px] font-medium text-black">
                             Software Developed By:{' '}
-                            {currentProfile.softwareDevelopedBy ||
-                              defaultProfile.softwareDevelopedBy ||
-                              'Klyia Technology'}
+                            {renderWithHindiTextBoost(
+                              currentProfile.softwareDevelopedBy ||
+                                defaultProfile.softwareDevelopedBy ||
+                                'Klyia Technology'
+                            )}
                           </div>
                           <div className="text-right shrink-0">
                             <div className="text-[10.5px] font-bold uppercase text-black">
-                              {formatCompanySignature(currentProfile)}
+                              {renderWithHindiTextBoost(formatCompanySignature(currentProfile))}
                             </div>
                             <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
                               AUTHORISED SIGNATURE
@@ -896,7 +907,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
               data-sp-page-footer="true"
               className="sp-page-footer mt-2 pt-1 border-t border-slate-300 flex justify-between items-center text-[10.5px] font-medium text-black bg-white"
             >
-              <span>{currentProfile.name || defaultProfile.name}</span>
+              <span>{renderWithHindiTextBoost(currentProfile.name || defaultProfile.name)}</span>
               <span data-sp-page-number="true"></span>
             </div>
           </div>

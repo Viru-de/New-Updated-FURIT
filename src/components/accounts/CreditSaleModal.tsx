@@ -102,8 +102,8 @@ export const CreditSaleModal: React.FC<CreditSaleModalProps> = ({
       });
       setItems(loadedItems);
 
-      // Load expenses from editItem or fallback to defaults
-      if (editItem.expenses && editItem.expenses.length > 0) {
+      // Load expenses from editItem; preserve empty expenses on existing records/group sales
+      if (Array.isArray(editItem.expenses)) {
         setExpenses(
           editItem.expenses.map((e, idx) => ({
             id: e.id || `cse-${Date.now()}-${idx}`,
@@ -111,6 +111,8 @@ export const CreditSaleModal: React.FC<CreditSaleModalProps> = ({
             amount: e.amount !== undefined ? e.amount : 0,
           }))
         );
+      } else if (editItem.saleType === 'group' || editItem.isGroupSale) {
+        setExpenses([]);
       } else {
         setExpenses([
           { id: 'cse-1', name: 'Freight', amount: 100 },
@@ -501,7 +503,10 @@ export const CreditSaleModal: React.FC<CreditSaleModalProps> = ({
       totalCrateBalance: totalCrateOut,
       notes: notes.trim() || undefined,
       createdAt: editItem ? editItem.createdAt : new Date().toISOString(),
-      saleType: 'wholesale',
+      saleType: editItem ? (editItem.saleType || (editItem.isGroupSale ? 'group' : 'wholesale')) : 'wholesale',
+      isGroupSale: editItem ? Boolean(editItem.isGroupSale || editItem.saleType === 'group') : false,
+      groupId: editItem ? editItem.groupId : undefined,
+      groupTitle: editItem ? editItem.groupTitle : undefined,
     };
   }, [editItem, customerId, customers, selectedCustomer, date, items, expenses, totalItemAmount, totalExpense, netTotal, oldBalance, numCashReceipt, totalBalance, notes, crateTypes]);
 
@@ -515,7 +520,9 @@ export const CreditSaleModal: React.FC<CreditSaleModalProps> = ({
     if (items.length === 0) return;
     setIsSubmitting(true);
 
-    const cust = customers.find((c) => c.id === customerId);
+    const cust =
+      customers.find((c) => c.id === customerId) ||
+      (customerId ? db.getCustomerById(customerId) : undefined);
     const seq = editItem ? editItem.sequenceNumber : db.getNextCreditSaleNumber();
     const creditSaleNo = editItem
       ? editItem.creditSaleNo
@@ -593,9 +600,10 @@ export const CreditSaleModal: React.FC<CreditSaleModalProps> = ({
       totalCrateBalance: totalCrateOut,
       notes: notes.trim() || undefined,
       createdAt: editItem ? editItem.createdAt : new Date().toISOString(),
-      saleType: editItem ? (editItem.saleType || 'wholesale') : 'wholesale',
-      isGroupSale: editItem ? Boolean(editItem.isGroupSale) : false,
+      saleType: editItem ? (editItem.saleType || (editItem.isGroupSale ? 'group' : 'wholesale')) : 'wholesale',
+      isGroupSale: editItem ? Boolean(editItem.isGroupSale || editItem.saleType === 'group') : false,
       groupId: editItem ? editItem.groupId : undefined,
+      groupTitle: editItem ? editItem.groupTitle : undefined,
     };
 
     // Save credit sale to database
@@ -1086,7 +1094,11 @@ export const CreditSaleModal: React.FC<CreditSaleModalProps> = ({
                   disabled={isSubmitting}
                   className="rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {isSubmitting ? 'Saving...' : editItem ? 'Update Credit Sale' : 'Save Credit Sale'}
+                  {isSubmitting
+                    ? 'Saving...'
+                    : editItem
+                      ? (editItem.saleType === 'group' || editItem.isGroupSale ? 'Update Group Sale' : 'Update Credit Sale')
+                      : 'Save Credit Sale'}
                 </button>
               </div>
             </div>
