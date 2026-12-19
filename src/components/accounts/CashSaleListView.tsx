@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { CashSale } from '../../types';
 import { db } from '../../services/db';
-import { formatCurrency, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, getTodayIso, toIsoDate } from '../../utils/formatters';
 import { CashSaleModal } from './CashSaleModal';
 import { CashSalePrintModal } from '../print/CashSalePrintModal';
 import { ExcelActionBar } from '../common/ExcelActionBar';
+import { DatePickerInput } from '../common/DatePickerInput';
 import { exportCashSales } from '../../utils/excelEngine';
 import {
   Plus,
@@ -33,6 +34,8 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
   const [sales, setSales] = useState<CashSale[]>(db.getCashSales());
   const sortedSales = React.useMemo(() => sortTransactionsNewestFirst(sales), [sales]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilterMode, setDateFilterMode] = useState<'all' | 'today' | 'date'>('all');
+  const [selectedDate, setSelectedDate] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(() => sortedSales[0]?.id || null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -78,12 +81,28 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
     }
   };
 
+  const todayIso = getTodayIso();
+  const activeTargetDateIso =
+    dateFilterMode === 'today'
+      ? todayIso
+      : dateFilterMode === 'date' && selectedDate
+      ? toIsoDate(selectedDate.split('T')[0].trim())
+      : '';
+
   const q = searchTerm.trim().toLowerCase();
 
   const filteredSales = React.useMemo(() => {
-    if (!q) return sortedSales;
+    const dateFiltered = activeTargetDateIso
+      ? sortedSales.filter((s) => {
+          if (!s.date) return false;
+          const txIso = toIsoDate(String(s.date).trim().split('T')[0]);
+          return txIso === activeTargetDateIso;
+        })
+      : sortedSales;
 
-    const scored = sortedSales
+    if (!q) return dateFiltered;
+
+    const scored = dateFiltered
       .map((s) => {
         const noLower = s.cashSaleNo.toLowerCase();
         const custLower = (s.customerName || '').toLowerCase();
@@ -102,10 +121,10 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
 
     scored.sort((a, b) => a.score - b.score);
     return scored.map((s) => s.sale);
-  }, [sortedSales, q]);
+  }, [sortedSales, q, activeTargetDateIso]);
 
-  const totalCashRevenue = sales.reduce((sum, s) => sum + (s.finalAmount || 0), 0);
-  const totalCratesOut = sales.reduce((sum, s) => sum + (s.crateOut || 0), 0);
+  const totalCashRevenue = filteredSales.reduce((sum, s) => sum + (s.finalAmount || 0), 0);
+  const totalCratesOut = filteredSales.reduce((sum, s) => sum + (s.crateOut || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -145,7 +164,7 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
           <div className="text-xs text-slate-500">Total Cash Sales</div>
           <div className="mt-1 font-mono-numbers text-xl font-bold text-slate-900 dark:text-white">
-            {sales.length}
+            {filteredSales.length}
           </div>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
@@ -162,26 +181,84 @@ export const CashSaleListView: React.FC<CashSaleListViewProps> = ({
         </div>
       </div>
 
-      {/* Search Filter */}
-      <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900 no-print">
-        <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
-        <input
-          type="text"
-          placeholder="Search by Cash Sale No, customer name, fruit..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full text-xs text-slate-900 outline-none placeholder:text-slate-400 dark:bg-slate-900 dark:text-white"
-        />
-        {searchTerm && (
-          <button
-            type="button"
-            onClick={() => setSearchTerm('')}
-            className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
-            title="Clear search"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        )}
+      {/* Search & Date Filter Bar */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 no-print">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="flex flex-1 items-center rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800/50 min-w-0">
+            <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search by Cash Sale No, customer name, fruit..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full text-xs text-slate-900 outline-none placeholder:text-slate-400 bg-transparent dark:text-white"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1"
+                title="Clear search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Date Filter Buttons & Date Picker */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const today = getTodayIso();
+                setDateFilterMode('today');
+                setSelectedDate(today);
+              }}
+              aria-pressed={dateFilterMode === 'today'}
+              className={`rounded-lg px-3 py-2 text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+                dateFilterMode === 'today'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+              }`}
+              title="Show only today's Cash Sale records"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDateFilterMode('all');
+                setSelectedDate('');
+              }}
+              aria-pressed={dateFilterMode === 'all'}
+              className={`rounded-lg px-3 py-2 text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+                dateFilterMode === 'all'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+              }`}
+              title="Show all historical Cash Sale records"
+            >
+              All Time
+            </button>
+            <div className="w-40 sm:w-44">
+              <DatePickerInput
+                value={dateFilterMode === 'today' ? todayIso : selectedDate}
+                allowEmpty
+                placeholder="Select Date"
+                onChange={(iso) => {
+                  if (iso && iso.trim()) {
+                    const normalized = toIsoDate(iso.trim().split('T')[0]);
+                    setSelectedDate(normalized);
+                    setDateFilterMode(normalized === getTodayIso() ? 'today' : 'date');
+                  } else {
+                    setSelectedDate('');
+                    setDateFilterMode('all');
+                  }
+                }}
+              />
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Sales List Table */}
