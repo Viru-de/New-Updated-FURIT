@@ -13,6 +13,7 @@ import {
   Edit2,
   Trash2,
   AlertCircle,
+  CheckCircle2,
   X,
   Package,
 } from 'lucide-react';
@@ -28,6 +29,16 @@ export const FruitMasterView: React.FC = () => {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingFruit, setEditingFruit] = useState<Fruit | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const feedbackTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    setFeedback({ type, message });
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = setTimeout(() => setFeedback(null), 4000);
+  };
 
   // Edit modal state
   const [editName, setEditName] = useState('');
@@ -42,7 +53,13 @@ export const FruitMasterView: React.FC = () => {
   };
 
   React.useEffect(() => {
-    return db.subscribe(refreshList);
+    const unsubscribe = db.subscribe(refreshList);
+    return () => {
+      unsubscribe();
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current);
+      }
+    };
   }, []);
 
   const handleEditClick = (f: Fruit) => {
@@ -100,8 +117,11 @@ export const FruitMasterView: React.FC = () => {
   };
 
   const confirmDelete = () => {
-    if (deleteId) {
-      const fruit = fruits.find((f) => f.id === deleteId);
+    if (!deleteId) return;
+    const targetId = deleteId;
+    const fruit = db.getFruits().find((f) => f.id === targetId);
+    const label = fruit?.name || 'Item';
+    try {
       if (fruit) {
         db.moveToTrash(
           'fruit',
@@ -111,10 +131,20 @@ export const FruitMasterView: React.FC = () => {
           fruit
         );
       } else {
-        db.deleteFruit(deleteId);
+        db.deleteFruit(targetId);
       }
+      const stillExists = db.getFruits().some((f) => f.id === targetId);
       setDeleteId(null);
       refreshList();
+      if (stillExists) {
+        showFeedback('error', `Could not delete "${label}". Please try again.`);
+      } else {
+        showFeedback('success', `"${label}" deleted successfully.`);
+      }
+    } catch (err) {
+      console.error('Failed to delete fruit/item:', err);
+      setDeleteId(null);
+      showFeedback('error', `Failed to delete "${label}". Please try again.`);
     }
   };
 
@@ -206,7 +236,48 @@ export const FruitMasterView: React.FC = () => {
         )}
       </div>
 
+      {/* Action Feedback Banner */}
+      {feedback && (
+        <div
+          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            feedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            )}
+            {feedback.message}
+          </span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+            title="Dismiss"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Items Grid */}
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+          <Package className="h-8 w-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+            {fruits.length === 0 ? 'No fruits or items yet.' : 'No items match your search.'}
+          </p>
+          <p className="text-xs text-slate-400 mt-1">
+            {fruits.length === 0
+              ? 'Click "+ Add New Item" to add your first fruit or item.'
+              : 'Try a different search term or clear the search filter.'}
+          </p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {filtered.map((fruit) => {
           const unit = fruit.unit !== undefined && fruit.unit !== null ? fruit.unit : (fruit.defaultUnit || '');
@@ -286,6 +357,7 @@ export const FruitMasterView: React.FC = () => {
           );
         })}
       </div>
+      )}
 
       {/* Add Item Modal */}
       <AddFruitModal

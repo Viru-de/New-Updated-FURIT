@@ -1,4 +1,4 @@
-import { getDesktopBridge } from '../platform/desktopBridge';
+import { detectRuntimeHost, getDesktopBridge } from '../platform/desktopBridge';
 import type { User } from '../types';
 
 const DEV_SESSION_TOKEN_KEY = 'hk_erp_dev_session_token';
@@ -60,6 +60,9 @@ export const devAuthClient = {
     if (bridge?.auth) {
       return bridge.auth.getStatus();
     }
+    if (detectRuntimeHost() === 'electron-desktop') {
+      return { configured: false };
+    }
     try {
       const res = await fetch('/api/dev-auth/status', {
         method: 'GET',
@@ -92,6 +95,11 @@ export const devAuthClient = {
           pin: '',
         },
       };
+    }
+
+    if (detectRuntimeHost() === 'electron-desktop') {
+      setStoredSessionToken(null);
+      return { ok: false, error: 'Developer sign-in is disabled in offline desktop mode.' };
     }
 
     try {
@@ -152,6 +160,11 @@ export const devAuthClient = {
       };
     }
 
+    if (detectRuntimeHost() === 'electron-desktop') {
+      setStoredSessionToken(null);
+      return { authenticated: false };
+    }
+
     try {
       const res = await fetch('/api/dev-auth/session', {
         method: 'GET',
@@ -193,6 +206,9 @@ export const devAuthClient = {
       await bridge.auth.logout(token);
       return;
     }
+    if (detectRuntimeHost() === 'electron-desktop') {
+      return;
+    }
     try {
       await fetch('/api/dev-auth/logout', {
         method: 'POST',
@@ -224,6 +240,10 @@ export const devAuthClient = {
         message: res.message,
         error: res.error,
       };
+    }
+
+    if (detectRuntimeHost() === 'electron-desktop') {
+      return { ok: false, error: 'Developer password change is disabled in offline desktop mode.' };
     }
 
     try {

@@ -1,0 +1,107 @@
+name: Build Windows Desktop Installer (HariKripa ERP)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-nsis:
+    name: Windows NSIS Installer (x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate multi-resolution Windows ICO from HFC logo
+        run: npm run build:icon
+
+      - name: Run TypeScript type check
+        run: npm run lint
+
+      - name: Build Vite frontend (offline bundled fonts & assets)
+        run: npm run build
+
+      - name: Build Electron main & sandboxed preload bundles
+        run: npm run build:electron
+
+      - name: Run Stage 1–6 automated desktop tests (Node runtime)
+        run: |
+          npx tsx scripts/test_desktop_sqlite.ts
+          npx tsx scripts/test_desktop_auth.ts
+          npx tsx scripts/test_desktop_electron_stage4.ts
+          npx tsx scripts/test_desktop_stage5.ts
+          npx tsx scripts/test_desktop_stage6.ts
+
+      - name: Rebuild native SQLite module (better-sqlite3) for Electron ABI
+        run: npx electron-rebuild -f -w better-sqlite3
+
+      - name: Package Windows NSIS .exe installer (unsigned)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Run packaged Windows executable smoke test (isolated temp dir)
+        shell: pwsh
+        run: |
+          $exePath = "release\win-unpacked\HariKripa ERP.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "Packaged executable not found: $exePath"
+          }
+          $smokeDir = Join-Path $env:RUNNER_TEMP "harikripa-packaged-smoke"
+          if (Test-Path $smokeDir) { Remove-Item -Recurse -Force $smokeDir }
+          New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+
+          $env:HARIKRIPA_SMOKE_TEST_DIR = $smokeDir
+          $proc = Start-Process -FilePath (Resolve-Path $exePath).Path -ArgumentList "--smoke-test" -Wait -PassThru -NoNewWindow
+          $reportPath = Join-Path $smokeDir "smoke-result.json"
+          if (Test-Path $reportPath) {
+            Write-Host "=== Packaged Electron Smoke Test Report ==="
+            Get-Content $reportPath
+          }
+          if ($proc.ExitCode -ne 0) {
+            throw "Packaged Windows executable smoke test failed with exit code $($proc.ExitCode)"
+          }
+
+      - name: Record installer file name, size, and SHA-256 checksum
+        shell: pwsh
+        run: |
+          $installers = Get-ChildItem -Path "release" -Filter "HariKripaERP-Setup-*.exe"
+          if ($installers.Count -eq 0) {
+            throw "No NSIS installer .exe found in release/"
+          }
+          $lines = @()
+          foreach ($file in $installers) {
+            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
+            $sizeMb = [Math]::Round($file.Length / 1MB, 2)
+            $line = "$($file.Name) | $($file.Length) bytes ($sizeMb MB) | SHA256: $hash"
+            Write-Host $line
+            $lines += $line
+          }
+          $lines | Out-File -FilePath "release\SHA256SUMS.txt" -Encoding utf8
+
+      - name: Upload Windows NSIS installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HariKripaERP-Windows-x64-Installer
+          if-no-files-found: error
+          path: |
+            release/HariKripaERP-Setup-*.exe
+            release/HariKripaERP-Setup-*.exe.blockmap
+            release/SHA256SUMS.txt

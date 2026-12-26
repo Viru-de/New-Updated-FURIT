@@ -1,12 +1,44 @@
 /**
- * Future Windows Desktop (Electron + SQLite) Database Schema & Packaging Blueprint.
+ * Windows Desktop (Electron + SQLite) Database Schema & Migration Contract.
  *
  * Preserves 100% compatibility with current web ERP entities and backup JSON schemas.
- * Not executed inside browser runtime; serves as the migration contract when
- * converting Hari Kripa Fruit ERP to an offline Windows Desktop application.
+ * Used directly by electron/database.ts on Windows desktop installations, while keeping
+ * the existing web application completely unaffected.
+ *
+ * Storage location on Windows:
+ *   %APPDATA%\HariKripaERP\data\harikripa.db
+ *
+ * Each computer maintains its own independent local SQLite database file outside
+ * the application installation directory (no cloud, no LAN, no automatic sync).
  */
 
-export const SQLITE_SCHEMA_VERSION = 1;
+export const SQLITE_SCHEMA_VERSION = 2;
+
+export const SQLITE_APP_DIR_NAME = 'HariKripaERP';
+export const SQLITE_DATA_SUBDIR = 'data';
+export const SQLITE_BACKUP_SUBDIR = 'backups';
+export const SQLITE_DB_FILENAME = 'harikripa.db';
+
+/**
+ * Validated allowlist of entity collection tables that mirror src/services/db.ts collections.
+ */
+export const SQLITE_COLLECTION_TABLES = [
+  'units',
+  'crate_types',
+  'company_profiles',
+  'fruits',
+  'customers',
+  'vendors',
+  'sale_proceeds',
+  'credit_sales',
+  'cash_sales',
+  'receipts',
+  'crate_transactions',
+  'bills',
+  'trash_items',
+] as const;
+
+export type SqliteCollectionTable = (typeof SQLITE_COLLECTION_TABLES)[number];
 
 export const SQLITE_SCHEMA_STATEMENTS: readonly string[] = [
   `PRAGMA journal_mode = WAL;`,
@@ -18,13 +50,53 @@ export const SQLITE_SCHEMA_STATEMENTS: readonly string[] = [
     updated_at TEXT NOT NULL
   );`,
 
+  `CREATE TABLE IF NOT EXISTS kv_store (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );`,
+
   `CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     username TEXT NOT NULL UNIQUE,
     role TEXT NOT NULL CHECK (role IN ('admin', 'accountant', 'developer')),
     pin_hash TEXT NOT NULL,
+    password_version INTEGER NOT NULL DEFAULT 1,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL
+  );`,
+
+  `CREATE TABLE IF NOT EXISTS user_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    username TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'accountant', 'developer')),
+    password_version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );`,
+
+  `CREATE TABLE IF NOT EXISTS installation_recovery (
+    id TEXT PRIMARY KEY DEFAULT 'primary',
+    installation_id TEXT NOT NULL,
+    recovery_code_hash TEXT NOT NULL,
+    used_nonces_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    rotated_at TEXT NOT NULL
+  );`,
+
+  `CREATE TABLE IF NOT EXISTS auth_audit_logs (
+    id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    actor_user_id TEXT,
+    actor_username TEXT,
+    target_user_id TEXT,
+    target_username TEXT,
+    details TEXT,
+    created_at TEXT NOT NULL
   );`,
 
   `CREATE TABLE IF NOT EXISTS developer_credentials (
@@ -64,14 +136,16 @@ export const SQLITE_SCHEMA_STATEMENTS: readonly string[] = [
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     symbol TEXT NOT NULL,
-    is_default INTEGER NOT NULL DEFAULT 0
+    is_default INTEGER NOT NULL DEFAULT 0,
+    payload_json TEXT NOT NULL DEFAULT '{}'
   );`,
 
   `CREATE TABLE IF NOT EXISTS crate_types (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     default_weight_kg REAL NOT NULL,
-    description TEXT
+    description TEXT,
+    payload_json TEXT NOT NULL DEFAULT '{}'
   );`,
 
   `CREATE TABLE IF NOT EXISTS fruits (
@@ -79,8 +153,8 @@ export const SQLITE_SCHEMA_STATEMENTS: readonly string[] = [
     name TEXT NOT NULL,
     category TEXT,
     default_unit TEXT NOT NULL,
-    crate_weight_kg REAL NOT NULL DEFAULT 20,
-    default_rate REAL NOT NULL DEFAULT 1,
+    crate_weight_kg REAL NOT NULL DEFAULT 0,
+    default_rate REAL,
     active INTEGER NOT NULL DEFAULT 1,
     payload_json TEXT NOT NULL,
     created_at TEXT NOT NULL
@@ -109,6 +183,16 @@ export const SQLITE_SCHEMA_STATEMENTS: readonly string[] = [
     active INTEGER NOT NULL DEFAULT 1,
     payload_json TEXT NOT NULL,
     created_at TEXT NOT NULL
+  );`,
+
+  `CREATE TABLE IF NOT EXISTS sale_proceeds_opening_balance (
+    id TEXT PRIMARY KEY DEFAULT 'sp-ob-1',
+    amount REAL NOT NULL DEFAULT 0,
+    type TEXT NOT NULL DEFAULT 'credit' CHECK (type IN ('credit', 'debit')),
+    date TEXT NOT NULL,
+    particulars TEXT NOT NULL DEFAULT 'Opening Balance',
+    payload_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
   );`,
 
   `CREATE TABLE IF NOT EXISTS sale_proceeds (
@@ -198,6 +282,115 @@ export const SQLITE_SCHEMA_STATEMENTS: readonly string[] = [
     deleted_at TEXT NOT NULL,
     payload_json TEXT NOT NULL
   );`,
+
+  // Query & reporting indexes
+  `CREATE INDEX IF NOT EXISTS idx_sale_proceeds_date ON sale_proceeds(date);`,
+  `CREATE INDEX IF NOT EXISTS idx_sale_proceeds_customer ON sale_proceeds(customer_id);`,
+  `CREATE INDEX IF NOT EXISTS idx_credit_sales_date ON credit_sales(date);`,
+  `CREATE INDEX IF NOT EXISTS idx_credit_sales_customer ON credit_sales(customer_id);`,
+  `CREATE INDEX IF NOT EXISTS idx_cash_sales_date ON cash_sales(date);`,
+  `CREATE INDEX IF NOT EXISTS idx_cash_sales_customer ON cash_sales(customer_id);`,
+  `CREATE INDEX IF NOT EXISTS idx_receipts_date ON receipts(date);`,
+  `CREATE INDEX IF NOT EXISTS idx_receipts_customer ON receipts(customer_id);`,
+  `CREATE INDEX IF NOT EXISTS idx_crate_tx_customer_date ON crate_transactions(customer_id, date);`,
+  `CREATE INDEX IF NOT EXISTS idx_bills_date ON bills(date);`,
+  `CREATE INDEX IF NOT EXISTS idx_bills_customer ON bills(customer_id);`,
+  `CREATE INDEX IF NOT EXISTS idx_trash_deleted_at ON trash_items(deleted_at);`,
+  `CREATE INDEX IF NOT EXISTS idx_user_sessions_expires ON user_sessions(expires_at);`,
+  `CREATE INDEX IF NOT EXISTS idx_auth_audit_created ON auth_audit_logs(created_at);`,
+];
+
+export interface SqliteMigrationStep {
+  version: number;
+  description: string;
+  statements: readonly string[];
+}
+
+/**
+ * Forward-only, idempotent schema migrations run inside a transaction when upgrading
+ * an older SQLite database (e.g. v1 -> v2). Never drops existing business data.
+ */
+export const SQLITE_MIGRATIONS: readonly SqliteMigrationStep[] = [
+  {
+    version: 2,
+    description:
+      'Add user_sessions, installation_recovery, auth_audit_logs, sale_proceeds_opening_balance, kv_store, payload_json columns on units/crate_types, and lookup indexes.',
+    statements: [
+      `CREATE TABLE IF NOT EXISTS kv_store (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );`,
+      `CREATE TABLE IF NOT EXISTS user_sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        username TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('admin', 'accountant', 'developer')),
+        password_version INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );`,
+      `CREATE TABLE IF NOT EXISTS installation_recovery (
+        id TEXT PRIMARY KEY DEFAULT 'primary',
+        installation_id TEXT NOT NULL,
+        recovery_code_hash TEXT NOT NULL,
+        used_nonces_json TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        rotated_at TEXT NOT NULL
+      );`,
+      `CREATE TABLE IF NOT EXISTS auth_audit_logs (
+        id TEXT PRIMARY KEY,
+        event_type TEXT NOT NULL,
+        actor_user_id TEXT,
+        actor_username TEXT,
+        target_user_id TEXT,
+        target_username TEXT,
+        details TEXT,
+        created_at TEXT NOT NULL
+      );`,
+      `CREATE TABLE IF NOT EXISTS sale_proceeds_opening_balance (
+        id TEXT PRIMARY KEY DEFAULT 'sp-ob-1',
+        amount REAL NOT NULL DEFAULT 0,
+        type TEXT NOT NULL DEFAULT 'credit' CHECK (type IN ('credit', 'debit')),
+        date TEXT NOT NULL,
+        particulars TEXT NOT NULL DEFAULT 'Opening Balance',
+        payload_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );`,
+      `CREATE INDEX IF NOT EXISTS idx_sale_proceeds_date ON sale_proceeds(date);`,
+      `CREATE INDEX IF NOT EXISTS idx_sale_proceeds_customer ON sale_proceeds(customer_id);`,
+      `CREATE INDEX IF NOT EXISTS idx_credit_sales_date ON credit_sales(date);`,
+      `CREATE INDEX IF NOT EXISTS idx_credit_sales_customer ON credit_sales(customer_id);`,
+      `CREATE INDEX IF NOT EXISTS idx_cash_sales_date ON cash_sales(date);`,
+      `CREATE INDEX IF NOT EXISTS idx_cash_sales_customer ON cash_sales(customer_id);`,
+      `CREATE INDEX IF NOT EXISTS idx_receipts_date ON receipts(date);`,
+      `CREATE INDEX IF NOT EXISTS idx_receipts_customer ON receipts(customer_id);`,
+      `CREATE INDEX IF NOT EXISTS idx_crate_tx_customer_date ON crate_transactions(customer_id, date);`,
+      `CREATE INDEX IF NOT EXISTS idx_bills_date ON bills(date);`,
+      `CREATE INDEX IF NOT EXISTS idx_bills_customer ON bills(customer_id);`,
+      `CREATE INDEX IF NOT EXISTS idx_trash_deleted_at ON trash_items(deleted_at);`,
+      `CREATE INDEX IF NOT EXISTS idx_user_sessions_expires ON user_sessions(expires_at);`,
+      `CREATE INDEX IF NOT EXISTS idx_auth_audit_created ON auth_audit_logs(created_at);`,
+    ],
+  },
+];
+
+/**
+ * Required tables verified before accepting any restored SQLite backup file.
+ */
+export const REQUIRED_RESTORE_TABLES: readonly string[] = [
+  'erp_metadata',
+  'company_profiles',
+  'settings',
+  'customers',
+  'fruits',
+  'credit_sales',
+  'cash_sales',
+  'sale_proceeds',
+  'receipts',
+  'crate_transactions',
+  'bills',
 ];
 
 export interface DesktopBlueprintArea {
@@ -213,13 +406,14 @@ export const WINDOWS_DESKTOP_BLUEPRINT: readonly DesktopBlueprintArea[] = [
     id: 'installer',
     area: 'Windows Desktop Installation',
     currentWebImplementation: 'Vite React SPA served by Express on Node 22',
-    futureWindowsImplementation: 'Electron main process + NSIS Windows installer storing app data in %APPDATA%\\HariKripaFruitERP',
+    futureWindowsImplementation:
+      'Electron main process + NSIS Windows installer storing app data in %APPDATA%\\HariKripaERP\\data\\harikripa.db',
     status: 'ready',
   },
   {
     id: 'offline',
     area: 'Offline Operation',
-    currentWebImplementation: 'Client-side accounting, ledgers & local persistence with zero external dependency',
+    currentWebImplementation: 'Bundled Plus Jakarta Sans & Noto Sans Devanagari fonts with client-side accounting',
     futureWindowsImplementation: 'Bundled renderer assets via custom app:// protocol with zero internet required',
     status: 'ready',
   },
@@ -227,14 +421,16 @@ export const WINDOWS_DESKTOP_BLUEPRINT: readonly DesktopBlueprintArea[] = [
     id: 'database',
     area: 'Secure Local SQLite Storage',
     currentWebImplementation: 'IndexedDB + localStorage via synchronous storage boundary',
-    futureWindowsImplementation: 'SQLite (WAL mode) using SQLITE_SCHEMA_STATEMENTS + DPAPI/SQLCipher key protection',
+    futureWindowsImplementation:
+      'SQLite (WAL mode, foreign keys ON) using parameterized prepared statements in electron/database.ts',
     status: 'ready',
   },
   {
     id: 'backup',
     area: 'Database Backup & Restore',
     currentWebImplementation: 'Full JSON snapshot export/restore & Excel ZIP export',
-    futureWindowsImplementation: 'Atomic SQLite online backup + existing JSON snapshot import/export parity',
+    futureWindowsImplementation:
+      'Atomic SQLite online backup, pre-restore safety snapshot, and PRAGMA integrity_check verification',
     status: 'ready',
   },
   {
@@ -247,15 +443,17 @@ export const WINDOWS_DESKTOP_BLUEPRINT: readonly DesktopBlueprintArea[] = [
   {
     id: 'auth',
     area: 'Secure Local Authentication',
-    currentWebImplementation: 'Express /api/dev-auth/* with bcrypt hashing & server-side session invalidation',
-    futureWindowsImplementation: 'Electron IPC auth handler with bcrypt/Argon2 + Windows Credential/DPAPI secret vault',
+    currentWebImplementation: 'Express /api/auth/* & /api/dev-auth/* with bcrypt hashing & server sessions',
+    futureWindowsImplementation:
+      'Electron IPC auth handler with bcrypt hashing, per-installation hashed recovery code, and offline signed reset',
     status: 'ready',
   },
   {
     id: 'updates',
     area: 'App Updates & Data Protection',
-    currentWebImplementation: 'Environment-isolated developer auth & gitignored .data store',
-    futureWindowsImplementation: 'Code-signed electron-updater preserving %APPDATA% SQLite DB with pre-update backup',
+    currentWebImplementation: 'Independent installation storage with no cloud sync or .env requirement',
+    futureWindowsImplementation:
+      'NSIS installer with deleteAppDataOnUninstall: false preserving %APPDATA%\\HariKripaERP across updates',
     status: 'ready',
   },
 ];

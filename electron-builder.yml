@@ -1,0 +1,92 @@
+appId: com.klyiatechnology.harikripaerp
+productName: HariKripa ERP
+copyright: "Copyright © 2026 Klyia Technology"
+
+directories:
+  buildResources: build
+  output: release
+
+# Never inject cloud update servers or automatic sync endpoints.
+publish: null
+
+# Rebuild native addons (better-sqlite3) for the exact Electron runtime ABI.
+npmRebuild: true
+
+# Keep app.asar enabled while unpacking better-sqlite3 native binaries to disk.
+asar: true
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+  - node_modules/node-addon-api/**/*
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - node_modules/better-sqlite3/**/*
+  - node_modules/node-addon-api/**/*
+  - package.json
+  - "!node_modules/sharp/**/*"
+  - "!node_modules/@img/**/*"
+  - "!node_modules/@google/**/*"
+  - "!node_modules/express/**/*"
+  - "!node_modules/**/*.map"
+  - "!node_modules/**/.bin/**/*"
+  - "!node_modules/better-sqlite3/deps/**/*"
+  - "!node_modules/better-sqlite3/src/**/*"
+  - "!node_modules/better-sqlite3/prebuilds/darwin-*"
+  - "!node_modules/better-sqlite3/prebuilds/linux-*"
+  - "!node_modules/better-sqlite3/prebuilds/linuxmusl-*"
+  - "!src/**/*"
+  - "!electron/**/*"
+  - "!server/**/*"
+  - "!server.ts"
+  - "!scripts/**/*"
+  - "!backups/**/*"
+  - "!.data/**/*"
+  - "!.env*"
+  - "!**/*.pem"
+  - "!**/*.key"
+  - "!**/*.pfx"
+  - "!**/*.p12"
+  - "!README.md"
+  - "!metadata.json"
+  - "!tsconfig.json"
+  - "!vite.config.ts"
+
+extraResources:
+  - from: build/icon.ico
+    to: icon.ico
+  - from: build/icon.png
+    to: icon.png
+
+extraMetadata:
+  name: harikripa-erp
+  productName: HariKripa ERP
+  description: "Standalone offline wholesale fruit ERP desktop application for HariKripa ERP"
+  author: "Klyia Technology"
+  main: dist-electron/main.mjs
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  executableName: HariKripa ERP
+  artifactName: HariKripaERP-Setup-${version}-${arch}.${ext}
+  requestedExecutionLevel: asInvoker
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: HariKripa ERP
+  uninstallDisplayName: "HariKripa ERP ${version}"
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  include: build/installer.nsh
+  runAfterFinish: true

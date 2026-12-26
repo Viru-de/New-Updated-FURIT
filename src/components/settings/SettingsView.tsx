@@ -55,9 +55,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
   const [newCrateWeight, setNewCrateWeight] = useState<number | ''>(20);
   const [newCrateDesc, setNewCrateDesc] = useState('');
 
+  const isDesktopMode = db.isDesktopMode();
   // Import file
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [importStatusType, setImportStatusType] = useState<'success' | 'error'>('success');
+  const [isBackupBusy, setIsBackupBusy] = useState(false);
   const [settingsSaveStatus, setSettingsSaveStatus] = useState<string | null>(null);
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false);
   const [zipProgress, setZipProgress] = useState<string | null>(null);
@@ -130,7 +133,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
     }
   };
 
-  const handleExportBackup = () => {
+  const handleExportBackup = async () => {
+    if (isDesktopMode) {
+      setIsBackupBusy(true);
+      setImportStatus(null);
+      try {
+        const res = await db.createNativeDesktopBackup();
+        if (!res.ok) {
+          setImportStatusType('error');
+          setImportStatus(res.error || 'Backup cancelled or failed.');
+          return;
+        }
+        setImportStatusType('success');
+        setImportStatus(
+          `SQLite backup saved and verified (integrity: ${res.integrityCheck || 'ok'})${res.path ? ` — ${res.path}` : ''}.`
+        );
+      } finally {
+        setIsBackupBusy(false);
+      }
+      return;
+    }
+
     const json = db.exportDatabaseJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -139,6 +162,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
     a.download = `HariKripa_FruitERP_Backup_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDesktopRestoreClick = async () => {
+    setIsBackupBusy(true);
+    setImportStatus(null);
+    try {
+      const res = await db.restoreNativeDesktopBackup();
+      if (!res.ok) {
+        setImportStatusType('error');
+        setImportStatus(res.error || 'Restore cancelled or failed.');
+        return;
+      }
+      setSettings(db.getSettings());
+      setUnits(db.getUnits());
+      setCrateTypes(db.getSettingsCrateTypes());
+      setImportStatusType('success');
+      setImportStatus(
+        `Database restored and verified (integrity: ${res.integrityCheck || 'ok'}).${
+          res.safetyBackupPath ? ` Safety backup created at ${res.safetyBackupPath}.` : ''
+        }`
+      );
+    } finally {
+      setIsBackupBusy(false);
+    }
   };
 
   const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -150,11 +197,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
       const content = event.target?.result as string;
       const success = db.importDatabaseJson(content);
       if (success) {
+        setImportStatusType('success');
         setImportStatus('Database successfully restored from backup.');
         setSettings(db.getSettings());
         setUnits(db.getUnits());
         setCrateTypes(db.getSettingsCrateTypes());
       } else {
+        setImportStatusType('error');
         setImportStatus('Failed to restore backup. Invalid JSON file.');
       }
     };
@@ -166,6 +215,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
     setSettings(db.getSettings());
     setUnits(db.getUnits());
     setCrateTypes(db.getSettingsCrateTypes());
+    setImportStatusType('success');
     setImportStatus('Sample test data loaded successfully.');
     setShowResetConfirmModal(false);
     setTimeout(() => setImportStatus(null), 4000);
@@ -555,14 +605,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
           <div>
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">Database Backup & Recovery</h3>
             <p className="text-xs text-slate-500">
-              Export complete business database to JSON file, or restore existing backup
+              {isDesktopMode
+                ? 'Create or restore a verified local SQLite (.db) backup. An automatic safety backup is created before every restore.'
+                : 'Export complete business database to JSON file, or restore existing backup'}
             </p>
           </div>
 
           {importStatus && (
-            <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-center gap-2">
-              <CheckCircle className="h-4 w-4 text-emerald-600" />
-              {importStatus}
+            <div
+              role="status"
+              className={`rounded-lg border p-3 text-xs flex items-center gap-2 ${
+                importStatusType === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-900/60 dark:text-rose-200'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-900/60 dark:text-emerald-200'
+              }`}
+            >
+              {importStatusType === 'error' ? (
+                <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+              ) : (
+                <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+              )}
+              <span className="break-all">{importStatus}</span>
             </div>
           )}
 
@@ -596,15 +659,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
               <div>
                 <span className="font-semibold text-xs text-slate-900 dark:text-white block">Export Database Backup</span>
                 <span className="text-[11px] text-slate-500">
-                  Downloads all customers, ledgers, proceeds, receipts, crate balances & bills as a JSON file.
+                  {isDesktopMode
+                    ? 'Saves an atomic, integrity-checked SQLite (.db) backup of all customers, ledgers, proceeds, receipts, crates & bills.'
+                    : 'Downloads all customers, ledgers, proceeds, receipts, crate balances & bills as a JSON file.'}
                 </span>
               </div>
               <button
                 type="button"
-                onClick={handleExportBackup}
-                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 shrink-0"
+                disabled={isBackupBusy}
+                onClick={() => void handleExportBackup()}
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 shrink-0 disabled:opacity-60"
               >
-                <Download className="h-4 w-4" /> Download Backup
+                <Download className="h-4 w-4" /> {isDesktopMode ? 'Save SQLite Backup' : 'Download Backup'}
               </button>
             </div>
 
@@ -612,7 +678,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
               <div>
                 <span className="font-semibold text-xs text-slate-900 dark:text-white block">Restore from Backup</span>
                 <span className="text-[11px] text-slate-500">
-                  Select a previously downloaded JSON backup file to restore database state.
+                  {isDesktopMode
+                    ? 'Select a verified SQLite (.db) backup file to restore. Current data is automatically backed up first.'
+                    : 'Select a previously downloaded JSON backup file to restore database state.'}
                 </span>
               </div>
               <div>
@@ -625,10 +693,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
                 />
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white shrink-0"
+                  disabled={isBackupBusy}
+                  onClick={() =>
+                    isDesktopMode ? void handleDesktopRestoreClick() : fileInputRef.current?.click()
+                  }
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white shrink-0 disabled:opacity-60"
                 >
-                  <Upload className="h-4 w-4" /> Import Backup File
+                  <Upload className="h-4 w-4" /> {isDesktopMode ? 'Restore SQLite Backup' : 'Import Backup File'}
                 </button>
               </div>
             </div>

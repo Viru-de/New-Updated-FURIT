@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { db } from '../../services/db';
+import { detectRuntimeHost } from '../../platform/desktopBridge';
 import { ShieldCheck, Eye, EyeOff, X, AlertTriangle, Trash2 } from 'lucide-react';
 
 interface AdminPasswordModalProps {
@@ -26,6 +27,7 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isDesktop = detectRuntimeHost() === 'electron-desktop';
 
   if (!isOpen) return null;
 
@@ -116,7 +118,7 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
                   setPassword(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="Default: 1234"
+                placeholder={isDesktop ? 'Enter administrator password' : 'Default: 1234'}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-10 text-sm font-mono text-slate-900 outline-none focus:border-rose-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <button
@@ -132,9 +134,11 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
                 <AlertTriangle className="h-3 w-3" /> {error}
               </p>
             )}
-            <p className="mt-1 text-[10px] text-slate-400">
-              System default admin PIN: 1234
-            </p>
+            {!isDesktop && (
+              <p className="mt-1 text-[10px] text-slate-400">
+                System default admin PIN: 1234
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">

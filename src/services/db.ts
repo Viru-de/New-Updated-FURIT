@@ -26,6 +26,14 @@ import {
   findDuplicateAccountNo1Customer,
   normalizeAccountNo1,
 } from '../utils/customerAccountUtils';
+import {
+  detectRuntimeHost,
+  getDesktopBridge,
+  type DesktopBackupResult,
+  type DesktopDatabaseSnapshot,
+  type DesktopRestoreResult,
+} from '../platform/desktopBridge';
+import type { SqliteCollectionTable } from '../platform/sqliteSchema';
 
 const STORAGE_KEYS = {
   CUSTOMERS: 'hk_erp_customers',
@@ -122,8 +130,156 @@ async function readProfilesFromIndexedDb(): Promise<CompanyProfile[] | null> {
   }
 }
 
+const STORAGE_KEY_TO_SQLITE_TABLE: Partial<Record<string, SqliteCollectionTable>> = {
+  [STORAGE_KEYS.UNITS]: 'units',
+  [STORAGE_KEYS.CRATE_TYPES]: 'crate_types',
+  [STORAGE_KEYS.COMPANY_PROFILES]: 'company_profiles',
+  [STORAGE_KEYS.FRUITS]: 'fruits',
+  [STORAGE_KEYS.CUSTOMERS]: 'customers',
+  [STORAGE_KEYS.VENDORS]: 'vendors',
+  [STORAGE_KEYS.SALE_PROCEEDS]: 'sale_proceeds',
+  [STORAGE_KEYS.CREDIT_SALES]: 'credit_sales',
+  [STORAGE_KEYS.CASH_SALES]: 'cash_sales',
+  [STORAGE_KEYS.RECEIPTS]: 'receipts',
+  [STORAGE_KEYS.CRATE_TRANSACTIONS]: 'crate_transactions',
+  [STORAGE_KEYS.BILLS]: 'bills',
+  [STORAGE_KEYS.TRASH]: 'trash_items',
+};
+
+const desktopCache = new Map<string, string>();
+const desktopConfirmedCache = new Map<string, string>();
+let desktopHydrated = false;
+let desktopHydrationPromise: Promise<boolean> | null = null;
+let desktopWriteQueue: Promise<void> = Promise.resolve();
+let lastDesktopWriteError: string | null = null;
+type WriteErrorListener = (error: string | null) => void;
+const writeErrorListeners = new Set<WriteErrorListener>();
+
+function getDesktopDb() {
+  return getDesktopBridge()?.db ?? null;
+}
+
+function isDesktopSqliteActive(): boolean {
+  return Boolean(getDesktopDb());
+}
+
+function notifyWriteError(error: string | null): void {
+  lastDesktopWriteError = error;
+  writeErrorListeners.forEach((listener) => {
+    try {
+      listener(error);
+    } catch (e) {
+      console.error('Error in db write error listener:', e);
+    }
+  });
+}
+
+function applySnapshotToDesktopCache(snapshot: DesktopDatabaseSnapshot): void {
+  desktopCache.clear();
+  desktopConfirmedCache.clear();
+
+  const entries: Array<[string, unknown]> = [
+    [STORAGE_KEYS.UNITS, snapshot.units ?? []],
+    [STORAGE_KEYS.CRATE_TYPES, snapshot.crateTypes ?? []],
+    [STORAGE_KEYS.COMPANY_PROFILES, snapshot.companyProfiles ?? []],
+    [STORAGE_KEYS.FRUITS, snapshot.fruits ?? []],
+    [STORAGE_KEYS.CUSTOMERS, snapshot.customers ?? []],
+    [STORAGE_KEYS.VENDORS, snapshot.vendors ?? []],
+    [STORAGE_KEYS.SALE_PROCEEDS_OB, snapshot.saleProceedsOB],
+    [STORAGE_KEYS.SALE_PROCEEDS, snapshot.saleProceeds ?? []],
+    [STORAGE_KEYS.CREDIT_SALES, snapshot.creditSales ?? []],
+    [STORAGE_KEYS.CASH_SALES, snapshot.cashSales ?? []],
+    [STORAGE_KEYS.RECEIPTS, snapshot.receipts ?? []],
+    [STORAGE_KEYS.CRATE_TRANSACTIONS, snapshot.crateTransactions ?? []],
+    [STORAGE_KEYS.BILLS, snapshot.bills ?? []],
+    [STORAGE_KEYS.TRASH, snapshot.trash ?? []],
+    [STORAGE_KEYS.SETTINGS, snapshot.settings],
+  ];
+
+  for (const [key, value] of entries) {
+    if (value !== undefined) {
+      const json = JSON.stringify(value);
+      desktopCache.set(key, json);
+      desktopConfirmedCache.set(key, json);
+    }
+  }
+
+  if (snapshot.kv && typeof snapshot.kv === 'object') {
+    for (const [k, v] of Object.entries(snapshot.kv)) {
+      if (!k.toLowerCase().startsWith('auth_') && k !== 'pending_support_challenge') {
+        desktopCache.set(k, v);
+        desktopConfirmedCache.set(k, v);
+      }
+    }
+  }
+}
+
+function enqueueDesktopPersist(key: string, jsonVal: string): void {
+  const desktopDb = getDesktopDb();
+  if (!desktopDb) return;
+
+  // Ephemeral session user & auth users table are owned exclusively by OfflineAuthService.
+  if (key === STORAGE_KEYS.ACTIVE_USER || key === STORAGE_KEYS.USERS) {
+    return;
+  }
+
+  desktopWriteQueue = desktopWriteQueue
+    .then(async () => {
+      let result: { ok: boolean; error?: string };
+      try {
+        const table = STORAGE_KEY_TO_SQLITE_TABLE[key];
+        if (table) {
+          const parsed = JSON.parse(jsonVal);
+          result = await desktopDb.replaceCollection(
+            table,
+            (Array.isArray(parsed) ? parsed : []) as never
+          );
+        } else if (key === STORAGE_KEYS.SALE_PROCEEDS_OB) {
+          result = await desktopDb.saveSaleProceedsOpeningBalance(JSON.parse(jsonVal));
+        } else if (key === STORAGE_KEYS.SETTINGS) {
+          result = await desktopDb.saveSettings(JSON.parse(jsonVal));
+        } else {
+          result = await desktopDb.setKv(key, jsonVal);
+        }
+      } catch (err) {
+        result = {
+          ok: false,
+          error: err instanceof Error ? err.message : 'SQLite persistence failed.',
+        };
+      }
+
+      if (!result.ok) {
+        const rollback = desktopConfirmedCache.get(key);
+        if (rollback !== undefined) {
+          desktopCache.set(key, rollback);
+        } else {
+          desktopCache.delete(key);
+        }
+        const message = result.error || `Failed to save changes to local database (${key}).`;
+        console.error('[Desktop SQLite write failed]', key, message);
+        notifyWriteError(message);
+        notifyListeners();
+        return;
+      }
+
+      desktopConfirmedCache.set(key, jsonVal);
+      if (lastDesktopWriteError) {
+        notifyWriteError(null);
+      }
+    })
+    .catch((err) => {
+      const message = err instanceof Error ? err.message : 'Unexpected SQLite queue failure.';
+      console.error('[Desktop SQLite queue error]', message);
+      notifyWriteError(message);
+    });
+}
+
 const storage = {
   getItem: (key: string): string | null => {
+    // In Electron desktop mode, SQLite cache is strictly authoritative (never fall back to localStorage).
+    if (isDesktopSqliteActive()) {
+      return desktopCache.get(key) ?? null;
+    }
     if (storageFallbackKeys.has(key)) {
       return memStorage.get(key) ?? null;
     }
@@ -133,6 +289,11 @@ const storage = {
     return memStorage.get(key) ?? null;
   },
   setItem: (key: string, val: string): boolean => {
+    if (isDesktopSqliteActive()) {
+      desktopCache.set(key, val);
+      enqueueDesktopPersist(key, val);
+      return true;
+    }
     memStorage.set(key, val);
     try {
       if (typeof localStorage !== 'undefined') {
@@ -150,6 +311,13 @@ const storage = {
 
 function persistCompanyProfilesSafely(list: CompanyProfile[]): void {
   const fullJson = JSON.stringify(list);
+  if (isDesktopSqliteActive()) {
+    // Full profile details & base64 logos persist directly inside SQLite payload_json.
+    desktopCache.set(STORAGE_KEYS.COMPANY_PROFILES, fullJson);
+    enqueueDesktopPersist(STORAGE_KEYS.COMPANY_PROFILES, fullJson);
+    return;
+  }
+
   memStorage.set(STORAGE_KEYS.COMPANY_PROFILES, fullJson);
   void writeProfilesToIndexedDb(list);
 
@@ -196,6 +364,9 @@ function setItem<T>(key: string, value: T): void {
     notifyListeners();
   } catch (err) {
     console.error(`Error writing key ${key} to storage:`, err);
+    if (isDesktopSqliteActive()) {
+      notifyWriteError(err instanceof Error ? err.message : `Failed to serialize ${key}.`);
+    }
   }
 }
 
@@ -291,172 +462,9 @@ const INITIAL_PROFILES: CompanyProfile[] = [
   },
 ];
 
-const INITIAL_FRUITS: Fruit[] = [
-  {
-    id: 'f_grapes_green_20kg',
-    name: 'Grapes Green 20kg',
-    category: 'Grapes',
-    unit: 'Crate',
-    defaultUnit: 'Crate',
-    crateType: '',
-    crateName: '',
-    crateWeightKg: 0,
-    defaultRate: undefined,
-    fruitIcon: 'grapes',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'f_apple',
-    name: 'Apple',
-    category: 'Apples',
-    unit: 'Peti',
-    defaultUnit: 'Peti',
-    crateType: '',
-    crateName: '',
-    crateWeightKg: 0,
-    defaultRate: undefined,
-    fruitIcon: 'apple',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'f1',
-    name: 'Strawberry',
-    category: 'Berberries',
-    unit: 'Crate',
-    defaultUnit: 'Crate',
-    crateType: '',
-    crateName: '',
-    crateWeightKg: 0,
-    defaultRate: undefined,
-    fruitIcon: 'strawberry',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'f2',
-    name: 'Grapes Black',
-    category: 'Grapes',
-    unit: 'KG',
-    defaultUnit: 'KG',
-    crateType: '',
-    crateName: '',
-    crateWeightKg: 0,
-    defaultRate: undefined,
-    fruitIcon: 'grapes',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'f3',
-    name: 'Maharaji Apple',
-    category: 'Apples',
-    unit: 'Peti',
-    defaultUnit: 'Peti',
-    crateType: '',
-    crateName: '',
-    crateWeightKg: 0,
-    defaultRate: undefined,
-    fruitIcon: 'apple',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'f_mango',
-    name: 'Mango',
-    category: 'Mangoes',
-    unit: 'Crate',
-    defaultUnit: 'Crate',
-    crateType: '',
-    crateName: '',
-    crateWeightKg: 0,
-    defaultRate: undefined,
-    fruitIcon: 'mango',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'f4',
-    name: 'Alphonso Mango',
-    category: 'Mangoes',
-    unit: 'Peti',
-    defaultUnit: 'Peti',
-    crateType: '',
-    crateName: '',
-    crateWeightKg: 0,
-    defaultRate: undefined,
-    fruitIcon: 'mango',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'f5',
-    name: 'Kinnow Mandarin',
-    category: 'Citrus',
-    unit: 'Crate',
-    defaultUnit: 'Crate',
-    crateType: '',
-    crateName: '',
-    crateWeightKg: 0,
-    defaultRate: undefined,
-    fruitIcon: 'orange',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-];
+const INITIAL_FRUITS: Fruit[] = [];
 
-const INITIAL_CUSTOMERS: Customer[] = [
-  {
-    id: 'c1',
-    name: 'ABC Customer',
-    customerTypes: ['credit_sale', 'sale_proceeds'],
-    mobile: '9876543210',
-    altMobile: '9876500000',
-    address: 'Shop 8, Vegetable & Fruit Market',
-    city: 'Mumbai',
-    state: 'Maharashtra',
-    gstin: '27AABCU1234F1Z1',
-    openingBalance: 0,
-    openingBalanceType: 'debit',
-    openingCrateBalance: 0,
-    crateTypeId: 'ct1',
-    notes: 'Regular mandi wholesale buyer',
-    active: true,
-    createdAt: '2026-10-01T00:00:00.000Z',
-  },
-  {
-    id: 'c2',
-    name: 'Shree Ganesh Fruit Mart',
-    customerTypes: ['cash_sale', 'credit_sale', 'sale_proceeds'],
-    mobile: '9819001122',
-    address: 'Station Road, Dadar',
-    city: 'Mumbai',
-    state: 'Maharashtra',
-    openingBalance: 15000,
-    openingBalanceType: 'debit',
-    openingCrateBalance: 12,
-    crateTypeId: 'ct1',
-    notes: 'Weekly settling customer',
-    active: true,
-    createdAt: '2026-10-02T00:00:00.000Z',
-  },
-  {
-    id: 'c3',
-    name: 'Royal Fruit Palace',
-    customerTypes: ['credit_sale'],
-    mobile: '9822334455',
-    address: 'Kalyan APMC Yard',
-    city: 'Thane',
-    state: 'Maharashtra',
-    openingBalance: 8500,
-    openingBalanceType: 'debit',
-    openingCrateBalance: 5,
-    crateTypeId: 'ct1',
-    active: true,
-    createdAt: '2026-10-03T00:00:00.000Z',
-  },
-];
+const INITIAL_CUSTOMERS: Customer[] = [];
 
 const INITIAL_VENDORS: Vendor[] = [
   {
@@ -1078,8 +1086,16 @@ function clearFruitMasterPriceAndCrateType(fruits: Fruit[]): Fruit[] {
   });
 }
 
-// Initialize DB on module load if not present
+const CUSTOMERS_CLEARED_HANDOVER_MARKER_KEY = 'hk_erp_customers_cleared_handover_v1';
+const CUSTOMERS_BACKUP_KEY = 'hk_erp_customers_backup_pre_handover_v1';
+const FRUITS_CLEARED_HANDOVER_MARKER_KEY = 'hk_erp_fruits_cleared_handover_v1';
+const FRUITS_BACKUP_KEY = 'hk_erp_fruits_backup_pre_handover_v1';
+
+// Initialize DB on module load if not present (web mode only; desktop hydrates from SQLite before render).
 export function initDb(forceReset: boolean = false): void {
+  if (isDesktopSqliteActive() && !forceReset) {
+    return;
+  }
   if (forceReset || !storage.getItem(STORAGE_KEYS.SETTINGS)) {
     storage.setItem(STORAGE_KEYS.UNITS, JSON.stringify(INITIAL_UNITS));
     storage.setItem(STORAGE_KEYS.CRATE_TYPES, JSON.stringify(INITIAL_CRATE_TYPES));
@@ -1087,7 +1103,9 @@ export function initDb(forceReset: boolean = false): void {
     storage.setItem(PROFILES_PRUNED_MARKER_KEY, '1');
     storage.setItem(STORAGE_KEYS.FRUITS, JSON.stringify(INITIAL_FRUITS));
     storage.setItem(FRUITS_PRICE_CRATETYPE_CLEARED_MARKER_KEY, '1');
+    storage.setItem(FRUITS_CLEARED_HANDOVER_MARKER_KEY, '1');
     storage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(INITIAL_CUSTOMERS));
+    storage.setItem(CUSTOMERS_CLEARED_HANDOVER_MARKER_KEY, '1');
     storage.setItem(STORAGE_KEYS.VENDORS, JSON.stringify(INITIAL_VENDORS));
     storage.setItem(STORAGE_KEYS.SALE_PROCEEDS_OB, JSON.stringify(INITIAL_SALE_PROCEEDS_OB));
     storage.setItem(STORAGE_KEYS.SALE_PROCEEDS, JSON.stringify(INITIAL_SALE_PROCEEDS));
@@ -1115,6 +1133,19 @@ export function initDb(forceReset: boolean = false): void {
     storage.setItem(FRUITS_PRICE_CRATETYPE_CLEARED_MARKER_KEY, '1');
   }
 
+  // One-time cleanup: preserve a restorable local backup of existing Fruit / Item Master records, then clear them.
+  // After the marker is set, newly added items persist normally across refresh and restart.
+  if (storage.getItem(FRUITS_CLEARED_HANDOVER_MARKER_KEY) !== '1') {
+    const existingRawFruits = storage.getItem(STORAGE_KEYS.FRUITS);
+    if (existingRawFruits && existingRawFruits !== '[]') {
+      if (!storage.getItem(FRUITS_BACKUP_KEY)) {
+        storage.setItem(FRUITS_BACKUP_KEY, existingRawFruits);
+      }
+    }
+    storage.setItem(STORAGE_KEYS.FRUITS, JSON.stringify([]));
+    storage.setItem(FRUITS_CLEARED_HANDOVER_MARKER_KEY, '1');
+  }
+
   const existingProfiles = getItem<CompanyProfile[]>(STORAGE_KEYS.COMPANY_PROFILES, []);
   if (existingProfiles.length > 0) {
     const pruned = pruneCompanyProfilesToAllowedTwo(existingProfiles);
@@ -1122,6 +1153,19 @@ export function initDb(forceReset: boolean = false): void {
     if (pruned.changed || changed) {
       persistCompanyProfilesSafely(list);
     }
+  }
+
+  // One-time cleanup: preserve a restorable local backup of existing Customer Directory records, then clear them.
+  // After the marker is set, newly added customers persist normally across refresh and logout/login.
+  if (storage.getItem(CUSTOMERS_CLEARED_HANDOVER_MARKER_KEY) !== '1') {
+    const existingRawCustomers = storage.getItem(STORAGE_KEYS.CUSTOMERS);
+    if (existingRawCustomers && existingRawCustomers !== '[]') {
+      if (!storage.getItem(CUSTOMERS_BACKUP_KEY)) {
+        storage.setItem(CUSTOMERS_BACKUP_KEY, existingRawCustomers);
+      }
+    }
+    storage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify([]));
+    storage.setItem(CUSTOMERS_CLEARED_HANDOVER_MARKER_KEY, '1');
   }
 
   const rawCustomers = storage.getItem(STORAGE_KEYS.CUSTOMERS);
@@ -1136,8 +1180,9 @@ export function initDb(forceReset: boolean = false): void {
   }
 }
 
-// Hydrate any quota-offloaded profiles/logos from IndexedDB on boot
+// Hydrate any quota-offloaded profiles/logos from IndexedDB on boot (web mode only).
 async function hydrateCompanyProfilesFromDurableStore(): Promise<void> {
+  if (isDesktopSqliteActive()) return;
   const idbProfiles = await readProfilesFromIndexedDb();
   if (!idbProfiles || idbProfiles.length === 0) return;
 
@@ -1175,9 +1220,11 @@ async function hydrateCompanyProfilesFromDurableStore(): Promise<void> {
   }
 }
 
-// Auto-run init
-initDb();
-void hydrateCompanyProfilesFromDurableStore();
+// Auto-run init (web mode initializes immediately; desktop mode awaits db.hydrateDesktopDatabase() before React render).
+if (!isDesktopSqliteActive()) {
+  initDb();
+  void hydrateCompanyProfilesFromDurableStore();
+}
 
 export const MAX_COMPANY_PROFILES = 12;
 
@@ -1185,6 +1232,123 @@ export const db = {
   subscribe(listener: Listener): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
+  },
+
+  isDesktopMode(): boolean {
+    return isDesktopSqliteActive();
+  },
+
+  onWriteError(listener: WriteErrorListener): () => void {
+    writeErrorListeners.add(listener);
+    return () => writeErrorListeners.delete(listener);
+  },
+
+  getLastDesktopWriteError(): string | null {
+    return lastDesktopWriteError;
+  },
+
+  clearDesktopWriteError(): void {
+    notifyWriteError(null);
+  },
+
+  isDesktopHydrated(): boolean {
+    return !isDesktopSqliteActive() || desktopHydrated;
+  },
+
+  async flushDesktopWrites(): Promise<void> {
+    if (!isDesktopSqliteActive()) return;
+    await desktopWriteQueue;
+  },
+
+  /**
+   * Hydrates the entire in-memory synchronous ERP cache from the authoritative SQLite database.
+   * Serializes concurrent calls so startup hydration never races.
+   */
+  async hydrateDesktopDatabase(forceRefresh: boolean = false): Promise<boolean> {
+    const desktopDb = getDesktopDb();
+    if (!desktopDb) return true;
+
+    if (desktopHydrated && !forceRefresh) {
+      return true;
+    }
+    if (desktopHydrationPromise && !forceRefresh) {
+      return desktopHydrationPromise;
+    }
+
+    const promise = (async () => {
+      try {
+        await desktopWriteQueue;
+        const snapshot = await desktopDb.hydrateAll();
+        applySnapshotToDesktopCache(snapshot);
+        desktopHydrated = true;
+        notifyWriteError(null);
+        notifyListeners();
+        return true;
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Unable to load the local SQLite database. Please restart HariKripa ERP.';
+        console.error('[Desktop SQLite hydration failed]', message);
+        notifyWriteError(message);
+        return false;
+      } finally {
+        desktopHydrationPromise = null;
+      }
+    })();
+
+    desktopHydrationPromise = promise;
+    return promise;
+  },
+
+  async createNativeDesktopBackup(targetPath?: string): Promise<DesktopBackupResult> {
+    const backupBridge = getDesktopBridge()?.backup;
+    if (!backupBridge) {
+      return { ok: false, error: 'Native SQLite backup is only available in desktop mode.' };
+    }
+    await this.flushDesktopWrites();
+    if (lastDesktopWriteError) {
+      return {
+        ok: false,
+        error: `Cannot create backup while a database write error is unresolved: ${lastDesktopWriteError}`,
+      };
+    }
+    if (targetPath && backupBridge.createSqliteBackup) {
+      return backupBridge.createSqliteBackup(targetPath);
+    }
+    if (backupBridge.chooseAndCreateBackup) {
+      return backupBridge.chooseAndCreateBackup();
+    }
+    if (backupBridge.createSqliteBackup) {
+      return backupBridge.createSqliteBackup();
+    }
+    return { ok: false, error: 'Backup service is unavailable.' };
+  },
+
+  async restoreNativeDesktopBackup(sourcePath?: string): Promise<DesktopRestoreResult> {
+    const backupBridge = getDesktopBridge()?.backup;
+    if (!backupBridge) {
+      return { ok: false, error: 'Native SQLite restore is only available in desktop mode.' };
+    }
+    await this.flushDesktopWrites();
+    const result =
+      sourcePath && backupBridge.restoreSqliteBackup
+        ? await backupBridge.restoreSqliteBackup(sourcePath)
+        : backupBridge.chooseAndRestoreBackup
+          ? await backupBridge.chooseAndRestoreBackup()
+          : { ok: false, error: 'Restore service is unavailable.' };
+
+    if (result.ok) {
+      const refreshed = await this.hydrateDesktopDatabase(true);
+      if (!refreshed) {
+        return {
+          ...result,
+          ok: false,
+          error: 'Backup was restored, but refreshing the application cache failed. Please restart.',
+        };
+      }
+    }
+    return result;
   },
 
   // Auth & Session
@@ -1316,61 +1480,7 @@ export const db = {
 
   // Fruits
   getFruits(): Fruit[] {
-    let rawList = getItem<Fruit[]>(STORAGE_KEYS.FRUITS, INITIAL_FRUITS);
-    const hasMango = rawList.some((f) => f.name.toLowerCase() === 'mango');
-    if (!hasMango) {
-      rawList.unshift({
-        id: 'f_mango',
-        name: 'Mango',
-        category: 'Mangoes',
-        unit: 'Crate',
-        defaultUnit: 'Crate',
-        crateType: '',
-        crateName: '',
-        crateWeightKg: 0,
-        defaultRate: undefined,
-        fruitIcon: 'mango',
-        active: true,
-        createdAt: '2026-10-01T00:00:00.000Z',
-      });
-      setItem(STORAGE_KEYS.FRUITS, rawList);
-    }
-    const hasGrapesGreen = rawList.some((f) => f.name.toLowerCase().includes('grapes green 20kg'));
-    if (!hasGrapesGreen) {
-      rawList.unshift({
-        id: 'f_grapes_green_20kg',
-        name: 'Grapes Green 20kg',
-        category: 'Grapes',
-        unit: 'Crate',
-        defaultUnit: 'Crate',
-        crateType: '',
-        crateName: '',
-        crateWeightKg: 0,
-        defaultRate: undefined,
-        fruitIcon: 'grapes',
-        active: true,
-        createdAt: '2026-10-01T00:00:00.000Z',
-      });
-      setItem(STORAGE_KEYS.FRUITS, rawList);
-    }
-    const hasApple = rawList.some((f) => f.name.toLowerCase() === 'apple');
-    if (!hasApple) {
-      rawList.push({
-        id: 'f_apple',
-        name: 'Apple',
-        category: 'Apples',
-        unit: 'Peti',
-        defaultUnit: 'Peti',
-        crateType: '',
-        crateName: '',
-        crateWeightKg: 0,
-        defaultRate: undefined,
-        fruitIcon: 'apple',
-        active: true,
-        createdAt: '2026-10-01T00:00:00.000Z',
-      });
-      setItem(STORAGE_KEYS.FRUITS, rawList);
-    }
+    const rawList = getItem<Fruit[]>(STORAGE_KEYS.FRUITS, INITIAL_FRUITS);
 
     return rawList.map((f) => {
       const unit = f.unit !== undefined && f.unit !== null ? f.unit : (f.defaultUnit || '');
@@ -2067,9 +2177,11 @@ export const db = {
   verifyAdminPassword(password: string): boolean {
     const trimmed = (password || '').trim();
     if (!trimmed) return false;
-    if (trimmed === '1234') return true;
+    const isDesktop = detectRuntimeHost() === 'electron-desktop';
+    if (!isDesktop && trimmed === '1234') return true;
     const activeUser = this.getActiveUser();
-    if (activeUser && activeUser.pin === trimmed) return true;
+    if (activeUser && activeUser.pin && activeUser.pin === trimmed) return true;
+    if (isDesktop) return false;
     const users = getItem<User[]>(STORAGE_KEYS.USERS, []);
     const adminUser = users.find((u) => u.role === 'admin' && u.pin === trimmed);
     return !!adminUser;

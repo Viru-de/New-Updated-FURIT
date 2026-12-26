@@ -1,0 +1,316 @@
+{
+  "version": "1.0",
+  "backupType": "accounts-pre-cleanup",
+  "exportedAt": "2026-12-26T12:00:46.195Z",
+  "note": "Restorable snapshot of all Accounts seed data before clearing Accounts modules.",
+  "cashSales": [
+    {
+      "id": "cash-s1",
+      "cashSaleNo": "Cash Sale No. 001",
+      "sequenceNumber": 1,
+      "customerId": "c2",
+      "customerName": "Shree Ganesh Fruit Mart",
+      "date": "2026-10-09",
+      "items": [
+        {
+          "id": "csi-cash-1",
+          "fruitId": "f1",
+          "fruitName": "Strawberry",
+          "quantity": 10,
+          "unit": "Crate",
+          "crateSize": 10,
+          "rate": 420,
+          "amount": 4200
+        },
+        {
+          "id": "csi-cash-2",
+          "fruitId": "f2",
+          "fruitName": "Grapes Black",
+          "quantity": 20,
+          "unit": "Crate",
+          "crateSize": 20,
+          "rate": 55,
+          "amount": 1100
+        }
+      ],
+      "crateTypeId": "ct1",
+      "crateName": "20 KG Standard Crate",
+      "crateIn": 0,
+      "crateOut": 30,
+      "crateWeightKg": 20,
+      "expenses": [
+        {
+          "id": "cse-cash-1",
+          "name": "Hamali",
+          "amount": 50
+        }
+      ],
+      "productTotal": 5300,
+      "expenseTotal": 50,
+      "totalAmount": 5350,
+      "finalAmount": 5350,
+      "paymentMode": "Cash",
+      "paymentStatus": "Paid",
+      "receivedAmount": 5350,
+      "notes": "Direct cash auction delivery",
+      "createdAt": "2026-10-09T09:15:00.000Z"
+    }
+  ],
+  "creditSales": [
+    {
+      "id": "cs1",
+      "creditSaleNo": "Credit Sale No. 001",
+      "sequenceNumber": 1,
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "date": "2026-10-08",
+      "items": [
+        {
+          "id": "csi1",
+          "fruitId": "f2",
+          "fruitName": "Grapes Black",
+          "quantity": 10,
+          "unit": "KG",
+          "rate": 50,
+          "amount": 500
+        },
+        {
+          "id": "csi2",
+          "fruitId": "f3",
+          "fruitName": "Maharaji Apple",
+          "quantity": 1,
+          "unit": "Peti",
+          "rate": 500,
+          "amount": 500
+        }
+      ],
+      "crateTypeId": "ct1",
+      "crateName": "20 KG Standard Crate",
+      "crateIn": 1,
+      "crateOut": 1,
+      "crateWeightKg": 20,
+      "expenses": [
+        {
+          "id": "cse1",
+          "name": "Freight",
+          "amount": 100
+        },
+        {
+          "id": "cse2",
+          "name": "Hamali",
+          "amount": 100
+        },
+        {
+          "id": "cse3",
+          "name": "Other",
+          "amount": 50
+        }
+      ],
+      "productTotal": 1000,
+      "expenseTotal": 250,
+      "totalDebit": 1250,
+      "finalAmount": 1250,
+      "notes": "Morning wholesale auction lot",
+      "createdAt": "2026-10-08T09:00:00.000Z",
+      "saleType": "wholesale",
+      "isGroupSale": false
+    },
+    {
+      "id": "cs2",
+      "creditSaleNo": "Credit Sale No. 002",
+      "sequenceNumber": 2,
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "date": "2026-10-08",
+      "items": [
+        {
+          "id": "csi3",
+          "fruitId": "f1",
+          "fruitName": "Strawberry",
+          "quantity": 2,
+          "unit": "Crate",
+          "rate": 450,
+          "amount": 900
+        }
+      ],
+      "crateTypeId": "ct1",
+      "crateName": "20 KG Standard Crate",
+      "crateIn": 1,
+      "crateOut": 1,
+      "crateWeightKg": 20,
+      "expenses": [
+        {
+          "id": "cse4",
+          "name": "Hamali",
+          "amount": 20
+        }
+      ],
+      "productTotal": 900,
+      "expenseTotal": 20,
+      "totalDebit": 920,
+      "finalAmount": 920,
+      "notes": "2nd dispatch",
+      "createdAt": "2026-10-08T10:00:00.000Z",
+      "saleType": "wholesale",
+      "isGroupSale": false
+    },
+    {
+      "id": "cs3",
+      "creditSaleNo": "Credit Sale No. 003",
+      "sequenceNumber": 3,
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "date": "2026-10-09",
+      "items": [
+        {
+          "id": "csi4",
+          "fruitId": "f1",
+          "fruitName": "Strawberry",
+          "quantity": 5,
+          "unit": "Crate",
+          "rate": 430,
+          "amount": 2150
+        }
+      ],
+      "crateTypeId": "ct1",
+      "crateName": "20 KG Standard Crate",
+      "crateIn": 0,
+      "crateOut": 5,
+      "crateWeightKg": 20,
+      "expenses": [
+        {
+          "id": "cse5",
+          "name": "Freight",
+          "amount": 50
+        }
+      ],
+      "productTotal": 2150,
+      "expenseTotal": 50,
+      "totalDebit": 2200,
+      "finalAmount": 2200,
+      "notes": "5 Crates issued to ABC Customer (out: 5)",
+      "createdAt": "2026-10-09T08:30:00.000Z",
+      "saleType": "wholesale",
+      "isGroupSale": false
+    }
+  ],
+  "saleProceeds": [
+    {
+      "id": "sp1",
+      "proceedsNo": "Sale Proceeds No. 001",
+      "sequenceNumber": 1,
+      "date": "2026-10-08",
+      "challanDate": "2026-10-08",
+      "billNumber": "CH-4091",
+      "items": [
+        {
+          "id": "spi1",
+          "fruitId": "f1",
+          "fruitName": "Strawberry",
+          "quantity": 14,
+          "unit": "Crate",
+          "rate": 414,
+          "amount": 4186
+        }
+      ],
+      "quantity": 14,
+      "unit": "Crate",
+      "rate": 414,
+      "amount": 4186,
+      "expenses": [
+        {
+          "id": "spe1",
+          "name": "Freight",
+          "amount": 100
+        },
+        {
+          "id": "spe2",
+          "name": "Hamali",
+          "amount": 10
+        },
+        {
+          "id": "spe3",
+          "name": "Postage",
+          "amount": 6
+        }
+      ],
+      "totalExpense": 116,
+      "netAmount": 4070,
+      "difference": -116,
+      "vendorId": "v1",
+      "vendorName": "Mahabaleshwar Strawberry Growers Co-Op",
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "notes": "Premium batch from hill harvest",
+      "createdAt": "2026-10-08T08:00:00.000Z"
+    },
+    {
+      "id": "sp2",
+      "proceedsNo": "Sale Proceeds No. 002",
+      "sequenceNumber": 2,
+      "date": "2026-10-10",
+      "challanDate": "2026-10-10",
+      "billNumber": "CH-4098",
+      "items": [
+        {
+          "id": "spi2",
+          "fruitId": "f_grapes_green_20kg",
+          "fruitName": "Grapes Green 20kg",
+          "quantity": 20,
+          "unit": "Crate",
+          "rate": 650,
+          "amount": 13000
+        }
+      ],
+      "quantity": 20,
+      "unit": "Crate",
+      "rate": 650,
+      "amount": 13000,
+      "expenses": [
+        {
+          "id": "spe4",
+          "name": "Freight",
+          "amount": 250
+        },
+        {
+          "id": "spe5",
+          "name": "Hamali",
+          "amount": 40
+        }
+      ],
+      "totalExpense": 290,
+      "netAmount": 12710,
+      "difference": -290,
+      "vendorId": "v2",
+      "vendorName": "Kashmir Valley Apple Syndicate",
+      "customerId": "c2",
+      "customerName": "Shree Ganesh Fruit Mart",
+      "notes": "Consignment sale proceeds settlement",
+      "createdAt": "2026-10-10T09:30:00.000Z"
+    }
+  ],
+  "saleProceedsOB": {
+    "id": "sp-ob-1",
+    "amount": 42016,
+    "type": "credit",
+    "date": "2026-10-08",
+    "particulars": "Opening Balance"
+  },
+  "receipts": [
+    {
+      "id": "r1",
+      "receiptNo": "Receipt No. 001",
+      "sequenceNumber": 1,
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "date": "2026-10-08",
+      "paymentMode": "Cash",
+      "amount": 10000,
+      "notes": "",
+      "createdAt": "2026-10-08T11:00:00.000Z"
+    }
+  ],
+  "crateTransactions": [],
+  "bills": [],
+  "trash": []
+}

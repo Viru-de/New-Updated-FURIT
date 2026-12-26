@@ -1,4 +1,5 @@
 import type { PasswordAuditEntry, SafeUserSummary, User } from '../types';
+import { getDesktopBridge } from '../platform/desktopBridge';
 
 const USER_SESSION_TOKEN_KEY = 'hk_erp_user_session_token';
 
@@ -35,7 +36,22 @@ function buildAuthHeaders(includeJson: boolean = true, overrideBearer?: string):
   return headers;
 }
 
+function getDesktopUserAuth() {
+  return getDesktopBridge()?.userAuth ?? null;
+}
+
+function mapDesktopAuditAction(eventType: string): PasswordAuditEntry['action'] {
+  if (eventType === 'admin_staff_reset') return 'admin_staff_reset';
+  if (eventType === 'self_password_change') return 'self_password_change';
+  if (eventType === 'staff_account_created') return 'staff_account_created';
+  return 'owner_master_recovery_reset';
+}
+
 export const userAuthClient = {
+  isDesktopMode(): boolean {
+    return Boolean(getDesktopUserAuth());
+  },
+
   clearClientToken(): void {
     setStoredUserToken(null);
   },
@@ -44,10 +60,125 @@ export const userAuthClient = {
     return Boolean(getStoredUserToken());
   },
 
+  async getDesktopSetupStatus(): Promise<{
+    initialized: boolean;
+    installationId: string;
+    hasRecoveryCode: boolean;
+  } | null> {
+    const desktopAuth = getDesktopUserAuth();
+    if (!desktopAuth) return null;
+    return desktopAuth.getSetupStatus();
+  },
+
+  async completeDesktopInitialSetup(payload: {
+    name: string;
+    username: string;
+    password: string;
+    confirmPassword: string;
+  }): Promise<{
+    ok: boolean;
+    user?: User;
+    recoveryCode?: string;
+    installationId?: string;
+    error?: string;
+  }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (!desktopAuth) {
+      return { ok: false, error: 'Initial setup is only available in desktop mode.' };
+    }
+    const res = await desktopAuth.completeInitialSetup(payload);
+    if (!res.ok || !res.user) {
+      return { ok: false, error: res.error || 'Failed to complete initial Admin setup.' };
+    }
+    if (res.sessionToken) {
+      setStoredUserToken(res.sessionToken);
+    }
+    return {
+      ok: true,
+      user: {
+        id: res.user.id,
+        name: res.user.name,
+        username: res.user.username,
+        role: res.user.role,
+        pin: '',
+      },
+      recoveryCode: res.recoveryCode,
+      installationId: res.installationId,
+    };
+  },
+
+  async resetDesktopWithRecoveryCode(payload: {
+    recoveryCode: string;
+    targetUsername: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Promise<{
+    ok: boolean;
+    newRecoveryCode?: string;
+    message?: string;
+    error?: string;
+  }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (!desktopAuth) {
+      return { ok: false, error: 'Recovery code reset is only available in desktop mode.' };
+    }
+    return desktopAuth.resetWithRecoveryCode(payload);
+  },
+
+  async getDesktopSupportChallenge(): Promise<{
+    installationId: string;
+    challengeCode: string;
+    expiresAt: number;
+  } | null> {
+    const desktopAuth = getDesktopUserAuth();
+    if (!desktopAuth) return null;
+    return desktopAuth.getSupportRecoveryChallenge();
+  },
+
+  async resetDesktopWithSupportToken(payload: {
+    signedToken: string;
+    targetUsername: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Promise<{
+    ok: boolean;
+    newRecoveryCode?: string;
+    message?: string;
+    error?: string;
+  }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (!desktopAuth) {
+      return { ok: false, error: 'Offline support recovery is only available in desktop mode.' };
+    }
+    return desktopAuth.resetWithSignedSupportToken(payload);
+  },
+
   async login(
     username: string,
     password: string
   ): Promise<{ ok: boolean; user?: User; error?: string }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (desktopAuth) {
+      const data = await desktopAuth.login(username, password);
+      if (!data.authenticated || !data.user) {
+        setStoredUserToken(null);
+        return { ok: false, error: data.error || 'Invalid username or password.' };
+      }
+      if (data.sessionToken) {
+        setStoredUserToken(data.sessionToken);
+      }
+      return {
+        ok: true,
+        user: {
+          id: data.user.id,
+          name: data.user.name,
+          username: data.user.username,
+          role: data.user.role,
+          pin: '',
+        },
+      };
+    }
+
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -88,6 +219,26 @@ export const userAuthClient = {
   },
 
   async verifySession(): Promise<{ authenticated: boolean; user?: User }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (desktopAuth) {
+      const token = getStoredUserToken();
+      const data = await desktopAuth.verifySession(token);
+      if (!data.authenticated || !data.user) {
+        setStoredUserToken(null);
+        return { authenticated: false };
+      }
+      return {
+        authenticated: true,
+        user: {
+          id: data.user.id,
+          name: data.user.name,
+          username: data.user.username,
+          role: data.user.role,
+          pin: '',
+        },
+      };
+    }
+
     try {
       const res = await fetch('/api/auth/session', {
         method: 'GET',
@@ -124,6 +275,11 @@ export const userAuthClient = {
   async logout(): Promise<void> {
     const token = getStoredUserToken();
     setStoredUserToken(null);
+    const desktopAuth = getDesktopUserAuth();
+    if (desktopAuth) {
+      await desktopAuth.logout(token);
+      return;
+    }
     try {
       await fetch('/api/auth/logout', {
         method: 'POST',
@@ -140,6 +296,15 @@ export const userAuthClient = {
     message: string;
     methodHint?: string;
   }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (desktopAuth) {
+      const res = await desktopAuth.checkStaffRecovery(username);
+      return {
+        available: false,
+        message: res.message,
+      };
+    }
+
     try {
       const res = await fetch('/api/auth/recovery/staff-check', {
         method: 'POST',
@@ -241,6 +406,34 @@ export const userAuthClient = {
     error?: string;
     status?: number;
   }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (desktopAuth) {
+      const res = await desktopAuth.listUsers(getStoredUserToken());
+      if (!res.ok) {
+        return { ok: false, error: res.error || 'Unable to load user accounts.' };
+      }
+      const mappedUsers: SafeUserSummary[] = (res.users || []).map((u) => ({
+        id: u.id,
+        name: u.name,
+        username: u.username,
+        role: u.role,
+        active: u.active !== false,
+        recoveryMethodConfigured: u.role === 'admin',
+        createdAt: u.createdAt || '',
+        updatedAt: u.updatedAt || '',
+      }));
+      const mappedLogs: PasswordAuditEntry[] = (res.auditLogs || []).map((a) => ({
+        id: a.id,
+        action: mapDesktopAuditAction(a.eventType),
+        targetUserId: a.targetUsername || '',
+        targetUsername: a.targetUsername || '',
+        targetRole: 'accountant',
+        performedBy: a.actorUsername || 'system',
+        timestamp: a.createdAt,
+      }));
+      return { ok: true, users: mappedUsers, auditLogs: mappedLogs };
+    }
+
     try {
       const res = await fetch('/api/auth/users', {
         method: 'GET',
@@ -273,6 +466,30 @@ export const userAuthClient = {
     password: string;
     confirmPassword: string;
   }): Promise<{ ok: boolean; user?: SafeUserSummary; error?: string }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (desktopAuth) {
+      const res = await desktopAuth.createStaffUser({
+        sessionToken: getStoredUserToken(),
+        ...payload,
+      });
+      if (!res.ok || !res.user) {
+        return { ok: false, error: res.error || 'Failed to create staff account.' };
+      }
+      return {
+        ok: true,
+        user: {
+          id: res.user.id,
+          name: res.user.name,
+          username: res.user.username,
+          role: res.user.role,
+          active: res.user.active !== false,
+          recoveryMethodConfigured: res.user.role === 'admin',
+          createdAt: res.user.createdAt || '',
+          updatedAt: res.user.updatedAt || '',
+        },
+      };
+    }
+
     try {
       const res = await fetch('/api/auth/users', {
         method: 'POST',
@@ -299,6 +516,16 @@ export const userAuthClient = {
     newPassword: string,
     confirmPassword: string
   ): Promise<{ ok: boolean; targetUsername?: string; message?: string; error?: string }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (desktopAuth) {
+      return desktopAuth.adminResetUserPassword({
+        sessionToken: getStoredUserToken(),
+        targetUserId,
+        newPassword,
+        confirmPassword,
+      });
+    }
+
     try {
       const res = await fetch('/api/auth/users/reset-password', {
         method: 'POST',
@@ -336,6 +563,26 @@ export const userAuthClient = {
     error?: string;
     unauthorized?: boolean;
   }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (desktopAuth) {
+      const res = await desktopAuth.changeOwnPassword({
+        sessionToken: getStoredUserToken(),
+        ...payload,
+      });
+      if (!res.ok) {
+        return {
+          ok: false,
+          error: res.error || 'Failed to update password.',
+        };
+      }
+      setStoredUserToken(null);
+      return {
+        ok: true,
+        sessionsInvalidated: Boolean(res.sessionsInvalidated),
+        message: res.message || 'Password updated successfully.',
+      };
+    }
+
     try {
       const res = await fetch('/api/auth/change-own-password', {
         method: 'POST',

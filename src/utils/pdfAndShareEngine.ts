@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas-pro';
+import { getDesktopBridge } from '../platform/desktopBridge';
 
 export type BillPaperSize = 'compact' | 'a4' | 'a5' | 'b6' | 'b7';
 
@@ -1285,9 +1286,14 @@ export async function triggerPrint(
       (document.querySelector('[data-theme-isolated="true"]') as HTMLElement);
   }
 
-  // If no specific container is found, fall back to standard window.print()
+  // If no specific container is found, fall back to native Electron print or browser window.print()
   if (!targetEl) {
-    window.print();
+    const desktopPrint = getDesktopBridge()?.print?.printCurrentView;
+    if (desktopPrint) {
+      await desktopPrint({ silent: false, pageSize: chosenSize });
+    } else {
+      window.print();
+    }
     return;
   }
 
@@ -1626,10 +1632,15 @@ export async function triggerPrint(
       mql.addEventListener('change', mqlListener);
     }
 
-    window.print();
-
-    // Safety fallback in case afterprint does not fire in an embedded iframe
-    fallbackTimer = setTimeout(cleanup, 15000);
+    const desktopPrint = getDesktopBridge()?.print?.printCurrentView;
+    if (desktopPrint) {
+      await desktopPrint({ silent: false, pageSize: chosenSize });
+      cleanup();
+    } else {
+      window.print();
+      // Safety fallback in case afterprint does not fire in an embedded iframe
+      fallbackTimer = setTimeout(cleanup, 15000);
+    }
   } catch (err) {
     cleanup();
     throw err;
@@ -2669,7 +2680,14 @@ export async function shareToWhatsApp(options: ShareOptions): Promise<void> {
     ? `https://api.whatsapp.com/send?phone=${whatsappPhone}&text=${encodeURIComponent(formattedMsg)}`
     : `https://api.whatsapp.com/send?text=${encodeURIComponent(formattedMsg)}`;
 
-  // Use anchor to open WhatsApp without window.alert/window.open restrictions
+  // In Electron desktop mode, open approved WhatsApp URL externally through main process allowlist.
+  const openExternalWhatsApp = getDesktopBridge()?.app?.openExternalWhatsApp;
+  if (openExternalWhatsApp) {
+    await openExternalWhatsApp(waUrl);
+    return;
+  }
+
+  // Web mode: use anchor to open WhatsApp without window.alert/window.open restrictions
   const waLink = document.createElement('a');
   waLink.href = waUrl;
   waLink.target = '_blank';

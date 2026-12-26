@@ -1,0 +1,65 @@
+{
+  "backupType": "customer-directory-pre-cleanup",
+  "exportedAt": "2026-12-26T11:57:25.145Z",
+  "count": 3,
+  "customers": [
+    {
+      "id": "c1",
+      "name": "ABC Customer",
+      "customerTypes": [
+        "credit_sale",
+        "sale_proceeds"
+      ],
+      "mobile": "9876543210",
+      "altMobile": "9876500000",
+      "address": "Shop 8, Vegetable & Fruit Market",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "gstin": "27AABCU1234F1Z1",
+      "openingBalance": 0,
+      "openingBalanceType": "debit",
+      "openingCrateBalance": 0,
+      "crateTypeId": "ct1",
+      "notes": "Regular mandi wholesale buyer",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "c2",
+      "name": "Shree Ganesh Fruit Mart",
+      "customerTypes": [
+        "cash_sale",
+        "credit_sale",
+        "sale_proceeds"
+      ],
+      "mobile": "9819001122",
+      "address": "Station Road, Dadar",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "openingBalance": 15000,
+      "openingBalanceType": "debit",
+      "openingCrateBalance": 12,
+      "crateTypeId": "ct1",
+      "notes": "Weekly settling customer",
+      "active": true,
+      "createdAt": "2026-10-02T00:00:00.000Z"
+    },
+    {
+      "id": "c3",
+      "name": "Royal Fruit Palace",
+      "customerTypes": [
+        "credit_sale"
+      ],
+      "mobile": "9822334455",
+      "address": "Kalyan APMC Yard",
+      "city": "Thane",
+      "state": "Maharashtra",
+      "openingBalance": 8500,
+      "openingBalanceType": "debit",
+      "openingCrateBalance": 5,
+      "crateTypeId": "ct1",
+      "active": true,
+      "createdAt": "2026-10-03T00:00:00.000Z"
+    }
+  ]
+}

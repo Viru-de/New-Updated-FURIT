@@ -1,0 +1,111 @@
+{
+  "backupType": "fruit-master-pre-cleanup",
+  "exportedAt": "2026-12-26T12:08:57.291Z",
+  "count": 8,
+  "fruits": [
+    {
+      "id": "f_grapes_green_20kg",
+      "name": "Grapes Green 20kg",
+      "category": "Grapes",
+      "unit": "Crate",
+      "defaultUnit": "Crate",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "grapes",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f_apple",
+      "name": "Apple",
+      "category": "Apples",
+      "unit": "Peti",
+      "defaultUnit": "Peti",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "apple",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f1",
+      "name": "Strawberry",
+      "category": "Berberries",
+      "unit": "Crate",
+      "defaultUnit": "Crate",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "strawberry",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f2",
+      "name": "Grapes Black",
+      "category": "Grapes",
+      "unit": "KG",
+      "defaultUnit": "KG",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "grapes",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f3",
+      "name": "Maharaji Apple",
+      "category": "Apples",
+      "unit": "Peti",
+      "defaultUnit": "Peti",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "apple",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f_mango",
+      "name": "Mango",
+      "category": "Mangoes",
+      "unit": "Crate",
+      "defaultUnit": "Crate",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "mango",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f4",
+      "name": "Alphonso Mango",
+      "category": "Mangoes",
+      "unit": "Peti",
+      "defaultUnit": "Peti",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "mango",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f5",
+      "name": "Kinnow Mandarin",
+      "category": "Citrus",
+      "unit": "Crate",
+      "defaultUnit": "Crate",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "orange",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    }
+  ]
+}

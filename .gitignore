@@ -1,6 +1,11 @@
 node_modules/
-build/
+build/*
+!build/icon.ico
+!build/icon.png
+!build/installer.nsh
 dist/
+dist-electron/
+release/
 coverage/
 .DS_Store
 *.log

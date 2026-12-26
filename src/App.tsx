@@ -42,6 +42,9 @@ function AppContent() {
   const [dashboardVisitKey, setDashboardVisitKey] = useState<number>(0);
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
   const [sourceProceedsForBill, setSourceProceedsForBill] = useState<SaleProceeds | null>(null);
+  const [dbWriteError, setDbWriteError] = useState<string | null>(() =>
+    db.getLastDesktopWriteError()
+  );
 
   useEffect(() => {
     const cleanupScroll = initDisableNumberInputScroll();
@@ -49,10 +52,14 @@ function AppContent() {
     const unsubscribe = db.subscribe(() => {
       setCurrentUser(db.getActiveUser());
     });
+    const unsubscribeErrors = db.onWriteError((err) => {
+      setDbWriteError(err);
+    });
     return () => {
       cleanupScroll();
       cleanupModalLock();
       unsubscribe();
+      unsubscribeErrors();
     };
   }, []);
 
@@ -336,6 +343,21 @@ function AppContent() {
         onNavigate={handleNavigate}
         onLogout={handleLogout}
       />
+      {dbWriteError && (
+        <div
+          role="alert"
+          className="mx-auto mt-4 flex w-full max-w-7xl items-center justify-between gap-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200"
+        >
+          <span>Database save failed: {dbWriteError}</span>
+          <button
+            type="button"
+            onClick={() => db.clearDesktopWriteError()}
+            className="shrink-0 rounded-md border border-rose-300 px-2.5 py-1 text-[11px] font-bold hover:bg-rose-100 dark:border-rose-800 dark:hover:bg-rose-900/50 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {renderView()}
       </main>
