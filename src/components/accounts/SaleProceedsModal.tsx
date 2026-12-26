@@ -13,6 +13,7 @@ import { CustomerAutocomplete } from '../common/CustomerAutocomplete';
 import { VendorAutocomplete } from '../common/VendorAutocomplete';
 import { QuantityInput } from '../common/QuantityInput';
 import { calculateWholesaleItemAmount } from '../../utils/billingCalculations';
+import { isCrateUnit } from '../../utils/crateUtils';
 import { SaleProceedPrintModal } from '../print/SaleProceedPrintModal';
 import { X, Plus, Trash2, Calculator, Printer, FileText, CheckCircle2, AlertCircle, UserPlus, Phone, MapPin, CreditCard } from 'lucide-react';
 
@@ -20,6 +21,7 @@ interface SaleProceedsModalProps {
   isOpen: boolean;
   onClose: () => void;
   editItem?: SaleProceeds | null;
+  preselectedCustomerId?: string;
   onSaved: (item: SaleProceeds) => void;
   onSaveAndPrint?: (item: SaleProceeds) => void;
 }
@@ -37,10 +39,59 @@ export interface FormSaleProceedItem {
   amount: number | '';
 }
 
+type FormExpenseItem = Omit<ExpenseItem, 'amount'> & { amount: number | '' };
+
+const createDefaultSaleProceedsExpenses = (): FormExpenseItem[] => [
+  { id: 'exp-default-hamali', name: 'Hamali', amount: '' },
+  { id: 'exp-default-freight', name: 'Freight', amount: '' },
+  { id: 'exp-default-transport', name: 'Transport', amount: '' },
+  { id: 'exp-default-expenses', name: 'Expenses', amount: '' },
+  { id: 'exp-default-other', name: 'Other', amount: '' },
+];
+
+const mergeSaleProceedsExpensesForEdit = (saved?: ExpenseItem[]): FormExpenseItem[] => {
+  const defaults = createDefaultSaleProceedsExpenses();
+  const existingList = Array.isArray(saved) ? saved : [];
+  const consumed = new Set<number>();
+
+  const merged: FormExpenseItem[] = defaults.map((def): FormExpenseItem => {
+    const key = def.name.trim().toLowerCase();
+    const matchIdx = existingList.findIndex(
+      (e, i) => !consumed.has(i) && (e.name || '').trim().toLowerCase() === key
+    );
+    if (matchIdx === -1) return def;
+    consumed.add(matchIdx);
+    const e = existingList[matchIdx];
+    return {
+      id: e.id || def.id,
+      name: e.name || def.name,
+      amount:
+        e.amount !== undefined && e.amount !== null && (e.amount as any) !== ''
+          ? e.amount
+          : '',
+    };
+  });
+
+  existingList.forEach((e, idx) => {
+    if (consumed.has(idx)) return;
+    merged.push({
+      id: e.id || `exp-${Date.now()}-${idx}`,
+      name: e.name || 'Other',
+      amount:
+        e.amount !== undefined && e.amount !== null && (e.amount as any) !== ''
+          ? e.amount
+          : '',
+    });
+  });
+
+  return merged;
+};
+
 export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
   isOpen,
   onClose,
   editItem,
+  preselectedCustomerId,
   onSaved,
   onSaveAndPrint,
 }) => {
@@ -66,12 +117,8 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
   // Multi-item rows support
   const [items, setItems] = useState<FormSaleProceedItem[]>([]);
 
-  // Expenses: Freight, Hamali, Postage, etc.
-  const [expenses, setExpenses] = useState<ExpenseItem[]>([
-    { id: 'exp-1', name: 'Freight', amount: 100 },
-    { id: 'exp-2', name: 'Hamali', amount: 10 },
-    { id: 'exp-3', name: 'Postage', amount: 6 },
-  ]);
+  // Expenses: Hamali, Freight, Transport, Other blank by default
+  const [expenses, setExpenses] = useState<FormExpenseItem[]>(createDefaultSaleProceedsExpenses);
 
   const [isAddFruitOpen, setIsAddFruitOpen] = useState(false);
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
@@ -108,13 +155,14 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
       // Load items from editItem (preserve existing item rows or map fallback)
       if (editItem.items && editItem.items.length > 0) {
         const loadedItems: FormSaleProceedItem[] = editItem.items.map((it, idx) => {
-          const ctMatch = crateTypes.find(
-            (c) =>
-              c.id === it.crateTypeId ||
-              c.name.toLowerCase().includes(String(it.crateName || '').toLowerCase())
-          );
-          const q = it.quantity !== undefined ? it.quantity : 1;
-          const u = it.unit || 'Crate';
+          const trimmedCrateName = String(it.crateName || '').trim().toLowerCase();
+          const ctMatch = it.crateTypeId
+            ? crateTypes.find((c) => c.id === it.crateTypeId)
+            : trimmedCrateName
+            ? crateTypes.find((c) => c.name.toLowerCase().includes(trimmedCrateName))
+            : undefined;
+          const q = it.quantity !== undefined && it.quantity !== null && (it.quantity as any) !== '' ? it.quantity : '';
+          const u = it.unit || '';
           const itemWeight = it.weight !== undefined && it.weight !== null
             ? it.weight
             : (it.kg !== undefined && it.kg !== null
@@ -151,13 +199,14 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         });
         setItems(loadedItems);
       } else {
-        const ctMatch = crateTypes.find(
-          (c) =>
-            c.id === editItem.crateTypeId ||
-            c.name.toLowerCase().includes(String(editItem.crateName || '').toLowerCase())
-        );
-        const q = editItem.quantity !== undefined ? editItem.quantity : 1;
-        const u = editItem.unit || 'Crate';
+        const trimmedCrateName = String(editItem.crateName || '').trim().toLowerCase();
+        const ctMatch = editItem.crateTypeId
+          ? crateTypes.find((c) => c.id === editItem.crateTypeId)
+          : trimmedCrateName
+          ? crateTypes.find((c) => c.name.toLowerCase().includes(trimmedCrateName))
+          : undefined;
+        const q = editItem.quantity !== undefined && editItem.quantity !== null && (editItem.quantity as any) !== '' ? editItem.quantity : '';
+        const u = editItem.unit || '';
         const itemWeight = editItem.weight !== undefined && editItem.weight !== null
           ? editItem.weight
           : (editItem.kg !== undefined && editItem.kg !== null ? editItem.kg : 0);
@@ -189,29 +238,15 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         ]);
       }
 
-      // Load expenses from editItem or fallback to defaults
-      if (editItem.expenses && editItem.expenses.length > 0) {
-        setExpenses(
-          editItem.expenses.map((e, idx) => ({
-            id: e.id || `exp-${Date.now()}-${idx}`,
-            name: e.name || 'Expense',
-            amount: e.amount !== undefined ? e.amount : 0,
-          }))
-        );
-      } else {
-        setExpenses([
-          { id: 'exp-1', name: 'Freight', amount: 100 },
-          { id: 'exp-2', name: 'Hamali', amount: 10 },
-          { id: 'exp-3', name: 'Postage', amount: 6 },
-        ]);
-      }
+      // Load saved expenses merged with standard editable fields (Hamali, Freight, Transport, Expenses, Other)
+      setExpenses(mergeSaleProceedsExpensesForEdit(editItem.expenses));
     } else {
       // Default new entry
       setDate(getTodayIso());
       setChallanDate(getTodayIso());
       setBillNumber('');
       setVendorId('');
-      setCustomerId('');
+      setCustomerId(preselectedCustomerId || '');
       setNotes('');
       setGenerateCustomerBill(false);
       setErrorMessage(null);
@@ -222,8 +257,8 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
           id: `spi-${Date.now()}-1`,
           fruitId: '',
           fruitName: '',
-          quantity: 1,
-          unit: 'Crate',
+          quantity: '',
+          unit: '',
           weight: 0,
           crateTypeId: '',
           crateName: '',
@@ -232,15 +267,45 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         },
       ]);
 
-      setExpenses([
-        { id: 'exp-1', name: 'Freight', amount: 100 },
-        { id: 'exp-2', name: 'Hamali', amount: 10 },
-        { id: 'exp-3', name: 'Postage', amount: 6 },
-      ]);
+      setExpenses(createDefaultSaleProceedsExpenses());
     }
-  }, [editItem, isOpen]);
+  }, [editItem, isOpen, preselectedCustomerId]);
 
   if (!isOpen) return null;
+
+  const resolveCrateTypeIdFromName = (rawName?: string, explicitId?: string): string => {
+    const trimmed = (rawName || '').trim();
+    if (trimmed) {
+      const lower = trimmed.toLowerCase();
+      const compact = lower.replace(/\s+/g, '');
+      const exactMatch = crateTypes.find((c) => {
+        const cLower = c.name.toLowerCase();
+        const cStripped = cLower.replace(/\s*crate$/i, '').trim();
+        return (
+          cLower === lower ||
+          cStripped === lower ||
+          cLower.replace(/\s+/g, '') === compact ||
+          cStripped.replace(/\s+/g, '') === compact
+        );
+      });
+      if (exactMatch) return exactMatch.id;
+
+      const weightMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*(?:kg)?$/i);
+      if (weightMatch) {
+        const w = Number(weightMatch[1]);
+        const byWeight = crateTypes.find((c) => Number(c.defaultWeightKg) === w);
+        if (byWeight) return byWeight.id;
+      }
+
+      const partialMatch = crateTypes.find((c) => c.name.toLowerCase().includes(lower));
+      if (partialMatch) return partialMatch.id;
+    }
+    if (explicitId) {
+      const byId = crateTypes.find((c) => c.id === explicitId);
+      if (byId) return byId.id;
+    }
+    return '';
+  };
 
   const handleFruitSelect = (index: number, target: Fruit | string) => {
     const fruit = typeof target === 'string' ? fruits.find((f) => f.id === target) : target;
@@ -250,19 +315,15 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
     if (fruit) {
       current.fruitId = fruit.id;
       current.fruitName = fruit.name;
-      // 1. Auto-fill Unit
-      current.unit = fruit.unit || fruit.defaultUnit || 'Crate';
+      // 1. Auto-fill Unit from Fruit / Item Master (exact saved value or blank)
+      current.unit = fruit.unit !== undefined && fruit.unit !== null ? fruit.unit : (fruit.defaultUnit || '');
       // 2. Rate must be blank by default: user must manually enter it
       current.rate = '' as any;
       // 3. Crate Type: automatically fetched from Fruit / Item Master (exact value or blank)
       const fruitCrate = getFruitSavedCrateType(fruit);
       current.crateName = fruitCrate;
-      current.crateTypeId = fruitCrate ? (fruit.crateTypeId || 'ct_20') : '';
-      // 4. Qty defaults to 1 if empty or 0
-      if (!current.quantity || current.quantity === 0) {
-        current.quantity = 1;
-      }
-      // 5. Weight defaults to 0
+      current.crateTypeId = fruitCrate ? resolveCrateTypeIdFromName(fruitCrate, fruit.crateTypeId) : '';
+      // 4. Weight defaults to 0
       if (current.weight === '') {
         current.weight = 0;
       }
@@ -290,12 +351,12 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
       const fr = fruits.find((f) => f.id === val);
       if (fr) {
         current.fruitName = fr.name;
-        current.unit = fr.unit || fr.defaultUnit || 'Crate';
+        current.unit = fr.unit !== undefined && fr.unit !== null ? fr.unit : (fr.defaultUnit || '');
         // Rate must remain completely blank by default: user must manually enter it
         current.rate = '' as any;
         const fruitCrate = getFruitSavedCrateType(fr);
         current.crateName = fruitCrate;
-        current.crateTypeId = fruitCrate ? (fr.crateTypeId || 'ct_20') : '';
+        current.crateTypeId = fruitCrate ? resolveCrateTypeIdFromName(fruitCrate, fr.crateTypeId) : '';
       } else {
         current.crateName = '';
         current.crateTypeId = '';
@@ -308,7 +369,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         current.fruitId = fr.id;
         const fruitCrate = getFruitSavedCrateType(fr);
         current.crateName = fruitCrate;
-        current.crateTypeId = fruitCrate ? (fr.crateTypeId || 'ct_20') : '';
+        current.crateTypeId = fruitCrate ? resolveCrateTypeIdFromName(fruitCrate, fr.crateTypeId) : '';
         current.rate = '' as any;
       } else {
         current.fruitId = '';
@@ -326,9 +387,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
       current.weight = (w === '' || isNaN(w as number)) ? (val === '' ? '' : 0) as any : w;
     } else if (field === 'crateName') {
       current.crateName = val;
-      const ct = crateTypes.find((c) => c.name.toLowerCase().includes(String(val).toLowerCase()));
-      if (ct) current.crateTypeId = ct.id;
-      else current.crateTypeId = '';
+      current.crateTypeId = resolveCrateTypeIdFromName(String(val));
     } else if (field === 'crateTypeId') {
       current.crateTypeId = val;
       const ct = crateTypes.find((c) => c.id === val);
@@ -358,8 +417,8 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         id: `spi-${Date.now()}-${prev.length + 1}`,
         fruitId: '',
         fruitName: '',
-        quantity: 1,
-        unit: 'Crate',
+        quantity: '',
+        unit: '',
         weight: 0,
         crateTypeId: '',
         crateName: '',
@@ -391,18 +450,38 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
   const handleExpenseChange = (index: number, field: 'name' | 'amount', val: any) => {
     const updated = [...expenses];
     if (field === 'amount') {
-      updated[index].amount = Number(val) || 0;
+      const nextAmt = val === '' || val === null || val === undefined ? '' : Number(val);
+      updated[index] = {
+        ...updated[index],
+        amount: nextAmt === '' || isNaN(nextAmt) ? '' : nextAmt,
+      };
     } else {
-      updated[index].name = val;
+      updated[index] = { ...updated[index], name: val };
     }
     setExpenses(updated);
   };
 
   const handleAddExpense = () => {
-    setExpenses((prev) => [
-      ...prev,
-      { id: `exp-${Date.now()}-${prev.length + 1}`, name: 'Other', amount: 0 },
-    ]);
+    setExpenses((prev) => {
+      const nextRow: FormExpenseItem = {
+        id: `exp-${Date.now()}-${prev.length + 1}`,
+        name: '',
+        amount: '',
+      };
+      const otherIdx = prev.findIndex((e) => e.name.trim().toLowerCase() === 'other');
+      if (otherIdx >= 0) {
+        const updated = [...prev];
+        updated.splice(otherIdx, 0, nextRow);
+        return updated;
+      }
+      const transportIdx = prev.findIndex((e) => e.name.trim().toLowerCase() === 'transport');
+      if (transportIdx >= 0) {
+        const updated = [...prev];
+        updated.splice(transportIdx + 1, 0, nextRow);
+        return updated;
+      }
+      return [...prev, nextRow];
+    });
   };
 
   const handleRemoveExpense = (index: number) => {
@@ -414,10 +493,21 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
   };
 
   // Calculations
+  const preparedExpenses: ExpenseItem[] = expenses
+    .filter((e) => {
+      if (e.amount === '' || e.amount === null || e.amount === undefined) return false;
+      const num = Number(e.amount);
+      return !isNaN(num) && num > 0;
+    })
+    .map((e, idx) => ({
+      id: e.id || `exp-${Date.now()}-${idx}`,
+      name: (e.name || '').trim() || 'Other',
+      amount: Number(e.amount),
+    }));
   const totalProductAmount = items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
   const totalQuantity = items.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
   const totalWeight = items.reduce((sum, it) => sum + (Number(it.weight) || 0), 0);
-  const totalExpense = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const totalExpense = preparedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const netAmount = totalProductAmount - totalExpense;
   const difference = netAmount - totalProductAmount; // = -totalExpense
 
@@ -433,8 +523,8 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
       id: it.id || `spi-${idx}`,
       fruitId: it.fruitId,
       fruitName: it.fruitName,
-      quantity: Number(it.quantity) || 0,
-      unit: it.unit || 'Crate',
+      quantity: it.quantity === '' || it.quantity === undefined || it.quantity === null ? (undefined as any) : Number(it.quantity),
+      unit: it.unit || '',
       kg: Number(it.weight) || 0,
       weight: Number(it.weight) || 0,
       rate: Number(it.rate) || 0,
@@ -442,13 +532,13 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
       crateTypeId: it.crateTypeId,
       crateName: it.crateName,
     })),
-    quantity: totalQuantity,
-    unit: items[0]?.unit || 'Crate',
+    quantity: items.some((it) => it.quantity !== '' && it.quantity !== undefined && it.quantity !== null) ? totalQuantity : (undefined as any),
+    unit: items[0]?.unit || '',
     kg: totalWeight,
     weight: totalWeight,
     rate: items.length === 1 ? (Number(items[0]?.rate) || 0) : 0,
     amount: totalProductAmount,
-    expenses,
+    expenses: preparedExpenses,
     totalExpense,
     netAmount,
     difference,
@@ -498,20 +588,21 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
 
       const saleItems: SaleProceedsItem[] = validItems.map((it, idx) => {
         const itemWeight = it.weight === '' ? 0 : Number(it.weight) || 0;
-        const itemQty = it.quantity === '' ? 0 : Number(it.quantity) || 0;
+        const hasQty = it.quantity !== '' && it.quantity !== undefined && it.quantity !== null;
+        const itemQtyForCalc = hasQty ? (Number(it.quantity) || 0) : 0;
         const itemRate = it.rate === '' ? 0 : Number(it.rate) || 0;
-        const calculatedAmount = calculateWholesaleItemAmount(itemQty, it.unit, itemWeight, itemRate);
+        const calculatedAmount = calculateWholesaleItemAmount(itemQtyForCalc, it.unit, itemWeight, itemRate);
         const itemAmount = it.amount !== '' && it.amount !== undefined ? Number(it.amount) : calculatedAmount;
 
         return {
           id: it.id || `spi-${Date.now()}-${idx}`,
           fruitId: it.fruitId,
           fruitName: it.fruitName || 'Fruit',
-          quantity: itemQty,
-          unit: it.unit || 'Crate',
+          quantity: hasQty ? itemQtyForCalc : (undefined as any),
+          unit: it.unit || '',
           kg: itemWeight,
           weight: itemWeight,
-          crateTypeId: it.crateName ? (it.crateTypeId || 'ct_20') : undefined,
+          crateTypeId: it.crateName ? (resolveCrateTypeIdFromName(it.crateName, it.crateTypeId) || undefined) : undefined,
           crateName: it.crateName || undefined,
           rate: itemRate,
           amount: itemAmount,
@@ -522,8 +613,8 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         id: `spi-${Date.now()}`,
         fruitId: '',
         fruitName: 'Fruit',
-        quantity: 0,
-        unit: 'Crate',
+        quantity: undefined as any,
+        unit: '',
         kg: 0,
         weight: 0,
         rate: 0,
@@ -533,7 +624,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
       const calculatedTotalProductAmount = saleItems.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
       const calculatedTotalQty = saleItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
       const calculatedTotalWeight = saleItems.reduce((sum, it) => sum + (Number(it.weight) || 0), 0);
-      const calculatedTotalExpense = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const calculatedTotalExpense = preparedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
       const calculatedNetAmount = calculatedTotalProductAmount - calculatedTotalExpense;
       const calculatedDifference = calculatedNetAmount - calculatedTotalProductAmount;
 
@@ -577,7 +668,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
             amount: it.amount,
             crateSize: it.crateName,
           })),
-          expenses,
+          expenses: preparedExpenses,
           subtotal: calculatedTotalProductAmount,
           expenseTotal: calculatedTotalExpense,
           totalAmount: calculatedTotalProductAmount + calculatedTotalExpense,
@@ -592,6 +683,10 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         db.saveBill(linkedCustomerBill);
       }
 
+      const firstCrateItem =
+        saleItems.find((it) => isCrateUnit(it.unit) && (Number(it.quantity) || 0) > 0) ||
+        saleItems.find((it) => isCrateUnit(it.unit));
+
       const saleRecord: SaleProceeds = {
         id: saleRecordId,
         proceedsNo,
@@ -600,16 +695,16 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
         challanDate,
         billNumber: finalBillNumber,
         billId: finalBillId,
-        crateTypeId: primaryItem.unit === 'Crate' ? primaryItem.crateTypeId : undefined,
-        crateName: primaryItem.unit === 'Crate' ? primaryItem.crateName : undefined,
+        crateTypeId: firstCrateItem?.crateTypeId,
+        crateName: firstCrateItem?.crateName,
         items: saleItems,
-        quantity: calculatedTotalQty,
-        unit: primaryItem.unit || 'Crate',
+        quantity: saleItems.some((it) => it.quantity !== undefined && it.quantity !== null && (it.quantity as any) !== '') ? calculatedTotalQty : (undefined as any),
+        unit: primaryItem.unit || '',
         kg: calculatedTotalWeight,
         weight: calculatedTotalWeight,
         rate: saleItems.length === 1 ? primaryItem.rate : 0,
         amount: calculatedTotalProductAmount,
-        expenses,
+        expenses: preparedExpenses,
         totalExpense: calculatedTotalExpense,
         netAmount: calculatedNetAmount,
         difference: calculatedDifference,
@@ -649,10 +744,10 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 sm:p-4 backdrop-blur-xs">
-        <div className="w-full max-w-4xl rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[92vh] overflow-y-auto min-w-0 mx-2 sm:mx-auto">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 sm:p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+        <div className="w-full max-w-4xl flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[92vh] max-h-[92dvh] overflow-hidden min-w-0 mx-2 sm:mx-auto">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4 dark:border-slate-800">
+          <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4 dark:border-slate-800">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {editItem ? `Edit ${editItem.proceedsNo}` : 'New Sale Proceeds Entry'}
@@ -670,7 +765,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5 p-4 sm:p-6">
+          <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 sm:space-y-5 p-4 sm:p-6">
             {errorMessage && (
               <div className="flex items-center gap-2 rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-300">
                 <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
@@ -877,7 +972,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
                     <tr className="border-b border-slate-200 bg-slate-100/60 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
                       <th className="py-2.5 px-2 text-center w-8">No.</th>
                       <th className="py-2.5 px-2 min-w-[170px]">Item Name *</th>
-                      <th className="py-2.5 px-2 w-20 text-right">Qty *</th>
+                      <th className="py-2.5 px-2 w-20 text-right">Qty</th>
                       <th className="py-2.5 px-2 w-20 text-center">Unit</th>
                       <th className="py-2.5 px-2 w-20 text-right">Weight</th>
                       <th className="py-2.5 px-2 w-24 text-center">Crate Type</th>
@@ -903,10 +998,29 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
                               if (f) {
                                 handleFruitSelect(idx, f);
                               } else {
-                                handleItemChange(idx, 'fruitId', '');
-                                handleItemChange(idx, 'fruitName', name || '');
-                                handleItemChange(idx, 'crateName', '');
-                                handleItemChange(idx, 'crateTypeId', '');
+                                setItems((prev) => {
+                                  const updated = [...prev];
+                                  const current = { ...updated[idx] };
+                                  const nextName = name || '';
+                                  current.fruitName = nextName;
+                                  const fr = fruits.find(
+                                    (item) => item.name.toLowerCase() === nextName.toLowerCase()
+                                  );
+                                  if (fr) {
+                                    current.fruitId = fr.id;
+                                    const fruitCrate = getFruitSavedCrateType(fr);
+                                    current.crateName = fruitCrate;
+                                    current.crateTypeId = fruitCrate
+                                      ? resolveCrateTypeIdFromName(fruitCrate, fr.crateTypeId)
+                                      : '';
+                                  } else {
+                                    current.fruitId = '';
+                                    current.crateName = '';
+                                    current.crateTypeId = '';
+                                  }
+                                  updated[idx] = current;
+                                  return updated;
+                                });
                               }
                             }}
                             placeholder="Search fruit / item name..."
@@ -916,10 +1030,10 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
                         {/* 3. Qty */}
                         <td className="py-2 px-2 text-right">
                           <QuantityInput
-                            required
                             min={0}
                             step="any"
-                            value={it.quantity === 0 ? '' : it.quantity}
+                            placeholder="Qty"
+                            value={it.quantity === '' || it.quantity === null || it.quantity === undefined ? '' : it.quantity}
                             onChange={(val) => handleItemChange(idx, 'quantity', val)}
                             className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-right font-mono font-bold outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800"
                           />
@@ -1092,7 +1206,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
                     <input
                       type="text"
                       value={exp.name}
-                      placeholder="Expense Name (e.g. Freight, Hamali)"
+                      placeholder="Expense Name"
                       onChange={(e) => handleExpenseChange(idx, 'name', e.target.value)}
                       className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                     />
@@ -1101,8 +1215,8 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
                       <QuantityInput
                         min={0}
                         step="any"
-                        value={exp.amount === 0 ? '' : exp.amount}
-                        placeholder="0.00"
+                        value={exp.amount === '' || exp.amount === null || exp.amount === undefined ? '' : exp.amount}
+                        placeholder=""
                         onChange={(val) => handleExpenseChange(idx, 'amount', val)}
                         className="w-full rounded-lg border border-slate-300 pl-6 pr-3 py-1.5 text-right font-mono-numbers text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                       />
@@ -1176,7 +1290,7 @@ export const SaleProceedsModal: React.FC<SaleProceedsModalProps> = ({
             </div>
 
             {/* Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setIsPrintModalOpen(true)}

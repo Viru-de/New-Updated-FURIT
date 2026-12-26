@@ -1,4 +1,4 @@
-import { db } from './db';
+import { db, HISTORICAL_CRATE_TYPE_META } from './db';
 import {
   CrateLedgerEntry,
   CrateTypeBalance,
@@ -9,6 +9,7 @@ import {
 } from '../types';
 import { compareDates, formatDate, toIsoDate } from '../utils/formatters';
 import { customerHasType } from '../utils/customerTypeUtils';
+import { isCrateUnit } from '../utils/crateUtils';
 
 export interface DateFilterRange {
   startDate?: string; // YYYY-MM-DD
@@ -150,6 +151,16 @@ export function getSaleProceedsLedger(filter?: DateFilterRange): {
   if (filter?.startDate || filter?.endDate) {
     const startIso = filter.startDate ? toIsoDate(filter.startDate) : undefined;
     const endIso = filter.endDate ? toIsoDate(filter.endDate) : undefined;
+    if (startIso && endIso && startIso > endIso) {
+      return {
+        entries: [],
+        closingBalance: 0,
+        totalCredit: 0,
+        totalDebit: 0,
+        overallClosingBalance,
+        periodOpeningBalance: undefined,
+      };
+    }
     if (startIso) {
       let priorBal = 0;
       for (const e of entries) {
@@ -283,6 +294,26 @@ export function getCustomerLedger(
 
   const startIso = filter?.startDate ? toIsoDate(filter.startDate) : undefined;
   const endIso = filter?.endDate ? toIsoDate(filter.endDate) : undefined;
+
+  if (startIso && endIso && startIso > endIso) {
+    let overallBalance = masterInitialBalance;
+    for (const tx of rawTxList) {
+      if (tx.type === 'CREDIT_SALE') {
+        overallBalance += (tx.data as CreditSale).finalAmount;
+      } else if (tx.type === 'RECEIPT') {
+        overallBalance -= (tx.data as Receipt).amount;
+      }
+    }
+    return {
+      customer,
+      entries: [],
+      closingBalance: 0,
+      totalDebit: 0,
+      totalCredit: 0,
+      overallClosingBalance: overallBalance,
+      periodOpeningBalance: undefined,
+    };
+  }
 
   // Calculate opening balance immediately before start date
   let periodOpeningBalance = masterInitialBalance;
@@ -442,10 +473,15 @@ export function getCustomerCrateStatement(
   const creditSales = db.getCreditSales().filter((cs) => cs.customerId === customerId);
   const manualCrates = db.getCrateTransactions().filter((ct) => ct.customerId === customerId);
   const crateTypes = db.getCrateTypes();
+  const historicalCrateTypes = Object.values(HISTORICAL_CRATE_TYPE_META);
+  const allLookupCrateTypes = [
+    ...crateTypes,
+    ...historicalCrateTypes.filter((hc) => !crateTypes.some((c) => c.id === hc.id)),
+  ];
 
   // Find default crate weight
   const configuredCrateType = customer?.crateTypeId
-    ? crateTypes.find((ct) => ct.id === customer.crateTypeId)
+    ? allLookupCrateTypes.find((ct) => ct.id === customer.crateTypeId)
     : crateTypes[0];
   const defaultWeightKg = configuredCrateType ? configuredCrateType.defaultWeightKg : 20;
   const defaultCrateName = configuredCrateType ? configuredCrateType.name : 'Standard Crate';
@@ -466,14 +502,14 @@ export function getCustomerCrateStatement(
 
   const list: RawCrateItem[] = [];
 
-  // Helper to resolve crate type details
+  // Helper to resolve crate type details (including read-only historical metadata)
   const resolveCrateDetails = (typeId?: string, fallbackName?: string) => {
     if (typeId) {
-      const match = crateTypes.find((c) => c.id === typeId || c.name.toLowerCase() === typeId.toLowerCase());
+      const match = allLookupCrateTypes.find((c) => c.id === typeId || c.name.toLowerCase() === typeId.toLowerCase());
       if (match) return { id: match.id, name: match.name, weight: match.defaultWeightKg };
     }
     if (fallbackName) {
-      const match = crateTypes.find((c) => c.name.toLowerCase() === fallbackName.toLowerCase());
+      const match = allLookupCrateTypes.find((c) => c.name.toLowerCase() === fallbackName.toLowerCase());
       if (match) return { id: match.id, name: match.name, weight: match.defaultWeightKg };
     }
     return { id: defaultCrateId, name: fallbackName || defaultCrateName, weight: defaultWeightKg };
@@ -566,6 +602,97 @@ export function getCustomerCrateStatement(
     }
   }
 
+  // 1c. Sale proceeds with crate activity
+  const targetCustomerName = customer?.name ? customer.name.trim().toLowerCase() : '';
+  const saleProceedsForCrates = db.getSaleProceeds().filter((sp) => {
+    if (sp.customerId) return sp.customerId === customerId;
+    return Boolean(targetCustomerName && sp.customerName?.trim().toLowerCase() === targetCustomerName);
+  });
+
+  const resolveSaleProceedCrateDetails = (typeId?: string, rawCrateName?: string) => {
+    const trimmed = (rawCrateName || '').trim();
+    if (trimmed) {
+      const lower = trimmed.toLowerCase();
+      const compact = lower.replace(/\s+/g, '');
+      const exactMatch = crateTypes.find((c) => {
+        const cLower = c.name.toLowerCase();
+        const cStripped = cLower.replace(/\s*crate$/i, '').trim();
+        return (
+          cLower === lower ||
+          cStripped === lower ||
+          cLower.replace(/\s+/g, '') === compact ||
+          cStripped.replace(/\s+/g, '') === compact
+        );
+      });
+      if (exactMatch) {
+        return { id: exactMatch.id, name: exactMatch.name, weight: exactMatch.defaultWeightKg };
+      }
+      const weightMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*(?:kg)?$/i);
+      if (weightMatch) {
+        const w = Number(weightMatch[1]);
+        const byWeight = crateTypes.find((c) => Number(c.defaultWeightKg) === w);
+        if (byWeight) {
+          return { id: byWeight.id, name: byWeight.name, weight: byWeight.defaultWeightKg };
+        }
+      }
+    }
+    return resolveCrateDetails(typeId, rawCrateName);
+  };
+
+  for (const sp of saleProceedsForCrates) {
+    const crateTypeMap = new Map<string, { id: string; name: string; weight: number; outQuantity: number }>();
+    if (sp.items && sp.items.length > 0) {
+      const isSingleItem = sp.items.length === 1;
+      for (const it of sp.items) {
+        if (!isCrateUnit(it.unit)) continue;
+        const q = Number(it.quantity) || 0;
+        if (q <= 0) continue;
+        const det = resolveSaleProceedCrateDetails(
+          it.crateTypeId || (isSingleItem ? sp.crateTypeId : undefined),
+          it.crateName || (isSingleItem ? sp.crateName : undefined)
+        );
+        const existing = crateTypeMap.get(det.id);
+        if (existing) {
+          existing.outQuantity += q;
+        } else {
+          crateTypeMap.set(det.id, {
+            id: det.id,
+            name: det.name,
+            weight: det.weight || defaultWeightKg,
+            outQuantity: q,
+          });
+        }
+      }
+    } else if (isCrateUnit(sp.unit)) {
+      const q = Number(sp.quantity) || 0;
+      if (q > 0) {
+        const det = resolveSaleProceedCrateDetails(sp.crateTypeId, sp.crateName);
+        crateTypeMap.set(det.id, {
+          id: det.id,
+          name: det.name,
+          weight: det.weight || defaultWeightKg,
+          outQuantity: q,
+        });
+      }
+    }
+
+    const movements = Array.from(crateTypeMap.values());
+    movements.forEach((mv) => {
+      list.push({
+        id: `${sp.id}-${mv.id}`,
+        date: sp.date,
+        particulars: `${sp.proceedsNo} (${mv.name})`,
+        referenceNo: sp.proceedsNo,
+        crateTypeId: mv.id,
+        crateName: mv.name,
+        inQuantity: 0,
+        outQuantity: mv.outQuantity,
+        weightKg: mv.weight || defaultWeightKg,
+        createdAt: sp.createdAt,
+      });
+    });
+  }
+
   // 2. Manual crate transactions
   for (const mt of manualCrates) {
     const det = resolveCrateDetails(mt.crateTypeId, mt.crateName);
@@ -613,7 +740,10 @@ export function getCustomerCrateStatement(
   // Running balance map per crate type
   const typeRunningBalances = new Map<string, number>();
   const openingTypeId = customer?.crateTypeId || defaultCrateId;
-  const openingTypeName = (customer?.crateTypeId ? crateTypes.find((c) => c.id === customer.crateTypeId)?.name : undefined) || defaultCrateName;
+  const openingTypeName =
+    (customer?.crateTypeId
+      ? allLookupCrateTypes.find((c) => c.id === customer.crateTypeId)?.name
+      : undefined) || defaultCrateName;
 
   if (startIso) {
     entries.push({
@@ -678,7 +808,7 @@ export function getCustomerCrateStatement(
 
   const typeBalances: CrateTypeBalance[] = [];
   for (const tid of allKnownTypeIds) {
-    const matchedType = crateTypes.find((c) => c.id === tid);
+    const matchedType = allLookupCrateTypes.find((c) => c.id === tid);
     const cName = matchedType ? matchedType.name : (entries.find((e) => e.crateTypeId === tid)?.crateName || 'Crate');
     const cWeight = matchedType ? matchedType.defaultWeightKg : defaultWeightKg;
 
@@ -735,7 +865,9 @@ export function getCustomerCrateBalanceByType(
       balance: found.balance,
     };
   }
-  const ct = db.getCrateTypes().find((c) => c.id === crateTypeId);
+  const ct =
+    db.getCrateTypes().find((c) => c.id === crateTypeId) ||
+    HISTORICAL_CRATE_TYPE_META[crateTypeId];
   return {
     crateTypeId,
     crateName: ct ? ct.name : 'Crate',

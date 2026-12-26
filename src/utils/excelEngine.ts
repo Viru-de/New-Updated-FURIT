@@ -485,7 +485,7 @@ export function exportCustomerLedger(customerId?: string, fileNameSuffix = '') {
     ]);
 
     const wsData = [
-      [`HARI KRIPA FRUIT ERP — CUSTOMER STATEMENT: ${targetCustomer.name.toUpperCase()}`],
+      [`HARI KRIPA FRUIT ERP — CUSTOMER STATEMENT: ${targetCustomer.name}`],
       [`Mobile: ${targetCustomer.mobile || 'N/A'} | City: ${targetCustomer.city || 'N/A'} | Export Date: ${formatDate(dateStr)}`],
       [`Opening Balance: ₹${targetCustomer.openingBalance} | Total Debit: ₹${ledger.totalDebit} | Total Credit: ₹${ledger.totalCredit} | Closing Balance: ₹${ledger.closingBalance}`],
       [],
@@ -571,7 +571,7 @@ export function exportSaleProceedsLedger(vendorId?: string, fileNameSuffix = '')
     ]);
 
     const wsData = [
-      [`HARI KRIPA FRUIT ERP — VENDOR CONSIGNMENT STATEMENT: ${targetVendor.name.toUpperCase()}`],
+      [`HARI KRIPA FRUIT ERP — VENDOR CONSIGNMENT STATEMENT: ${targetVendor.name}`],
       [`Mobile: ${targetVendor.contact || 'N/A'} | Mandi: ${targetVendor.city || 'N/A'} | Export Date: ${formatDate(dateStr)}`],
       [`Opening Balance: ₹${targetVendor.openingBalance} | Closing Payable: ₹${ledger.closingBalance}`],
       [],
@@ -647,7 +647,7 @@ export function exportSaleProceedsCustomerLedger(customerId: string) {
   ]);
 
   const wsData = [
-    [`HARI KRIPA FRUIT ERP — SALE PROCEEDS LEDGER: ${cust ? cust.name.toUpperCase() : 'CUSTOMER'}`],
+    [`HARI KRIPA FRUIT ERP — SALE PROCEEDS LEDGER: ${cust ? cust.name : 'Customer'}`],
     [`Mobile: ${cust?.mobile || 'N/A'} | City: ${cust?.city || 'N/A'} | Export Date: ${formatDate(dateStr)}`],
     [`Total Credit: ₹${ledger.totalCredit} | Total Debit: ₹${ledger.totalDebit} | Closing Balance: ₹${ledger.closingBalance}`],
     [],
@@ -691,7 +691,7 @@ export function exportCrateStatement(customerId?: string, fileNameSuffix = '') {
     ]);
 
     const wsData = [
-      [`HARI KRIPA FRUIT ERP — CRATE STATEMENT: ${targetCust.name.toUpperCase()}`],
+      [`HARI KRIPA FRUIT ERP — CRATE STATEMENT: ${targetCust.name}`],
       [`Export Date: ${formatDate(dateStr)} | Total Balance Crates Due: ${statement.closingCrates} (${statement.closingTotalKg} KG)`],
       [],
       headers,
@@ -874,7 +874,7 @@ export function exportBillHistory(records?: Bill[], fileNameSuffix = '') {
 // 13. Units & Crates Configuration
 export function exportUnitsAndCrates() {
   const units = db.getUnits();
-  const crates = db.getCrateTypes();
+  const crates = db.getSettingsCrateTypes();
   const dateStr = getTodayIso();
   const fileName = `Hari_Kripa_Units_And_Crates_${dateStr}.xlsx`;
 
@@ -1021,8 +1021,8 @@ export async function exportAllErpDataZip(onProgress?: (msg: string) => void) {
       fruits.map((f) => [
         sanitizeCellValue(f.id),
         sanitizeCellValue(f.name),
-        sanitizeCellValue(f.unit || f.defaultUnit || 'Crate'),
-        typeof f.defaultRate === 'number' ? f.defaultRate : 1,
+        sanitizeCellValue(f.unit !== undefined && f.unit !== null ? f.unit : (f.defaultUnit || '')),
+        typeof f.defaultRate === 'number' && !isNaN(f.defaultRate) ? f.defaultRate : '',
         f.crateWeightKg || 20,
         f.active ? 'Active' : 'Inactive',
       ])
@@ -1228,7 +1228,7 @@ export async function exportAllErpDataZip(onProgress?: (msg: string) => void) {
 
   onProgress?.('Generating Master Configurations workbook...');
   const units = db.getUnits();
-  const crates = db.getCrateTypes();
+  const crates = db.getSettingsCrateTypes();
   const profiles = db.getCompanyProfiles();
   const configWb = XLSX.utils.book_new();
 

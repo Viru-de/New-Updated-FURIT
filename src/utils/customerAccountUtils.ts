@@ -42,3 +42,33 @@ export function findDuplicateAccountNo1Customer(
       getAccountNo1CanonicalKey(c.accountNo1) === targetKey
   );
 }
+
+/**
+ * Scores a customer against a search query strictly using ONLY:
+ * 1. Customer Name (case-insensitive, full & partial)
+ * 2. Account No. (accountNo1, case-insensitive, full & partial)
+ *
+ * Returns null if neither field matches. Customers without an Account No.
+ * remain fully searchable by Customer Name.
+ */
+export function getCustomerNameAndAccountSearchScore(
+  customer: Customer,
+  rawQuery: string
+): number | null {
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) return 0;
+
+  const nameLower = (customer.name || '').toLowerCase();
+  const accountNo = normalizeAccountNo1(customer.accountNo1)?.toLowerCase() || '';
+
+  if (nameLower === query) return 0;
+  if (accountNo && accountNo === query) return 1;
+  if (nameLower.startsWith(query)) return 2;
+  if (nameLower.split(/\s+/).some((w) => w.startsWith(query))) return 3;
+  if (nameLower.includes(query)) return 4;
+  if (accountNo && accountNo.startsWith(query)) return 5;
+  if (accountNo && accountNo.includes(query)) return 6;
+
+  return null;
+}
+

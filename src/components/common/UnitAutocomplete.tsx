@@ -233,6 +233,7 @@ export const UnitAutocomplete: React.FC<UnitAutocompleteProps> = ({
         createPortal(
           <div
             ref={dropdownRef}
+            data-modal-scroll-allow="true"
             style={{
               position: 'fixed',
               top: `${coords.top}px`,
@@ -240,7 +241,7 @@ export const UnitAutocomplete: React.FC<UnitAutocompleteProps> = ({
               width: `${coords.width}px`,
               zIndex: 99999,
             }}
-            className="max-h-56 overflow-y-auto p-1 text-xs shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg"
+            className="max-h-56 overflow-y-auto overscroll-contain p-1 text-xs shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg"
           >
             {matchingUnits.length === 0 ? (
               <div className="p-2 text-center text-slate-400">

@@ -1,0 +1,654 @@
+{
+  "version": "1.0",
+  "backupType": "pre-cleanup-seed-backup",
+  "exportedAt": "2026-12-26T11:38:16.867Z",
+  "note": "Restorable snapshot of default seed data from src/services/db.ts before fresh-use transaction cleanup. Live browser localStorage data is separate and must be backed up via Settings -> Backup & Recovery -> Download Backup in the browser.",
+  "units": [
+    {
+      "id": "u1",
+      "name": "Crate",
+      "symbol": "Crate",
+      "isDefault": true
+    },
+    {
+      "id": "u2",
+      "name": "Kilogram",
+      "symbol": "Kg",
+      "isDefault": false
+    },
+    {
+      "id": "u_piece",
+      "name": "Piece",
+      "symbol": "Piece",
+      "isDefault": false
+    },
+    {
+      "id": "u_bag",
+      "name": "Bag",
+      "symbol": "Bag",
+      "isDefault": false
+    },
+    {
+      "id": "u3",
+      "name": "Peti",
+      "symbol": "Peti",
+      "isDefault": false
+    },
+    {
+      "id": "u4",
+      "name": "Box",
+      "symbol": "Box",
+      "isDefault": false
+    },
+    {
+      "id": "u5",
+      "name": "Nag",
+      "symbol": "Nag",
+      "isDefault": false
+    },
+    {
+      "id": "u6",
+      "name": "Dozen",
+      "symbol": "Dzn",
+      "isDefault": false
+    }
+  ],
+  "crateTypes": [
+    {
+      "id": "ct2",
+      "name": "10 KG Crate",
+      "defaultWeightKg": 10,
+      "description": "Telescopic carton"
+    },
+    {
+      "id": "ct1",
+      "name": "20 KG Crate",
+      "defaultWeightKg": 20,
+      "description": "Standard plastic fruit crate"
+    },
+    {
+      "id": "ct_10",
+      "name": "10kg Crate",
+      "defaultWeightKg": 10,
+      "description": "10kg Crate"
+    },
+    {
+      "id": "ct_20",
+      "name": "20kg Crate",
+      "defaultWeightKg": 20,
+      "description": "20kg Crate"
+    }
+  ],
+  "companyProfiles": [
+    {
+      "id": "cp1",
+      "name": "HARIKRIPA FRUIT COMPANY",
+      "tradeName": "HARIKRIPA FRUIT COMPANY",
+      "shortCode": "HFC",
+      "shortName": "HFC",
+      "hindiName": "हरिकृपा फ्रूट कंपनी",
+      "address": "Shop-A/6 Wholesale Fruit Market, Camp 2, Power House",
+      "city": "Bhilai (C.G.)",
+      "state": "",
+      "pincode": "",
+      "mobile": "7566996333",
+      "primaryContactName": "Vishal",
+      "alternate1ContactName": "Ranjeet",
+      "alternate1Mobile": "9329599950",
+      "alternateMobile": "9329599950",
+      "alternate2ContactName": "Dhirumal",
+      "alternate2Mobile": "9300910015",
+      "email": "accounts@harikripafruits.com",
+      "aadhaarNo": "2345 6789 0123",
+      "gstin": "27AABCH1234F1Z5",
+      "pan": "AABCH1234F",
+      "bankName": "HDFC Bank",
+      "accountNumber": "50200012345678",
+      "ifsc": "HDFC0000123",
+      "branch": "APMC Vashi Branch",
+      "termsAndConditions": "1. Goods once sold will not be taken back.\n2. Crate return due within 15 days.\n3. Subject to local mandi jurisdiction.",
+      "footerText": "Thank you for your business with HARIKRIPA FRUIT COMPANY!",
+      "signatureTitle": "FOR, HARIKRIPA FRUIT COMPANY",
+      "softwareDevelopedBy": "Klyia Technology",
+      "logo": "/assets/hfc_circle_logo.png",
+      "isDefault": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "cp_jd",
+      "name": "JAIRAM DHIRUMAL",
+      "tradeName": "Jairam Dhirumal Fruit Commission Agent",
+      "shortCode": "JD",
+      "shortName": "JD",
+      "hindiName": "जय राम घीशूमल",
+      "address": "A-6, Vijay Complex, Camp-2",
+      "city": "Bhilai",
+      "state": "Durg (CG)",
+      "pincode": "490001",
+      "mobile": "1234",
+      "gstin": "22AAAAA0000A1Z5",
+      "termsAndConditions": "* E & O.E.",
+      "footerText": "Fresh Mandi Fruits",
+      "signatureTitle": "FOR, JAIRAM DHIRUMAL",
+      "softwareDevelopedBy": "Klyia Technology",
+      "isDefault": false,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    }
+  ],
+  "fruits": [
+    {
+      "id": "f_grapes_green_20kg",
+      "name": "Grapes Green 20kg",
+      "category": "Grapes",
+      "unit": "Crate",
+      "defaultUnit": "Crate",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "grapes",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f_apple",
+      "name": "Apple",
+      "category": "Apples",
+      "unit": "Peti",
+      "defaultUnit": "Peti",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "apple",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f1",
+      "name": "Strawberry",
+      "category": "Berberries",
+      "unit": "Crate",
+      "defaultUnit": "Crate",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "strawberry",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f2",
+      "name": "Grapes Black",
+      "category": "Grapes",
+      "unit": "KG",
+      "defaultUnit": "KG",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "grapes",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f3",
+      "name": "Maharaji Apple",
+      "category": "Apples",
+      "unit": "Peti",
+      "defaultUnit": "Peti",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "apple",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f_mango",
+      "name": "Mango",
+      "category": "Mangoes",
+      "unit": "Crate",
+      "defaultUnit": "Crate",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "mango",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f4",
+      "name": "Alphonso Mango",
+      "category": "Mangoes",
+      "unit": "Peti",
+      "defaultUnit": "Peti",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "mango",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "f5",
+      "name": "Kinnow Mandarin",
+      "category": "Citrus",
+      "unit": "Crate",
+      "defaultUnit": "Crate",
+      "crateType": "",
+      "crateName": "",
+      "crateWeightKg": 0,
+      "fruitIcon": "orange",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    }
+  ],
+  "customers": [
+    {
+      "id": "c1",
+      "name": "ABC Customer",
+      "customerTypes": [
+        "credit_sale",
+        "sale_proceeds"
+      ],
+      "mobile": "9876543210",
+      "altMobile": "9876500000",
+      "address": "Shop 8, Vegetable & Fruit Market",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "gstin": "27AABCU1234F1Z1",
+      "openingBalance": 0,
+      "openingBalanceType": "debit",
+      "openingCrateBalance": 0,
+      "crateTypeId": "ct1",
+      "notes": "Regular mandi wholesale buyer",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "c2",
+      "name": "Shree Ganesh Fruit Mart",
+      "customerTypes": [
+        "cash_sale",
+        "credit_sale",
+        "sale_proceeds"
+      ],
+      "mobile": "9819001122",
+      "address": "Station Road, Dadar",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "openingBalance": 15000,
+      "openingBalanceType": "debit",
+      "openingCrateBalance": 12,
+      "crateTypeId": "ct1",
+      "notes": "Weekly settling customer",
+      "active": true,
+      "createdAt": "2026-10-02T00:00:00.000Z"
+    },
+    {
+      "id": "c3",
+      "name": "Royal Fruit Palace",
+      "customerTypes": [
+        "credit_sale"
+      ],
+      "mobile": "9822334455",
+      "address": "Kalyan APMC Yard",
+      "city": "Thane",
+      "state": "Maharashtra",
+      "openingBalance": 8500,
+      "openingBalanceType": "debit",
+      "openingCrateBalance": 5,
+      "crateTypeId": "ct1",
+      "active": true,
+      "createdAt": "2026-10-03T00:00:00.000Z"
+    }
+  ],
+  "vendors": [
+    {
+      "id": "v1",
+      "name": "Mahabaleshwar Strawberry Growers Co-Op",
+      "contact": "9423011223",
+      "address": "Panchgani Road",
+      "city": "Mahabaleshwar",
+      "state": "Maharashtra",
+      "openingBalance": 25000,
+      "openingBalanceType": "credit",
+      "notes": "Primary strawberry supplier",
+      "active": true,
+      "createdAt": "2026-10-01T00:00:00.000Z"
+    },
+    {
+      "id": "v2",
+      "name": "Kashmir Valley Apple Syndicate",
+      "contact": "9419012345",
+      "address": "Fruit Mandi Sopore",
+      "city": "Sopore",
+      "state": "Jammu & Kashmir",
+      "openingBalance": 120000,
+      "openingBalanceType": "credit",
+      "notes": "Direct grower shipments",
+      "active": true,
+      "createdAt": "2026-10-02T00:00:00.000Z"
+    }
+  ],
+  "saleProceedsOB": {
+    "id": "sp-ob-1",
+    "amount": 42016,
+    "type": "credit",
+    "date": "2026-10-08",
+    "particulars": "Opening Balance"
+  },
+  "saleProceeds": [
+    {
+      "id": "sp1",
+      "proceedsNo": "Sale Proceeds No. 001",
+      "sequenceNumber": 1,
+      "date": "2026-10-08",
+      "challanDate": "2026-10-08",
+      "billNumber": "CH-4091",
+      "items": [
+        {
+          "id": "spi1",
+          "fruitId": "f1",
+          "fruitName": "Strawberry",
+          "quantity": 14,
+          "unit": "Crate",
+          "rate": 414,
+          "amount": 4186
+        }
+      ],
+      "quantity": 14,
+      "unit": "Crate",
+      "rate": 414,
+      "amount": 4186,
+      "expenses": [
+        {
+          "id": "spe1",
+          "name": "Freight",
+          "amount": 100
+        },
+        {
+          "id": "spe2",
+          "name": "Hamali",
+          "amount": 10
+        },
+        {
+          "id": "spe3",
+          "name": "Postage",
+          "amount": 6
+        }
+      ],
+      "totalExpense": 116,
+      "netAmount": 4070,
+      "difference": -116,
+      "vendorId": "v1",
+      "vendorName": "Mahabaleshwar Strawberry Growers Co-Op",
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "notes": "Premium batch from hill harvest",
+      "createdAt": "2026-10-08T08:00:00.000Z"
+    },
+    {
+      "id": "sp2",
+      "proceedsNo": "Sale Proceeds No. 002",
+      "sequenceNumber": 2,
+      "date": "2026-10-10",
+      "challanDate": "2026-10-10",
+      "billNumber": "CH-4098",
+      "items": [
+        {
+          "id": "spi2",
+          "fruitId": "f_grapes_green_20kg",
+          "fruitName": "Grapes Green 20kg",
+          "quantity": 20,
+          "unit": "Crate",
+          "rate": 650,
+          "amount": 13000
+        }
+      ],
+      "quantity": 20,
+      "unit": "Crate",
+      "rate": 650,
+      "amount": 13000,
+      "expenses": [
+        {
+          "id": "spe4",
+          "name": "Freight",
+          "amount": 250
+        },
+        {
+          "id": "spe5",
+          "name": "Hamali",
+          "amount": 40
+        }
+      ],
+      "totalExpense": 290,
+      "netAmount": 12710,
+      "difference": -290,
+      "vendorId": "v2",
+      "vendorName": "Kashmir Valley Apple Syndicate",
+      "customerId": "c2",
+      "customerName": "Shree Ganesh Fruit Mart",
+      "notes": "Consignment sale proceeds settlement",
+      "createdAt": "2026-10-10T09:30:00.000Z"
+    }
+  ],
+  "creditSales": [
+    {
+      "id": "cs1",
+      "creditSaleNo": "Credit Sale No. 001",
+      "sequenceNumber": 1,
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "date": "2026-10-08",
+      "items": [
+        {
+          "id": "csi1",
+          "fruitId": "f2",
+          "fruitName": "Grapes Black",
+          "quantity": 10,
+          "unit": "KG",
+          "rate": 50,
+          "amount": 500
+        },
+        {
+          "id": "csi2",
+          "fruitId": "f3",
+          "fruitName": "Maharaji Apple",
+          "quantity": 1,
+          "unit": "Peti",
+          "rate": 500,
+          "amount": 500
+        }
+      ],
+      "crateTypeId": "ct1",
+      "crateName": "20 KG Standard Crate",
+      "crateIn": 1,
+      "crateOut": 1,
+      "crateWeightKg": 20,
+      "expenses": [
+        {
+          "id": "cse1",
+          "name": "Freight",
+          "amount": 100
+        },
+        {
+          "id": "cse2",
+          "name": "Hamali",
+          "amount": 100
+        },
+        {
+          "id": "cse3",
+          "name": "Other",
+          "amount": 50
+        }
+      ],
+      "productTotal": 1000,
+      "expenseTotal": 250,
+      "totalDebit": 1250,
+      "finalAmount": 1250,
+      "notes": "Morning wholesale auction lot",
+      "createdAt": "2026-10-08T09:00:00.000Z",
+      "saleType": "wholesale",
+      "isGroupSale": false
+    },
+    {
+      "id": "cs2",
+      "creditSaleNo": "Credit Sale No. 002",
+      "sequenceNumber": 2,
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "date": "2026-10-08",
+      "items": [
+        {
+          "id": "csi3",
+          "fruitId": "f1",
+          "fruitName": "Strawberry",
+          "quantity": 2,
+          "unit": "Crate",
+          "rate": 450,
+          "amount": 900
+        }
+      ],
+      "crateTypeId": "ct1",
+      "crateName": "20 KG Standard Crate",
+      "crateIn": 1,
+      "crateOut": 1,
+      "crateWeightKg": 20,
+      "expenses": [
+        {
+          "id": "cse4",
+          "name": "Hamali",
+          "amount": 20
+        }
+      ],
+      "productTotal": 900,
+      "expenseTotal": 20,
+      "totalDebit": 920,
+      "finalAmount": 920,
+      "notes": "2nd dispatch",
+      "createdAt": "2026-10-08T10:00:00.000Z",
+      "saleType": "wholesale",
+      "isGroupSale": false
+    },
+    {
+      "id": "cs3",
+      "creditSaleNo": "Credit Sale No. 003",
+      "sequenceNumber": 3,
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "date": "2026-10-09",
+      "items": [
+        {
+          "id": "csi4",
+          "fruitId": "f1",
+          "fruitName": "Strawberry",
+          "quantity": 5,
+          "unit": "Crate",
+          "rate": 430,
+          "amount": 2150
+        }
+      ],
+      "crateTypeId": "ct1",
+      "crateName": "20 KG Standard Crate",
+      "crateIn": 0,
+      "crateOut": 5,
+      "crateWeightKg": 20,
+      "expenses": [
+        {
+          "id": "cse5",
+          "name": "Freight",
+          "amount": 50
+        }
+      ],
+      "productTotal": 2150,
+      "expenseTotal": 50,
+      "totalDebit": 2200,
+      "finalAmount": 2200,
+      "notes": "5 Crates issued to ABC Customer (out: 5)",
+      "createdAt": "2026-10-09T08:30:00.000Z",
+      "saleType": "wholesale",
+      "isGroupSale": false
+    }
+  ],
+  "cashSales": [
+    {
+      "id": "cash-s1",
+      "cashSaleNo": "Cash Sale No. 001",
+      "sequenceNumber": 1,
+      "customerId": "c2",
+      "customerName": "Shree Ganesh Fruit Mart",
+      "date": "2026-10-09",
+      "items": [
+        {
+          "id": "csi-cash-1",
+          "fruitId": "f1",
+          "fruitName": "Strawberry",
+          "quantity": 10,
+          "unit": "Crate",
+          "crateSize": 10,
+          "rate": 420,
+          "amount": 4200
+        },
+        {
+          "id": "csi-cash-2",
+          "fruitId": "f2",
+          "fruitName": "Grapes Black",
+          "quantity": 20,
+          "unit": "Crate",
+          "crateSize": 20,
+          "rate": 55,
+          "amount": 1100
+        }
+      ],
+      "crateTypeId": "ct1",
+      "crateName": "20 KG Standard Crate",
+      "crateIn": 0,
+      "crateOut": 30,
+      "crateWeightKg": 20,
+      "expenses": [
+        {
+          "id": "cse-cash-1",
+          "name": "Hamali",
+          "amount": 50
+        }
+      ],
+      "productTotal": 5300,
+      "expenseTotal": 50,
+      "totalAmount": 5350,
+      "finalAmount": 5350,
+      "paymentMode": "Cash",
+      "paymentStatus": "Paid",
+      "receivedAmount": 5350,
+      "notes": "Direct cash auction delivery",
+      "createdAt": "2026-10-09T09:15:00.000Z"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "r1",
+      "receiptNo": "Receipt No. 001",
+      "sequenceNumber": 1,
+      "customerId": "c1",
+      "customerName": "ABC Customer",
+      "date": "2026-10-08",
+      "paymentMode": "Cash",
+      "amount": 10000,
+      "notes": "",
+      "createdAt": "2026-10-08T11:00:00.000Z"
+    }
+  ],
+  "crateTransactions": [],
+  "bills": [],
+  "trash": [],
+  "settings": {
+    "businessName": "HariKripa Fruit Company",
+    "businessNameHindi": "श्री हरि कृपा फ्रूट ईआरपी",
+    "mainAccountName": "HariKripa Fruit Company",
+    "financialYear": "2026-2027",
+    "currencySymbol": "₹",
+    "defaultCrateWeightKg": 20,
+    "allowManualAmounts": true,
+    "defaultPaymentMode": "Cash",
+    "enableTermsOnAllBills": false,
+    "globalTermsAndConditions": "1. Goods once sold will not be taken back.\n2. Crate return due within 15 days.\n3. Subject to local mandi jurisdiction."
+  }
+}

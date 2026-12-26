@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Receipt } from '../../types';
 import { db } from '../../services/db';
-import { formatCurrency, formatDate, getTodayIso, toIsoDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, getTodayIso, isDateInRange } from '../../utils/formatters';
 import { ReceiptModal } from './ReceiptModal';
 import { ReceiptPrintModal } from '../print/ReceiptPrintModal';
 import { ExcelActionBar } from '../common/ExcelActionBar';
-import { DatePickerInput } from '../common/DatePickerInput';
+import { DateRangeFilterControls } from '../common/DateRangeFilterControls';
 import { exportReceipts } from '../../utils/excelEngine';
 import {
   Plus,
@@ -19,6 +19,8 @@ import {
   Printer,
 } from 'lucide-react';
 import { AdminPasswordModal } from '../common/AdminPasswordModal';
+import { CustomerAutocomplete } from '../common/CustomerAutocomplete';
+import { SearchCustomerModal } from '../modals/SearchCustomerModal';
 import { sortTransactionsNewestFirst } from '../../utils/transactionSort';
 
 interface ReceiptListViewProps {
@@ -31,8 +33,10 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
   const [receipts, setReceipts] = useState<Receipt[]>(db.getReceipts());
   const sortedReceipts = React.useMemo(() => sortTransactionsNewestFirst(receipts), [receipts]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [dateFilterMode, setDateFilterMode] = useState<'all' | 'today' | 'date'>('all');
-  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [isSearchCustomerOpen, setIsSearchCustomerOpen] = useState(false);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Receipt | null>(null);
@@ -75,27 +79,16 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
     }
   };
 
-  const todayIso = getTodayIso();
-  const activeTargetDateIso =
-    dateFilterMode === 'today'
-      ? todayIso
-      : dateFilterMode === 'date' && selectedDate
-      ? toIsoDate(selectedDate.split('T')[0].trim())
-      : '';
-
   const filteredReceipts = React.useMemo(() => {
-    const dateFiltered = activeTargetDateIso
-      ? sortedReceipts.filter((r) => {
-          if (!r.date) return false;
-          const txIso = toIsoDate(String(r.date).trim().split('T')[0]);
-          return txIso === activeTargetDateIso;
-        })
-      : sortedReceipts;
+    const baseFiltered = sortedReceipts.filter((r) => {
+      if (selectedCustomerId && r.customerId !== selectedCustomerId) return false;
+      return isDateInRange(r.date, dateFrom, dateTo);
+    });
 
-    if (!searchTerm.trim()) return dateFiltered;
+    if (!searchTerm.trim()) return baseFiltered;
     const q = searchTerm.trim().toLowerCase();
 
-    const matches = dateFiltered.filter((r) => {
+    const matches = baseFiltered.filter((r) => {
       return (
         r.receiptNo.toLowerCase().includes(q) ||
         r.customerName.toLowerCase().includes(q) ||
@@ -130,7 +123,7 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
 
       return 0;
     });
-  }, [sortedReceipts, searchTerm, activeTargetDateIso]);
+  }, [sortedReceipts, selectedCustomerId, searchTerm, dateFrom, dateTo]);
 
   const totalFilteredAmount = React.useMemo(
     () => filteredReceipts.reduce((sum, r) => sum + (r.amount || 0), 0),
@@ -143,7 +136,7 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Receipts / Cash A/C
+            Receipts
           </h2>
         </div>
 
@@ -172,7 +165,47 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
 
       {/* Search & Date Filter Bar */}
       <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 no-print">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+        <div className="flex flex-wrap items-end gap-3 mb-3">
+          <div className="w-full sm:w-72">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Select Customer
+            </label>
+            <CustomerAutocomplete
+              valueCustomerId={selectedCustomerId}
+              onChange={(c) => {
+                setSelectedCustomerId(c ? c.id : '');
+              }}
+              customerType="credit_sale"
+              searchMode="name_and_account"
+              placeholder="Search by Customer Name or Account No..."
+            />
+          </div>
+
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => setIsSearchCustomerOpen(true)}
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-lg bg-emerald-600 px-4 sm:px-5 py-2 text-xs sm:text-[13px] font-bold text-white shadow-xs hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer transition-all whitespace-nowrap shrink-0"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span>Search Customer</span>
+            </button>
+          </div>
+
+          {selectedCustomerId && (
+            <button
+              type="button"
+              onClick={() => setSelectedCustomerId('')}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 cursor-pointer shadow-2xs transition-colors whitespace-nowrap shrink-0"
+              title="Clear selected customer"
+            >
+              <X className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+              <span>Clear</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-col xl:flex-row xl:items-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
           <div className="flex flex-1 items-center rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800/50 min-w-0">
             <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
             <input
@@ -194,59 +227,22 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
             )}
           </div>
 
-          {/* Date Filter Buttons & Date Picker */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const today = getTodayIso();
-                setDateFilterMode('today');
-                setSelectedDate(today);
-              }}
-              aria-pressed={dateFilterMode === 'today'}
-              className={`rounded-lg px-3 py-2 text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
-                dateFilterMode === 'today'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-              title="Show only today's receipt records"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDateFilterMode('all');
-                setSelectedDate('');
-              }}
-              aria-pressed={dateFilterMode === 'all'}
-              className={`rounded-lg px-3 py-2 text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
-                dateFilterMode === 'all'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-              title="Show all historical receipt records"
-            >
-              All Time
-            </button>
-            <div className="w-40 sm:w-44">
-              <DatePickerInput
-                value={dateFilterMode === 'today' ? todayIso : selectedDate}
-                allowEmpty
-                placeholder="Select Date"
-                onChange={(iso) => {
-                  if (iso && iso.trim()) {
-                    const normalized = toIsoDate(iso.trim().split('T')[0]);
-                    setSelectedDate(normalized);
-                    setDateFilterMode(normalized === getTodayIso() ? 'today' : 'date');
-                  } else {
-                    setSelectedDate('');
-                    setDateFilterMode('all');
-                  }
-                }}
-              />
-            </div>
-          </div>
+          <DateRangeFilterControls
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onSelectToday={() => {
+              const today = getTodayIso();
+              setDateFrom(today);
+              setDateTo(today);
+            }}
+            onResetAllTime={() => {
+              setDateFrom('');
+              setDateTo('');
+            }}
+            className="shrink-0"
+          />
         </div>
       </div>
 
@@ -269,7 +265,7 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
               {filteredReceipts.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-8 text-center text-xs text-slate-500">
-                    {searchTerm.trim() || dateFilterMode !== 'all'
+                    {selectedCustomerId || searchTerm.trim() || dateFrom || dateTo
                       ? 'No receipts found matching your criteria.'
                       : 'No receipts found.'}
                   </td>
@@ -391,6 +387,18 @@ export const ReceiptListView: React.FC<ReceiptListViewProps> = ({
           receipt={printingReceipt}
         />
       )}
+      {/* Search Customer Modal */}
+      <SearchCustomerModal
+        isOpen={isSearchCustomerOpen}
+        onClose={() => setIsSearchCustomerOpen(false)}
+        onSelectCustomer={(customer) => {
+          setSelectedCustomerId(customer ? customer.id : '');
+        }}
+        selectedCustomerId={selectedCustomerId}
+        customerType="credit_sale"
+        subtitle="Search by Customer Name or Account No."
+        allCustomersDescription="Clear customer selection in Receipts"
+      />
     </div>
   );
 };

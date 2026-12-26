@@ -3,6 +3,10 @@ import { createPortal } from 'react-dom';
 import { Customer, CustomerType } from '../../types';
 import { db } from '../../services/db';
 import { customerHasType } from '../../utils/customerTypeUtils';
+import {
+  getCustomerNameAndAccountSearchScore,
+  normalizeAccountNo1,
+} from '../../utils/customerAccountUtils';
 import { CustomerAvatar } from './CustomerAvatar';
 import { Users, Search, Phone, Check, X } from 'lucide-react';
 
@@ -17,6 +21,10 @@ interface CustomerAutocompleteProps {
   className?: string;
   compact?: boolean;
   customerType?: CustomerType | CustomerType[];
+  searchMode?: 'default' | 'name_and_account';
+  allowCustomText?: boolean;
+  customTextValue?: string;
+  onCustomTextChange?: (text: string) => void;
 }
 
 export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
@@ -29,6 +37,10 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
   autoFocus = false,
   className = '',
   customerType,
+  searchMode = 'default',
+  allowCustomText = false,
+  customTextValue = '',
+  onCustomTextChange,
 }) => {
   const allCustomers = db.getActiveCustomers();
   const customers = useMemo(
@@ -43,7 +55,9 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
     [allCustomers, valueCustomerId]
   );
 
-  const [searchTerm, setSearchTerm] = useState(selectedCustomer ? selectedCustomer.name : '');
+  const [searchTerm, setSearchTerm] = useState(
+    selectedCustomer ? selectedCustomer.name : allowCustomText ? customTextValue : ''
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
 
@@ -66,12 +80,19 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
     if (valueCustomerId !== lastPropCustomerIdRef.current) {
       lastPropCustomerIdRef.current = valueCustomerId;
       if (!isUserInputActiveRef.current) {
-        setSearchTerm(selectedCustomer ? selectedCustomer.name : '');
+        setSearchTerm(selectedCustomer ? selectedCustomer.name : allowCustomText ? customTextValue : '');
       }
     } else if (!isUserInputActiveRef.current && selectedCustomer && searchTerm !== selectedCustomer.name) {
       setSearchTerm(selectedCustomer.name);
+    } else if (
+      allowCustomText &&
+      !isUserInputActiveRef.current &&
+      !selectedCustomer &&
+      searchTerm !== customTextValue
+    ) {
+      setSearchTerm(customTextValue);
     }
-  }, [valueCustomerId, selectedCustomer]);
+  }, [valueCustomerId, selectedCustomer, allowCustomText, customTextValue]);
 
   // Recalculate dropdown positioning relative to viewport
   const updateCoords = () => {
@@ -124,6 +145,22 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
   const matchingCustomers = useMemo(() => {
     if (!query) return customers;
 
+    if (searchMode === 'name_and_account') {
+      const scored = customers
+        .map((c) => {
+          const score = getCustomerNameAndAccountSearchScore(c, query);
+          return score === null ? null : { customer: c, score };
+        })
+        .filter((item): item is { customer: Customer; score: number } => item !== null);
+
+      scored.sort((a, b) => {
+        if (a.score !== b.score) return a.score - b.score;
+        return a.customer.name.localeCompare(b.customer.name);
+      });
+
+      return scored.map((s) => s.customer);
+    }
+
     const cleanQuery = query.replace(/\s+/g, '');
 
     const scored = customers
@@ -168,7 +205,7 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
     });
 
     return scored.map((s) => s.customer);
-  }, [customers, query]);
+  }, [customers, query, searchMode]);
 
   useEffect(() => {
     setHighlightedIndex(0);
@@ -191,16 +228,31 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
         if (!trimmed) {
           setSearchTerm('');
           lastPropCustomerIdRef.current = '';
+          onCustomTextChange?.('');
           onChange(null);
         } else if (selectedCustomer && trimmed.toLowerCase() === selectedCustomer.name.toLowerCase()) {
           setSearchTerm(selectedCustomer.name);
         } else {
           // Check if typed text exactly matches a customer
-          const exact = customers.find((c) => c.name.toLowerCase() === trimmed.toLowerCase());
+          const trimmedLower = trimmed.toLowerCase();
+          const exact = customers.find((c) => {
+            if (c.name.toLowerCase() === trimmedLower) return true;
+            if (searchMode === 'name_and_account') {
+              const acc = normalizeAccountNo1(c.accountNo1)?.toLowerCase();
+              return Boolean(acc && acc === trimmedLower);
+            }
+            return false;
+          });
           if (exact) {
             setSearchTerm(exact.name);
             lastPropCustomerIdRef.current = exact.id;
+            onCustomTextChange?.('');
             onChange(exact);
+          } else if (allowCustomText) {
+            setSearchTerm(trimmed);
+            lastPropCustomerIdRef.current = '';
+            onChange(null);
+            onCustomTextChange?.(trimmed);
           } else if (selectedCustomer) {
             setSearchTerm(selectedCustomer.name);
           } else {
@@ -214,12 +266,13 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [selectedCustomer, searchTerm, customers, onChange]);
+  }, [selectedCustomer, searchTerm, customers, onChange, searchMode, allowCustomText, onCustomTextChange]);
 
   const handleSelect = (customer: Customer) => {
     isUserInputActiveRef.current = false;
     lastPropCustomerIdRef.current = customer.id;
     setSearchTerm(customer.name);
+    onCustomTextChange?.('');
     onChange(customer);
     setIsOpen(false);
     if (onEnterNext) {
@@ -232,6 +285,7 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
     isUserInputActiveRef.current = false;
     lastPropCustomerIdRef.current = '';
     setSearchTerm('');
+    onCustomTextChange?.('');
     onChange(null);
     setIsOpen(true);
     inputRef.current?.focus();
@@ -266,7 +320,13 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
     } else if (e.key === 'Escape') {
       setIsOpen(false);
       isUserInputActiveRef.current = false;
-      if (selectedCustomer) {
+      if (allowCustomText) {
+        if (!searchTerm.trim()) {
+          setSearchTerm('');
+          onCustomTextChange?.('');
+          onChange(null);
+        }
+      } else if (selectedCustomer) {
         setSearchTerm(selectedCustomer.name);
       } else {
         setSearchTerm('');
@@ -307,7 +367,17 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
             setSearchTerm(val);
             if (!val.trim()) {
               lastPropCustomerIdRef.current = '';
+              onCustomTextChange?.('');
               onChange(null);
+            } else if (allowCustomText) {
+              if (
+                selectedCustomer &&
+                val.trim().toLowerCase() !== selectedCustomer.name.toLowerCase()
+              ) {
+                lastPropCustomerIdRef.current = '';
+                onChange(null);
+              }
+              onCustomTextChange?.(val);
             }
             updateCoords();
             setIsOpen(true);
@@ -362,6 +432,7 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
         createPortal(
           <div
             ref={dropdownRef}
+            data-modal-scroll-allow="true"
             style={{
               position: 'fixed',
               top: `${coords.top}px`,
@@ -369,12 +440,16 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
               width: `${coords.width}px`,
               zIndex: 99999,
             }}
-            className="max-h-64 overflow-y-auto p-1.5 text-xs shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl"
+            className="max-h-64 overflow-y-auto overscroll-contain p-1.5 text-xs shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl"
           >
             {matchingCustomers.length === 0 ? (
               <div className="p-3 text-center text-slate-400">
                 <Users className="mx-auto h-5 w-5 mb-1 opacity-50" />
-                <span>No matching customer in Directory</span>
+                <span>
+                  {searchMode === 'name_and_account'
+                    ? 'No customer found'
+                    : 'No matching customer in Directory'}
+                </span>
               </div>
             ) : (
               matchingCustomers.map((cust, idx) => {
@@ -405,6 +480,17 @@ export const CustomerAutocomplete: React.FC<CustomerAutocompleteProps> = ({
                       <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-sm truncate">{cust.name}</span>
+                          {searchMode === 'name_and_account' && normalizeAccountNo1(cust.accountNo1) && (
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.2 rounded shrink-0 ${
+                                isHighlighted
+                                  ? 'bg-blue-500 text-white'
+                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
+                              }`}
+                            >
+                              A/C: {normalizeAccountNo1(cust.accountNo1)}
+                            </span>
+                          )}
                           {cust.city && (
                             <span
                               className={`text-[10px] px-1 rounded shrink-0 ${

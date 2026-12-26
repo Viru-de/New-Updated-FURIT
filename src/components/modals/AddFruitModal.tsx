@@ -21,17 +21,17 @@ export const AddFruitModal: React.FC<AddFruitModalProps> = ({
   const [name, setName] = useState(initialName);
   const [unit, setUnit] = useState('');
   const [crateType, setCrateType] = useState('');
-  // Default Price/Rate is 1 for new items
-  const [price, setPrice] = useState<number | ''>(1);
+  // Price/Rate starts blank for new items
+  const [price, setPrice] = useState<number | ''>('');
   const [fruitIcon, setFruitIcon] = useState<string | undefined>(undefined);
 
-  // Reset form with default Rate 1 whenever modal opens
+  // Reset form with blank Rate whenever modal opens
   React.useEffect(() => {
     if (isOpen) {
       setName(initialName || '');
       setUnit('');
       setCrateType('');
-      setPrice(1);
+      setPrice('');
       setFruitIcon(undefined);
     }
   }, [isOpen, initialName]);
@@ -55,7 +55,7 @@ export const AddFruitModal: React.FC<AddFruitModalProps> = ({
       crateName: savedCrateType,
       crateTypeId: savedCrateType ? 'ct_20' : undefined,
       crateWeightKg: savedCrateType ? 20 : 0,
-      defaultRate: price !== '' && !isNaN(Number(price)) ? Number(price) : 1, // Default price is 1
+      defaultRate: price !== '' && !isNaN(Number(price)) ? Number(price) : undefined,
       fruitIcon,
       active: true,
       createdAt: new Date().toISOString(),
@@ -65,18 +65,18 @@ export const AddFruitModal: React.FC<AddFruitModalProps> = ({
     onFruitCreated(newFruit);
     onClose();
 
-    // Reset form for next use with default Rate 1
+    // Reset form for next use with blank Rate
     setName('');
     setUnit('');
     setCrateType('');
-    setPrice(1);
+    setPrice('');
     setFruitIcon(undefined);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+      <div className="w-full max-w-md flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] max-h-[90dvh] overflow-hidden">
+        <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <Package className="h-5 w-5 text-emerald-600" />
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -92,7 +92,7 @@ export const AddFruitModal: React.FC<AddFruitModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 p-5">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Item Name <span className="text-rose-500">*</span>
@@ -131,20 +131,14 @@ export const AddFruitModal: React.FC<AddFruitModalProps> = ({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Price/Rate (₹) <span className="text-rose-500">*</span>
+                Price/Rate (₹)
               </label>
               <QuantityInput
                 min={0}
                 step="any"
-                required
-                placeholder="1"
+                placeholder=""
                 value={price}
                 onChange={(val) => setPrice(val)}
-                onBlur={() => {
-                  if (price === '' || price === undefined) {
-                    setPrice(1);
-                  }
-                }}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-numbers text-slate-900 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -174,7 +168,7 @@ export const AddFruitModal: React.FC<AddFruitModalProps> = ({
             </p>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}

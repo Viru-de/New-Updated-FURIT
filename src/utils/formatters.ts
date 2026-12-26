@@ -65,9 +65,87 @@ export function toIsoDate(ddMmYyyy: string): string {
   const parts = ddMmYyyy.split('-');
   if (parts.length === 3) {
     const [day, month, year] = parts;
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+    const normalizedYear = year.length === 2 ? `20${year}` : year;
+    return `${normalizedYear}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
   }
   return ddMmYyyy;
+}
+
+/**
+ * Strictly validate and parse YYYY-MM-DD, DD-MM-YYYY, or DD-MM-YY (with '-' or '/')
+ * into YYYY-MM-DD. Returns '' if empty or invalid calendar date.
+ */
+export function parseStrictIsoDate(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const cleaned = String(raw).trim().split('T')[0];
+  if (!cleaned) return '';
+
+  let year = 0;
+  let month = 0;
+  let day = 0;
+
+  const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(cleaned);
+  if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else {
+    const dmyMatch = /^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2}|\d{4})$/.exec(cleaned);
+    if (!dmyMatch) return '';
+    day = Number(dmyMatch[1]);
+    month = Number(dmyMatch[2]);
+    const yStr = dmyMatch[3];
+    year = yStr.length === 2 ? 2000 + Number(yStr) : Number(yStr);
+  }
+
+  if (year < 1900 || year > 2199 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return '';
+  }
+
+  // Validate actual calendar day (handles Feb 29 leap years, 30-day months, etc.)
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    return '';
+  }
+
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * Format ISO date string (YYYY-MM-DD) or DD-MM-YYYY to DD-MM-YY (e.g., 12-12-26).
+ */
+export function formatDateShort(dateString: string | null | undefined): string {
+  const iso = parseStrictIsoDate(dateString);
+  if (!iso) return '';
+  const [year, month, day] = iso.split('-');
+  return `${day}-${month}-${year.slice(-2)}`;
+}
+
+/**
+ * Inclusive date-range check using actual transaction date.
+ * - Both empty => true (All Time)
+ * - Inverted range (fromIso > toIso) => false (handled safely)
+ */
+export function isDateInRange(
+  txDate: string | null | undefined,
+  fromDate?: string | null,
+  toDate?: string | null
+): boolean {
+  const fromIso = parseStrictIsoDate(fromDate);
+  const toIso = parseStrictIsoDate(toDate);
+
+  if (!fromIso && !toIso) return true;
+  if (fromIso && toIso && fromIso > toIso) return false;
+
+  const txIso = parseStrictIsoDate(txDate);
+  if (!txIso) return false;
+  if (fromIso && txIso < fromIso) return false;
+  if (toIso && txIso > toIso) return false;
+  return true;
 }
 
 export function getTodayIso(): string {
@@ -210,9 +288,9 @@ export function formatCompanySignature(
 
 /**
  * Strips redundant document-type prefixes (e.g., "Credit Sale No.", "Cash Sale No.",
- * "Sale Proceeds No.", "Sale Proceed No.", "Bill No.", "No.") from printed bill numbers
- * so only the actual bill number renders after "NO.:".
- * Example: "Credit Sale No. 004" -> "004"
+ * "Group Sale No.", "Sale Proceeds No.", "Sale Proceed No.", "Bill No.", "No.") from
+ * printed bill numbers so only the actual bill number renders.
+ * Example: "Credit Sale No. 004" -> "004", "Group Sale No. 011" -> "011"
  */
 export function formatCleanBillNumber(raw?: string | null): string {
   if (!raw) return '';
@@ -223,7 +301,7 @@ export function formatCleanBillNumber(raw?: string | null): string {
     previous = cleaned;
     cleaned = cleaned
       .replace(
-        /^(?:credit\s+sale|cash\s+sale|sale\s+proceeds?|bill|invoice|receipt)\s*(?:no\.?|number|#)?\s*[:\-.]?\s*/i,
+        /^(?:credit\s+sale|cash\s+sale|group\s+sale|sale\s+proceeds?|bill|invoice|receipt)\s*(?:no\.?|number|#)?\s*[:\-.]?\s*/i,
         ''
       )
       .replace(/^(?:no\.?|number|#)\s*[:\-.]?\s*/i, '')

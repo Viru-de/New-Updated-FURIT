@@ -27,7 +27,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   onCustomerCreated,
   defaultCustomerTypes,
 }) => {
-  const crateTypes = db.getCrateTypes();
+  const crateTypes = db.getSelectableCrateTypes();
 
   const [name, setName] = useState('');
   const [customerTypes, setCustomerTypes] = useState<CustomerType[]>(
@@ -39,7 +39,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   const [alternate2Mobile, setAlternate2Mobile] = useState(''); // Alternate Number 2
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
-  const [state, setState] = useState('Maharashtra');
+  const [state, setState] = useState('');
   const [aadhaarNo, setAadhaarNo] = useState('');
   const [accountNo1, setAccountNo1] = useState('');
   const [accountNo1Error, setAccountNo1Error] = useState('');
@@ -144,6 +144,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     setAlternate2Mobile('');
     setAddress('');
     setCity('');
+    setState('');
     setAadhaarNo('');
     setAccountNo1('');
     setAccountNo1Error('');
@@ -154,9 +155,9 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+      <div className="w-full max-w-lg flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] max-h-[90dvh] overflow-hidden">
+        <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <UserPlus className="h-5 w-5 text-emerald-600" />
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -172,7 +173,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 p-5">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Customer / Firm Name <span className="text-rose-500">*</span>
@@ -361,6 +362,19 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
             />
           </div>
 
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Note (Optional)
+            </label>
+            <textarea
+              rows={2}
+              placeholder="Optional customer-specific note (shown next to address in Customer Ledger Statement)"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white resize-y"
+            />
+          </div>
+
           <div className="rounded-lg border border-slate-200 bg-slate-50 erp-dark-panel p-3">
             <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               Opening Balances (Money & Crate)
@@ -423,7 +437,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}

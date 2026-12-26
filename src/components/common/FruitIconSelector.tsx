@@ -83,7 +83,7 @@ export const FruitIconSelector: React.FC<FruitIconSelectorProps> = ({
             <div className="flex justify-between items-center text-xs text-slate-500 pt-1 border-t border-slate-200/60 dark:border-slate-800">
               <span>
                 Selected Icon:{' '}
-                <strong className="text-slate-800 dark:text-slate-200 capitalize">
+                <strong className="text-slate-800 dark:text-slate-200">
                   {value}
                 </strong>
               </span>

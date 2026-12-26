@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CompanyProfile, SaleProceeds } from '../../types';
 import { db } from '../../services/db';
-import { formatDate, formatBillAmount, formatCompanySignature, formatCleanBillNumber } from '../../utils/formatters';
+import { formatDate, formatBillAmount, formatCleanBillNumber } from '../../utils/formatters';
 import { Printer, Download, X, Building2 } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
@@ -99,15 +99,43 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
   const isB6 = pageSize === 'b6';
   const isA5 = pageSize === 'a5';
 
-  // On B7 (105 x 148.5 mm portrait), paginate cleanly at max 10 items per page and never add artificial blank rows
-  const b7PageSizeLimit = 10;
-  const b7ItemPages = isB7
-    ? items.length === 0
-      ? [[]]
-      : Array.from({ length: Math.ceil(items.length / b7PageSizeLimit) }, (_, pageIdx) =>
-          items.slice(pageIdx * b7PageSizeLimit, (pageIdx + 1) * b7PageSizeLimit)
-        )
-    : [items];
+  // On B7 (105 x 148.5 mm portrait): keep single-page bills <= 10 items on 1 page.
+  // For multi-page bills, Page 2+ omits the company header so it can hold more entries cleanly without unnecessary page breaks.
+  const b7ItemPages = (() => {
+    if (!isB7) return [items];
+    if (items.length <= 10) return [items];
+    const p1Max = 12;
+    const contMax = 18;
+    const lastMax = 12;
+    const pages: (typeof items)[] = [];
+    let idx = 0;
+    while (idx < items.length) {
+      const remaining = items.length - idx;
+      if (idx === 0) {
+        if (remaining <= p1Max + 1) {
+          const take = Math.max(1, remaining - 2);
+          pages.push(items.slice(idx, idx + take));
+          idx += take;
+        } else {
+          pages.push(items.slice(idx, idx + p1Max));
+          idx += p1Max;
+        }
+      } else if (remaining <= lastMax) {
+        pages.push(items.slice(idx));
+        break;
+      } else if (remaining <= contMax + 1) {
+        const take = Math.max(1, remaining - 2);
+        pages.push(items.slice(idx, idx + take));
+        idx += take;
+      } else {
+        pages.push(items.slice(idx, idx + contMax));
+        idx += contMax;
+      }
+    }
+    return pages.length > 0 ? pages : [[]];
+  })();
+  const getB7PageStartSerial = (pageIdx: number): number =>
+    b7ItemPages.slice(0, pageIdx).reduce((sum, p) => sum + p.length, 0);
 
   // Number of blank rows to maintain traditional wholesale mandi bill height scaled by paper size (B7 uses 0 artificial blank rows)
   const minRows =
@@ -259,13 +287,10 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
 
       {/* Metadata Section: Customer Left, Bill No. & Date Right */}
       <div className={`flex justify-between items-start gap-2 ${isB7 ? 'text-[8.5px]' : isA5 ? 'text-[10.5px]' : 'text-xs'} pt-0 font-medium`}>
-        {/* Left Side: Customer / Buyer Name and Wholesale Vendor Name */}
+        {/* Left Side: Customer / Buyer Name */}
         <div className="min-w-0 max-w-[62%] break-words">
-          <div className={`font-bold uppercase text-black ${isB7 ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
+          <div className={`font-bold text-black ${isB7 ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
             M/s:{customerName ? ` ${customerName}` : ''}
-          </div>
-          <div className={`font-semibold uppercase text-black ${isB7 ? 'text-[9px] print:text-[9.5px] mt-0.5' : isB6 ? 'text-[10px] mt-0.5' : isA5 ? 'text-[10px] mt-0.5' : 'text-[11px] mt-0.5'}`}>
-            Vendor:{vendorName ? ` ${vendorName}` : ''}
           </div>
         </div>
 
@@ -290,12 +315,12 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
   );
 
   const renderItemRow = (it: typeof items[number], idx: number, serialNo: number, customRowHeight?: string) => (
-    <tr key={it.id || serialNo} className={`border-b border-black/40 text-slate-950 dark:text-slate-950 print:text-black ${customRowHeight || rowHeight}`}>
+    <tr key={it.id || serialNo} className={`text-slate-950 dark:text-slate-950 print:text-black ${customRowHeight || rowHeight}`}>
       <td className={`border-r border-black ${isB7 ? 'border-l-0 px-[2px] py-[3px] text-[10.5px] print:text-[11px] font-bold' : isB6 ? 'px-0.5 py-0.5' : 'px-0.5 py-[2px]'} box-border whitespace-nowrap tabular-nums text-center font-mono print:font-bold align-middle`}>
         {serialNo}
       </td>
       <td
-        className={`border-r border-black ${isB7 ? 'pl-[4px] pr-[3px] py-[3px] font-bold' : isB6 ? 'pl-1.5 pr-1 py-0.5 font-semibold' : 'pl-1.5 pr-1 py-[2px] font-semibold'} box-border print:font-bold uppercase align-middle overflow-hidden ${getBillItemNameCellClass(it.fruitName, pageSize, 'SALE PROCEED')}`}
+        className={`border-r border-black ${isB7 ? 'pl-[4px] pr-[3px] py-[3px] font-bold' : isB6 ? 'pl-1.5 pr-1 py-0.5 font-semibold' : 'pl-1.5 pr-1 py-[2px] font-semibold'} box-border print:font-bold align-middle overflow-hidden ${getBillItemNameCellClass(it.fruitName, pageSize, 'SALE PROCEED')}`}
       >
         {it.fruitName}
       </td>
@@ -424,17 +449,20 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
       style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
     >
       <div className={`${isB7 ? 'mt-1 pt-0.5' : isB6 || isA5 ? 'mt-0.5 pt-0.5' : 'mt-1.5 pt-1'} text-slate-950 dark:text-slate-950 print:text-black`}>
-        <BillWordsAndTermsBlock amount={netTotal} pageSize={pageSize} />
-
-        {/* Signatory for company profile */}
-        <div className={`${isB7 ? 'mt-1 text-[9px] print:text-[9.5px]' : isB6 ? 'mt-1 text-[9.5px] print:text-[10.5px]' : isA5 ? 'mt-1 text-[9.5px] print:text-[9.5px]' : 'mt-1.5 text-xs print:text-[12px]'} text-right font-bold uppercase break-words leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
-          <div>{formatCompanySignature(currentProfile)}</div>
-        </div>
+        <BillWordsAndTermsBlock
+          amount={netTotal}
+          pageSize={pageSize}
+          companyNameRight={
+            pageSize === 'a5' || pageSize === 'a4'
+              ? `FOR, ${(currentProfile?.name || 'HARIKRIPA FRUIT COMPANY').replace(/^FOR,?\s*/i, '').trim()}`
+              : undefined
+          }
+        />
       </div>
 
       {/* Software attribution */}
-      <div className={`${isB7 ? 'mt-1 pt-0.5 text-[7.5px]' : isB6 || isA5 ? 'mt-0.5 pt-0.5 text-[7.5px] print:text-[8px]' : 'mt-1.5 pt-0.5 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono break-words`}>
-        Software Developed by: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}
+      <div className={`${isB7 ? 'mt-1 pt-0.5 text-[7.5px]' : isB6 || isA5 ? 'mt-0.5 pt-0.5 text-[7.5px] print:text-[8px]' : 'mt-1.5 pt-0.5 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono leading-tight break-words`}>
+        <div>Software Developed By: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}</div>
       </div>
     </div>
   );
@@ -534,7 +562,7 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
               {b7ItemPages.map((pageItems, pageIdx) => {
                 const isLastPage = pageIdx === b7ItemPages.length - 1;
                 const totalPages = b7ItemPages.length;
-                const startSerial = pageIdx * b7PageSizeLimit;
+                const startSerial = getB7PageStartSerial(pageIdx);
                 const pageRowHeight = getB7RowHeightClass(pageItems.length);
 
                 return (
@@ -546,8 +574,8 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
                       !isLastPage ? 'b7-bill-page-break border-b-2 border-dashed border-slate-300 mb-3 print:border-none print:mb-0' : ''
                     }`}
                   >
-                    {/* 1. Fixed Header */}
-                    {renderFixedHeaderSection()}
+                    {/* 1. Fixed Header (First Page Only) */}
+                    {pageIdx === 0 && renderFixedHeaderSection()}
 
                     {/* 2 & 3. Framed Dynamic Middle Item Table + Pinned Footer Summary */}
                     <div className="b7-bill-frame flex-1 flex flex-col border border-black box-border min-h-0">
@@ -610,12 +638,9 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
                             <div className="font-semibold italic text-slate-700 print:text-black">
                               Items 1–{startSerial + pageItems.length} of {items.length}
                             </div>
-                            <div className="text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black">
-                              <div>{formatCompanySignature(currentProfile)}</div>
-                            </div>
                           </div>
-                          <div className="mt-1 pt-0.5 text-[7.5px] border-t border-dotted border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono break-words">
-                            Software Developed by: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}
+                          <div className="mt-1 pt-0.5 text-[7.5px] border-t border-dotted border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono leading-tight break-words">
+                            <div>Software Developed By: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}</div>
                           </div>
                         </div>
                       )}
@@ -660,7 +685,7 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
 
                   {/* Preserved Blank Rows to maintain traditional wholesale bill spacing */}
                   {Array.from({ length: blankRowsCount }).map((_, bIdx) => (
-                    <tr key={`blank-${bIdx}`} className={`border-b border-black/20 ${rowHeight}`}>
+                    <tr key={`blank-${bIdx}`} className={rowHeight}>
                       <td className={`border-r border-black box-border ${isB6 ? 'px-0.5 py-0.5' : 'px-0.5 py-[2px]'}`}>&nbsp;</td>
                       <td className={`border-r border-black box-border ${isB6 ? 'pl-1.5 pr-1 py-0.5' : 'pl-1.5 pr-1 py-[2px]'}`}>&nbsp;</td>
                       <td className={`border-r border-black box-border ${tablePad}`}>&nbsp;</td>

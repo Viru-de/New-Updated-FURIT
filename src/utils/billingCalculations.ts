@@ -29,26 +29,24 @@ export interface CrateBalanceSummary {
 /**
  * Formats quantity with unit string, e.g. "20 Crate", "8 Box", "10 DABBA"
  */
-export function formatQtyWithUnit(quantity: number | string, unit?: string | null): string {
+export function formatQtyWithUnit(quantity: number | string | null | undefined, unit?: string | null): string {
+  const isBlank = quantity === null || quantity === undefined || quantity === '';
+  const u = (unit || '').trim();
+  if (isBlank) return u;
   const q = typeof quantity === 'number' ? quantity : (Number(quantity) || 0);
-  const raw = (unit || 'Crate').trim();
-  // Standardize capitalization e.g. Crate, Box, DABBA
-  let u = raw;
-  if (raw.toLowerCase() === 'crate') u = 'Crate';
-  else if (raw.toLowerCase() === 'box') u = 'Box';
-  else if (raw.toLowerCase() === 'dabba') u = 'DABBA';
-  else if (raw.toLowerCase() === 'peti') u = 'Peti';
-  else if (raw.toLowerCase() === 'kg') u = 'KG';
-  return `${q} ${u}`;
+  return u ? `${q} ${u}` : `${q}`;
 }
 
 /**
- * Formats bill quantity + uppercase unit together on one line (e.g. "10 CRATE", "5 PETI", "15 DABBA", "10 BOX").
+ * Formats bill quantity + unit together on one line while preserving exact entered letter case
+ * (e.g. "1 box", "1 Box", "1 BOX").
  */
-export function formatBillQtyWithUnit(quantity: number | string, unit?: string | null): string {
+export function formatBillQtyWithUnit(quantity: number | string | null | undefined, unit?: string | null): string {
+  const isBlank = quantity === null || quantity === undefined || quantity === '';
+  const u = (unit || '').trim();
+  if (isBlank) return u;
   const q = typeof quantity === 'number' ? quantity : (Number(quantity) || 0);
-  const u = (unit || 'CRATE').trim().toUpperCase();
-  return `${q} ${u}`;
+  return u ? `${q} ${u}` : `${q}`;
 }
 
 /**

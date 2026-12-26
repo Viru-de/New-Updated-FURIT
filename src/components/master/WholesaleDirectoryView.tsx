@@ -281,9 +281,9 @@ export const WholesaleDirectoryView: React.FC = () => {
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden overscroll-none bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="flex max-h-[90vh] max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {editingVendor ? 'Edit Vendor' : 'Add Wholesale Vendor'}
               </h3>
@@ -296,7 +296,7 @@ export const WholesaleDirectoryView: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-4 p-5">
+            <form onSubmit={handleSave} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Vendor / Consignor Name *
@@ -389,7 +389,7 @@ export const WholesaleDirectoryView: React.FC = () => {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}

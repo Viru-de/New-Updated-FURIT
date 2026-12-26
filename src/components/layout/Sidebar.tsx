@@ -92,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const accountsItems = [
     { id: 'saleProceeds', label: 'Sale Proceeds', icon: TrendingUp },
     { id: 'creditSales', label: 'Credit Sale', icon: ShoppingBag },
-    { id: 'receipts', label: 'Receipt / Cash A/C', icon: CreditCard },
+    { id: 'receipts', label: 'Receipts', icon: CreditCard },
     { id: 'saleProceedsLedger', label: 'Sale Proceeds Ledger', icon: BookOpen },
     { id: 'customerLedger', label: 'Customer Ledger', icon: Users },
     { id: 'crateStatement', label: 'Crate Statement', icon: Box },

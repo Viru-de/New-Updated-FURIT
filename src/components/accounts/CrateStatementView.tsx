@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { db } from '../../services/db';
+import { db, HISTORICAL_CRATE_TYPE_META } from '../../services/db';
 import { getCustomerCrateStatement, getCustomerCrateBalanceByType } from '../../services/accounting';
 import { formatDate, toIsoDate, getTodayIso, formatCompanySignature } from '../../utils/formatters';
 import { DatePickerInput } from '../common/DatePickerInput';
-import { CrateTransaction, CrateLedgerEntry, CrateTypeBalance, CreditSale, CashSale } from '../../types';
+import { CrateTransaction, CrateLedgerEntry, CrateTypeBalance, CreditSale, CashSale, SaleProceeds } from '../../types';
 import { Box, Download, Printer, Plus, ArrowDownLeft, ArrowUpRight, Building2, AlertTriangle, Edit2 } from 'lucide-react';
 import { exportCrateStatement } from '../../utils/excelEngine';
 import { BillShareButtons } from '../common/BillShareButtons';
@@ -18,6 +18,7 @@ import { CrateAdjustmentPrintModal } from '../print/CrateAdjustmentPrintModal';
 import { CrateLedgerEntryPrintModal } from '../print/CrateLedgerEntryPrintModal';
 import { CreditSaleModal } from './CreditSaleModal';
 import { CashSaleModal } from './CashSaleModal';
+import { SaleProceedsModal } from './SaleProceedsModal';
 import { sortLedgerEntriesNewestFirst, sortTransactionsNewestFirst } from '../../utils/transactionSort';
 
 export interface CrateSizeBreakdownRow {
@@ -184,6 +185,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
 }) => {
   const customers = db.getActiveCustomers();
   const crateTypes = db.getCrateTypes();
+  const selectableCrateTypes = db.getSelectableCrateTypes();
   const profiles = db.getCompanyProfiles();
   const defaultProfile = db.getDefaultProfile() || profiles[0];
   const [selectedProfileId, setSelectedProfileId] = useState<string>(
@@ -208,6 +210,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
 
   const [filterStartDate, setFilterStartDate] = useState('');
   const [filterEndDate, setFilterEndDate] = useState('');
+  const [statementPaperSize, setStatementPaperSize] = useState<'a5' | 'a4'>('a5');
 
   // Manual crate adjustment modal
   const [isAdjustmentModalOpen, setIsAdjustmentModalOpen] = useState(false);
@@ -227,6 +230,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   const [editingCrateTx, setEditingCrateTx] = useState<CrateTransaction | null>(null);
   const [editingCreditSale, setEditingCreditSale] = useState<CreditSale | null>(null);
   const [editingCashSale, setEditingCashSale] = useState<CashSale | null>(null);
+  const [editingSaleProceeds, setEditingSaleProceeds] = useState<SaleProceeds | null>(null);
   const [selectedModalTxId, setSelectedModalTxId] = useState<string>('');
 
   const activeCustomer =
@@ -280,6 +284,26 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     }
   }
 
+  const saleProceedsForCustomer = selectedCustomerId
+    ? db.getSaleProceeds().filter((sp) => {
+        if (sp.customerId) return sp.customerId === selectedCustomerId;
+        const targetName = activeCustomer?.name ? activeCustomer.name.trim().toLowerCase() : '';
+        return Boolean(targetName && sp.customerName?.trim().toLowerCase() === targetName);
+      })
+    : [];
+
+  const findSaleProceedsForEntry = (entry: CrateLedgerEntry): SaleProceeds | undefined => {
+    if (!saleProceedsForCustomer.length) return undefined;
+    const exactMatch = saleProceedsForCustomer.find(
+      (sp) => entry.id === sp.id || entry.id === `${sp.id}-${entry.crateTypeId}`
+    );
+    if (exactMatch) return exactMatch;
+    if (entry.referenceNo && entry.particulars.startsWith('Sale Proceeds')) {
+      return saleProceedsForCustomer.find((sp) => sp.proceedsNo === entry.referenceNo);
+    }
+    return undefined;
+  };
+
   const statement = selectedCustomerId
     ? getCustomerCrateStatement(selectedCustomerId, {
         startDate: filterStartDate ? toIsoDate(filterStartDate) : undefined,
@@ -316,8 +340,17 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   const customerAddressLine = customerAddressParts.join(', ');
   const customerContactLine = activeCustomer ? formatCustomerContactsInline(activeCustomer) : '';
 
-  const effectiveAdjustCrateTypeId = adjustCrateTypeId || activeCustomer?.crateTypeId || crateTypes[0]?.id || '';
-  const selectedAdjustCrateType = crateTypes.find((c) => c.id === effectiveAdjustCrateTypeId) || crateTypes[0];
+  const defaultSelectableCrateTypeId =
+    activeCustomer?.crateTypeId &&
+    selectableCrateTypes.some((c) => c.id === activeCustomer.crateTypeId)
+      ? activeCustomer.crateTypeId
+      : selectableCrateTypes[0]?.id || crateTypes[0]?.id || '';
+  const effectiveAdjustCrateTypeId = adjustCrateTypeId || defaultSelectableCrateTypeId;
+  const selectedAdjustCrateType =
+    crateTypes.find((c) => c.id === effectiveAdjustCrateTypeId) ||
+    HISTORICAL_CRATE_TYPE_META[effectiveAdjustCrateTypeId] ||
+    selectableCrateTypes[0] ||
+    crateTypes[0];
 
   // Current balance for the selected crate type
   const currentTypeBalance = selectedCustomerId && effectiveAdjustCrateTypeId
@@ -353,7 +386,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     setEditingCrateTx(null);
     setAdjustType('Return');
     setAdjustDate(getTodayIso());
-    setAdjustCrateTypeId(activeCustomer?.crateTypeId || crateTypes[0]?.id || '');
+    setAdjustCrateTypeId(defaultSelectableCrateTypeId);
     setInQty(0);
     setOutQty(0);
     setAdjustNotes('');
@@ -404,6 +437,13 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
     const cashSale = cashSaleByEntryId.get(entry.id);
     if (cashSale) {
       setEditingCashSale(cashSale);
+      return;
+    }
+
+    const saleProceeds = findSaleProceedsForEntry(entry);
+    if (saleProceeds) {
+      const latest = db.getSaleProceeds().find((sp) => sp.id === saleProceeds.id) || saleProceeds;
+      setEditingSaleProceeds(latest);
     }
   };
 
@@ -516,7 +556,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
   };
 
   const handlePrint = () => {
-    triggerPrint('a4', 'crate-statement-print-area');
+    triggerPrint(statementPaperSize, 'crate-statement-print-area');
   };
 
   const handleExportCsv = () => {
@@ -659,12 +699,38 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
               ))}
             </select>
           </div>
+          <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-800 no-print" role="group" aria-label="Statement Paper Size">
+            {(['a5', 'a4'] as const).map((sizeOption) => {
+              const active = statementPaperSize === sizeOption;
+              return (
+                <button
+                  key={sizeOption}
+                  type="button"
+                  onClick={() => setStatementPaperSize(sizeOption)}
+                  aria-pressed={active}
+                  className={`rounded-md px-2.5 py-1 text-xs font-bold uppercase transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {sizeOption.toUpperCase()}
+                </button>
+              );
+            })}
+          </div>
           <BillShareButtons
             elementId="crate-statement-print-area"
             filename={`Crate_Statement_${(activeCustomer?.name || 'Customer').replace(/\s+/g, '_')}`}
             customerMobile={activeCustomer?.mobile}
             title={`Customer Crate Statement - ${activeCustomer?.name || 'Customer'}`}
             summaryText={`Customer: ${activeCustomer?.name || 'Customer'}\nDate: ${formatDate(getTodayIso())}\nClosing Crates: ${statement.closingCrates} Crates\nTotal Weight: ${statement.closingTotalKg} KG`}
+            defaultPaperSize={statementPaperSize}
+            onPaperSizeChange={(size) => {
+              if (size === 'a5' || size === 'a4') {
+                setStatementPaperSize(size);
+              }
+            }}
           />
           <button
             type="button"
@@ -804,15 +870,17 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
       {/* Crate Statement Table */}
       <div
         id="crate-statement-print-area"
+        data-paper-size={statementPaperSize}
         data-dynamic-page-numbers="true"
         className="crate-statement-modern-print rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden erp-print-area"
       >
         {/* Modern Printable Statement Header & Customer Information Section */}
-        <div className="hidden print:block crate-stmt-doc-header pt-0.5 px-1 pb-2.5 mb-2">
+        <div className="hidden print:block crate-stmt-doc-header pt-0 px-1 pb-2 mb-2">
           <PrintBusinessHeader
             profile={currentProfile}
             variant="ledger-centered"
-            className="crate-stmt-business-header pb-2 mb-2"
+            paperSize={statementPaperSize}
+            className="crate-stmt-business-header pb-1.5 mb-1.5"
           />
 
           <div className="crate-stmt-title-band border-y border-black py-1 px-2 mb-2 flex items-center justify-between gap-3 bg-slate-100">
@@ -829,7 +897,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
               <div className="crate-stmt-info-eyebrow text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-slate-600 mb-0.5">
                 CUSTOMER DETAILS
               </div>
-              <div className="crate-stmt-party-name text-[15px] font-black uppercase text-black leading-snug">
+              <div className="crate-stmt-party-name text-[15px] font-black text-black leading-snug">
                 M/s. {activeCustomer?.name || 'Customer'}
               </div>
               {customerAddressLine && (
@@ -846,15 +914,9 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
 
             <div className="crate-stmt-summary-col col-span-5 p-2.5 pl-3 border-l border-slate-300 bg-slate-50 flex flex-col justify-center gap-1.5">
               <div className="crate-stmt-summary-row flex items-baseline justify-between gap-2 text-[12px] text-black">
-                <span className="font-bold">Closing Crate Balance:</span>
-                <span className="crate-stmt-summary-highlight font-black text-[13.5px] text-right tabular-nums">
-                  {statement.closingCrates} {statement.closingCrates === 1 ? 'Crate' : 'Crates'}
-                </span>
-              </div>
-              <div className="crate-stmt-summary-row flex items-baseline justify-between gap-2 text-[12px] text-black">
-                <span className="font-bold">Total Crates / Total KG:</span>
+                <span className="font-bold">Total Crates:</span>
                 <span className="crate-stmt-summary-highlight font-black text-[13px] text-right tabular-nums">
-                  {statement.closingCrates} Crates / {statement.closingTotalKg} KG
+                  {statement.closingCrates} {statement.closingCrates === 1 ? 'Crate' : 'Crates'}
                 </span>
               </div>
             </div>
@@ -877,7 +939,10 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
             <thead>
               <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                 <th className="px-3 py-3.5 text-center align-middle">Date</th>
-                <th className="px-3 py-3.5 text-center align-middle">Particulars / Reference</th>
+                <th className="px-3 py-3.5 text-center align-middle">
+                  <span className="print:hidden">Particulars / Reference</span>
+                  <span className="hidden print:inline">Particulars</span>
+                </th>
                 <th className="px-3 py-3.5 text-center align-middle">Crate Type</th>
                 <th className="px-2.5 py-3.5 text-center align-middle">
                   <span className="print:hidden">OUT (Issued)</span>
@@ -889,7 +954,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 </th>
                 <th className="px-2.5 py-3.5 text-center align-middle">Type Balance</th>
                 <th className="px-3 py-3.5 text-center align-middle">Total Balance</th>
-                <th className="px-3 py-3.5 text-center align-middle">Total KG</th>
+                <th className="px-3 py-3.5 text-center align-middle print:hidden no-print">Total KG</th>
                 <th className="px-2.5 py-3.5 text-center align-middle print:hidden no-print">Actions</th>
               </tr>
             </thead>
@@ -918,7 +983,8 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                       Boolean(
                         manualTx ||
                           creditSaleByEntryId.get(entry.id) ||
-                          cashSaleByEntryId.get(entry.id)
+                          cashSaleByEntryId.get(entry.id) ||
+                          findSaleProceedsForEntry(entry)
                       );
                     const visibilityClass =
                       mode === 'screen' ? 'print:hidden' : 'hidden print:table-row';
@@ -990,7 +1056,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                           {entry.balance} {entry.balance === 1 ? 'Crate' : 'Crates'}
                         </td>
                         {/* Total KG */}
-                        <td className="px-3 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 align-middle whitespace-nowrap">
+                        <td className="px-3 py-3 text-right font-mono-numbers text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400 align-middle whitespace-nowrap print:hidden no-print">
                           {entry.totalKg} KG
                         </td>
                         {/* Actions */}
@@ -1065,7 +1131,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 <td className="px-3 py-3 text-right font-mono-numbers text-base font-black text-slate-900 dark:text-white align-middle whitespace-nowrap">
                   {statement.closingCrates} {statement.closingCrates === 1 ? 'Crate' : 'Crates'}
                 </td>
-                <td className="px-3 py-3 text-right font-mono-numbers text-base font-black text-sky-700 dark:text-sky-300 align-middle whitespace-nowrap">
+                <td className="px-3 py-3 text-right font-mono-numbers text-base font-black text-sky-700 dark:text-sky-300 align-middle whitespace-nowrap print:hidden no-print">
                   {statement.closingTotalKg} KG
                 </td>
                 <td className="print:hidden no-print" />
@@ -1076,7 +1142,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 <td colSpan={9} className="ledger-closing-meta-cell p-0 pt-2.5 bg-white text-black">
                   <div className="crate-stmt-closing-card border border-slate-400 rounded-md p-2.5 bg-slate-50 flex items-center justify-between gap-4 text-black">
                     <div className="min-w-0 flex-1">
-                      <div className="crate-stmt-closing-heading text-[10.5px] font-black uppercase tracking-[0.12em] text-black mb-1">
+                      <div className="crate-stmt-closing-heading text-[10.5px] font-black tracking-[0.12em] text-black mb-1">
                         Closing Crate Summary — {activeCustomer?.name || 'Customer'}
                       </div>
                       <div className="crate-stmt-type-breakdown flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-bold text-black">
@@ -1101,21 +1167,12 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                           {statement.closingCrates} {statement.closingCrates === 1 ? 'Crate' : 'Crates'}
                         </span>
                       </div>
-                      <div className="crate-stmt-closing-line text-[12px] font-extrabold uppercase text-black mt-0.5">
-                        Total KG:{' '}
-                        <span className="crate-stmt-closing-big text-[15px] font-black">
-                          {statement.closingTotalKg} KG
-                        </span>
-                      </div>
                     </div>
                   </div>
 
-                  <div className="crate-stmt-signatory-row px-1 pt-3 pb-1 flex justify-between items-end text-[10.5px] bg-white text-black">
-                    <div className="text-[10.5px] font-medium text-black">
-                      Software Developed By: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
-                    </div>
+                  <div className="crate-stmt-signatory-row px-1 pt-3 pb-1 flex justify-end items-end text-[10.5px] bg-white text-black">
                     <div className="text-right shrink-0">
-                      <div className="text-[11px] font-bold uppercase text-black">
+                      <div className="text-[11px] font-bold text-black">
                         {formatCompanySignature(currentProfile)}
                       </div>
                       <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
@@ -1163,9 +1220,9 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
 
       {/* Manual Crate Adjustment Modal */}
       {isAdjustmentModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+          <div className="w-full max-w-lg max-h-[90vh] max-h-[90dvh] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {editingCrateTx ? 'Edit Crate Return or Adjustment' : 'Record Crate Return or Adjustment'}
               </h3>
@@ -1181,7 +1238,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveAdjustment} className="space-y-4 p-5">
+            <form onSubmit={handleSaveAdjustment} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 p-5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Customer
@@ -1283,7 +1340,23 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                   }}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white font-medium"
                 >
-                  {crateTypes.map((ct) => {
+                  {editingCrateTx &&
+                    effectiveAdjustCrateTypeId &&
+                    !selectableCrateTypes.some((ct) => ct.id === effectiveAdjustCrateTypeId) && (() => {
+                      const histCt =
+                        crateTypes.find((c) => c.id === effectiveAdjustCrateTypeId) ||
+                        HISTORICAL_CRATE_TYPE_META[effectiveAdjustCrateTypeId];
+                      const histLabel = histCt?.name || editingCrateTx.crateName || effectiveAdjustCrateTypeId;
+                      const histTb = selectedCustomerId
+                        ? getCustomerCrateBalanceByType(selectedCustomerId, effectiveAdjustCrateTypeId).balance
+                        : 0;
+                      return (
+                        <option key={effectiveAdjustCrateTypeId} value={effectiveAdjustCrateTypeId} disabled>
+                          {histLabel} (Historical) — Current Balance: {histTb}
+                        </option>
+                      );
+                    })()}
+                  {selectableCrateTypes.map((ct) => {
                     const tb = selectedCustomerId
                       ? getCustomerCrateBalanceByType(selectedCustomerId, ct.id).balance
                       : 0;
@@ -1375,7 +1448,7 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   data-crate-adj-modal-print="true"
@@ -1465,6 +1538,16 @@ export const CrateStatementView: React.FC<CrateStatementViewProps> = ({
           onClose={() => setEditingCashSale(null)}
           editItem={editingCashSale}
           onSaved={() => setEditingCashSale(null)}
+        />
+      )}
+
+      {/* Edit Sale Proceeds Modal */}
+      {editingSaleProceeds && (
+        <SaleProceedsModal
+          isOpen={Boolean(editingSaleProceeds)}
+          onClose={() => setEditingSaleProceeds(null)}
+          editItem={editingSaleProceeds}
+          onSaved={() => setEditingSaleProceeds(null)}
         />
       )}
     </div>

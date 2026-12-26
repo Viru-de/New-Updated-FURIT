@@ -6,11 +6,17 @@ import {
   SaleProceeds,
 } from '../../types';
 import { db } from '../../services/db';
-import { Building2, Loader2, Printer, X } from 'lucide-react';
+import { Building2, Eye, EyeOff, Loader2, Printer, X } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { formatCompanySignature, formatDate } from '../../utils/formatters';
-import { applyPrintPageSize, clearPrintPageSize, triggerPrint } from '../../utils/pdfAndShareEngine';
+import {
+  applyPrintPageSize,
+  clearPrintPageSize,
+  downloadPdfFromElement,
+  shareToWhatsApp,
+  triggerPrint,
+} from '../../utils/pdfAndShareEngine';
 import {
   formatSaleProceedShortParticulars,
   sanitizeOpeningBalanceLabel,
@@ -56,6 +62,11 @@ export interface SaleProceedsLedgerPrintModalProps {
   };
   totalQty: number;
   saleProceedsMap: Map<string, SaleProceeds>;
+  initialFormat?: SaleProceedsLedgerPrintFormat;
+  showNote?: boolean;
+  onToggleShowNote?: () => void;
+  autoAction?: { type: 'download' | 'whatsapp'; nonce: number } | null;
+  onAutoActionComplete?: () => void;
 }
 
 const PREVIEW_CANVAS_CLASS: Record<SaleProceedsLedgerPrintFormat, string> = {
@@ -74,9 +85,13 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
   onProfileChange,
   ledger,
   printedDateLabel,
-  crateSummary,
   totalQty,
   saleProceedsMap,
+  initialFormat = 'a4',
+  showNote = true,
+  onToggleShowNote,
+  autoAction = null,
+  onAutoActionComplete,
 }) => {
   const profiles = db.getCompanyProfiles();
   const defaultProfile = db.getDefaultProfile() || profiles[0];
@@ -84,10 +99,16 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
   const [localProfileId, setLocalProfileId] = useState<string>(
     selectedProfileId || defaultProfile?.id || profiles[0]?.id || ''
   );
-  // Always default to A4 when Print Preview opens
-  const [selectedFormat, setSelectedFormat] = useState<SaleProceedsLedgerPrintFormat>('a4');
+  // Default to A4 Long ST (or caller's selected format) when Print Preview opens
+  const [selectedFormat, setSelectedFormat] = useState<SaleProceedsLedgerPrintFormat>(initialFormat);
+  const [localShowNote, setLocalShowNote] = useState<boolean>(showNote);
   const [isPrinting, setIsPrinting] = useState(false);
   const isPrintingRef = React.useRef(false);
+  const handledAutoActionNonceRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    setLocalShowNote(showNote);
+  }, [showNote]);
 
   useEffect(() => {
     if (selectedProfileId) {
@@ -97,11 +118,13 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedFormat('a4');
+      setSelectedFormat(initialFormat);
       isPrintingRef.current = false;
       setIsPrinting(false);
+    } else {
+      handledAutoActionNonceRef.current = null;
     }
-  }, [isOpen]);
+  }, [isOpen, initialFormat]);
 
   const activeProfileId =
     localProfileId || selectedProfileId || defaultProfile?.id || profiles[0]?.id || '';
@@ -115,6 +138,28 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
   const isShortFormat = selectedFormat === 'a5-short' || selectedFormat === 'a4-short';
   const statementHeading = isShortFormat ? 'Short Statement' : 'Long Statement';
   const isA5Paper = paperSize === 'a5';
+  const resolvedShowNote = onToggleShowNote ? showNote : localShowNote;
+  const handleToggleNote = () => {
+    if (onToggleShowNote) {
+      onToggleShowNote();
+    } else {
+      setLocalShowNote((prev) => !prev);
+    }
+  };
+  const customerAddressLine = resolvedPrintCustomer
+    ? [
+        resolvedPrintCustomer.address?.trim(),
+        resolvedPrintCustomer.city?.trim(),
+        resolvedPrintCustomer.state?.trim(),
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
+  const customerNoteText = (resolvedPrintCustomer?.notes || '').trim();
+  const shouldDisplayCustomerNote = Boolean(resolvedShowNote && customerNoteText);
+  const hasHeaderSecondaryLine = Boolean(
+    resolvedPrintCustomer && (customerAddressLine || shouldDisplayCustomerNote)
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -159,6 +204,94 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
       clearPrintPageSize('sale-proceeds-preview-print-area');
     };
   }, [isOpen]);
+
+  // Execute autoAction (Download PDF / WhatsApp Share) triggered from the main ledger toolbar
+  // directly against the live Print Preview element so PDF output is 100% identical.
+  useEffect(() => {
+    if (!isOpen || !autoAction || handledAutoActionNonceRef.current === autoAction.nonce) {
+      return;
+    }
+    if (selectedFormat !== initialFormat) return;
+    handledAutoActionNonceRef.current = autoAction.nonce;
+
+    const currentOption =
+      SALE_PROCEEDS_FORMAT_OPTIONS.find((opt) => opt.key === selectedFormat) ||
+      SALE_PROCEEDS_FORMAT_OPTIONS[2];
+    const targetPaperSize = currentOption.paperSize;
+    const customerPart = selectedCustomer
+      ? `${selectedCustomer.name.replace(/\s+/g, '_')}_`
+      : resolvedPrintCustomer?.name
+      ? `${resolvedPrintCustomer.name.replace(/\s+/g, '_')}_`
+      : '';
+    const targetFilename = `Sale_Proceeds_Ledger_${customerPart}${printedDateLabel.replace(
+      /[^a-zA-Z0-9-]+/g,
+      '_'
+    )}_${selectedFormat.toUpperCase()}`;
+    const targetTitle = selectedCustomer
+      ? `Sale Proceeds Ledger — ${selectedCustomer.name} (${currentOption.label})`
+      : `Sale Proceeds Ledger Statement (${currentOption.label})`;
+    const targetSummary = `Account: Sale Proceeds Ledger${
+      selectedCustomer
+        ? `\nCustomer: ${selectedCustomer.name}`
+        : resolvedPrintCustomer?.name
+        ? `\nCustomer: ${resolvedPrintCustomer.name}`
+        : ''
+    }\nDate: ${printedDateLabel}\nTotal Debit: ₹${ledger.totalDebit.toLocaleString(
+      'en-IN'
+    )}\nTotal Credit: ₹${ledger.totalCredit.toLocaleString(
+      'en-IN'
+    )}\nClosing Balance: ₹${ledger.closingBalance.toLocaleString('en-IN')}`;
+
+    let cancelled = false;
+    const run = async () => {
+      await new Promise<void>((resolve) => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+        } else {
+          setTimeout(resolve, 40);
+        }
+      });
+      if (cancelled) return;
+      try {
+        if (autoAction.type === 'download') {
+          await downloadPdfFromElement(
+            'sale-proceeds-preview-print-area',
+            targetFilename,
+            targetPaperSize
+          );
+        } else {
+          await shareToWhatsApp({
+            elementId: 'sale-proceeds-preview-print-area',
+            filename: targetFilename,
+            customerMobile: resolvedPrintCustomer?.mobile || selectedCustomer?.mobile,
+            title: targetTitle,
+            summaryText: targetSummary,
+            paperSize: targetPaperSize,
+          });
+        }
+      } catch (err) {
+        console.error('Sale proceeds ledger PDF action failed:', err);
+      } finally {
+        if (!cancelled) {
+          onAutoActionComplete?.();
+        }
+      }
+    };
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isOpen,
+    autoAction,
+    selectedFormat,
+    initialFormat,
+    selectedCustomer,
+    resolvedPrintCustomer,
+    printedDateLabel,
+    ledger,
+    onAutoActionComplete,
+  ]);
 
   if (!isOpen) return null;
 
@@ -280,6 +413,28 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                 );
               })}
             </div>
+            <button
+              type="button"
+              aria-pressed={resolvedShowNote}
+              onClick={handleToggleNote}
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] sm:text-xs font-semibold cursor-pointer transition-colors border ${
+                resolvedShowNote
+                  ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+              title={
+                resolvedShowNote
+                  ? 'Hide customer note from statement print and PDF'
+                  : 'Show customer note next to address in statement print and PDF'
+              }
+            >
+              {resolvedShowNote ? (
+                <EyeOff className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Eye className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{resolvedShowNote ? 'Hide Note' : 'Show Note'}</span>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -344,9 +499,37 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                 {/* Top-Left: M/s: Customer Name or ALL CUSTOMERS */}
                 <div className="max-w-[65%] min-w-0">
                   {resolvedPrintCustomer ? (
-                    <div className="sp-ledger-party-name text-[17px] font-extrabold text-black uppercase tracking-tight leading-tight break-words">
-                      M/s: {renderWithHindiTextBoost(resolvedPrintCustomer.name || 'Customer')}
-                    </div>
+                    <>
+                      <div className="sp-ledger-party-name text-[17px] font-extrabold text-black tracking-tight leading-tight break-words">
+                        M/s: {renderWithHindiTextBoost(resolvedPrintCustomer.name || 'Customer')}
+                      </div>
+                      {hasHeaderSecondaryLine && (
+                        <div
+                          className={`mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
+                            isA5Paper ? 'text-[10px]' : 'text-[11.5px]'
+                          } text-black leading-snug`}
+                        >
+                          {customerAddressLine && (
+                            <span className="font-semibold text-black break-words">
+                              {renderWithHindiTextBoost(customerAddressLine)}
+                            </span>
+                          )}
+                          {shouldDisplayCustomerNote && (
+                            <span
+                              data-customer-ledger-note="true"
+                              className="inline-flex items-baseline gap-1 rounded-sm border border-black/60 px-1.5 py-0.5 bg-slate-50 print:bg-transparent font-semibold text-black break-words max-w-full"
+                            >
+                              <span className="font-extrabold uppercase tracking-wide shrink-0">
+                                Note:
+                              </span>
+                              <span className="break-words">
+                                {renderWithHindiTextBoost(customerNoteText)}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <div className="sp-ledger-party-name text-[17px] font-extrabold text-black uppercase tracking-tight leading-tight">
                       ALL CUSTOMERS
@@ -428,7 +611,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                             </td>
                             <td className="py-1.5 px-2.5 text-[13px] font-bold text-black align-top box-border overflow-hidden">
                               {isOb ? (
-                                <span className="font-bold text-[13px] text-black uppercase break-words">
+                                <span className="font-bold text-[13px] text-black break-words">
                                   {renderWithHindiTextBoost(cleanPrimaryRef || 'Opening Balance')}
                                 </span>
                               ) : (
@@ -446,7 +629,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                   {(cleanAccountRef || shortInfo.qty > 0) && (
                                     <div className="sp-tx-meta flex items-baseline gap-2.5 shrink-0 ml-auto font-bold text-black tabular-nums">
                                       {cleanAccountRef && (
-                                        <span className="uppercase font-bold whitespace-nowrap">
+                                        <span className="font-bold whitespace-nowrap">
                                           {renderWithHindiTextBoost(cleanAccountRef)}
                                         </span>
                                       )}
@@ -480,7 +663,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                         colSpan={2}
                         className="pt-1.5 pb-0.5 px-2 text-left text-[13.5px] font-extrabold text-black align-top box-border"
                       >
-                        <div>Crate Balance: {crateSummary.balanceCrate}</div>
+                        &nbsp;
                       </td>
                       <td className="pt-1.5 pb-0.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums align-top box-border overflow-hidden">
                         {ledger.totalDebit > 0 ? Number(ledger.totalDebit).toFixed(2) : ''}
@@ -497,10 +680,13 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                         colSpan={2}
                         className="py-1 px-2 text-left text-[13.5px] font-extrabold text-black align-top box-border"
                       >
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
-                          <span>= {crateSummary.balanceCrate}</span>
-                          {totalQty > 0 && <span>Total Qty: {totalQty}</span>}
-                        </div>
+                        {totalQty > 0 ? (
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
+                            <span>Total Qty: {totalQty}</span>
+                          </div>
+                        ) : (
+                          <>&nbsp;</>
+                        )}
                       </td>
                       <td
                         colSpan={3}
@@ -522,21 +708,13 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                       </td>
                     </tr>
                     <tr className="ledger-closing-meta-row bg-white text-black">
-                      <td colSpan={5} className="ledger-closing-meta-cell px-2 pt-2 pb-1 bg-white text-black">
-                        <div className="flex justify-between items-end text-[10.5px] bg-white text-black">
-                          <div className="text-[10.5px] font-medium text-black">
-                            Software Developed By:{' '}
-                            {renderWithHindiTextBoost(
-                              currentProfile.softwareDevelopedBy ||
-                                defaultProfile.softwareDevelopedBy ||
-                                'Klyia Technology'
-                            )}
-                          </div>
+                      <td colSpan={5} className="ledger-closing-meta-cell px-2 pt-5 pb-2 bg-white text-black">
+                        <div className="flex justify-end items-end text-[10.5px] bg-white text-black">
                           <div className="text-right shrink-0">
-                            <div className="text-[10.5px] font-bold uppercase text-black">
+                            <div className="text-[10.5px] font-bold text-black">
                               {renderWithHindiTextBoost(formatCompanySignature(currentProfile))}
                             </div>
-                            <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
+                            <div className="text-[9.5px] uppercase tracking-wider text-black mt-9">
                               AUTHORISED SIGNATURE
                             </div>
                           </div>
@@ -550,11 +728,11 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
               <div className="w-full overflow-visible">
                 <table className="ledger-ref-table sp-detailed-ref-table w-full table-fixed box-border text-left text-[13px] border-collapse bg-white text-black">
                   <colgroup>
-                    <col style={{ width: isA5Paper ? '16%' : '94px' }} />
-                    <col style={isA5Paper ? { width: '41%' } : undefined} />
-                    <col style={{ width: isA5Paper ? '13.5%' : '104px' }} />
-                    <col style={{ width: isA5Paper ? '13.5%' : '104px' }} />
-                    <col style={{ width: isA5Paper ? '16%' : '116px' }} />
+                    <col style={{ width: isA5Paper ? '14.5%' : '12.5%' }} />
+                    <col style={{ width: '47.5%' }} />
+                    <col style={{ width: isA5Paper ? '12.5%' : '13%' }} />
+                    <col style={{ width: isA5Paper ? '12%' : '13%' }} />
+                    <col style={{ width: isA5Paper ? '13.5%' : '14%' }} />
                   </colgroup>
                   <thead>
                     <tr className="border-t border-b border-black bg-white text-[13.5px] font-extrabold uppercase tracking-wider text-black">
@@ -604,7 +782,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                             rawItems.push({
                               name: it.fruitName,
                               qty: it.quantity,
-                              unit: it.unit || 'Box',
+                              unit: it.unit || '',
                               weight:
                                 it.weight ??
                                 it.kg ??
@@ -618,7 +796,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                             rawItems.push({
                               name: it.name,
                               qty: it.qty,
-                              unit: it.unit || 'Box',
+                              unit: it.unit || '',
                               weight:
                                 entry.subDetails.items.length === 1 && topWeight ? topWeight : undefined,
                               rate: it.rate,
@@ -690,13 +868,17 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                   {/* PARTICULARS */}
                                   <td className="py-1.5 px-2.5 text-[13px] font-bold text-black align-top border-r border-black/35 box-border overflow-hidden">
                                     {isOb ? (
-                                      <div className="ledger-tx-block font-bold text-[13px] text-black uppercase break-words">
+                                      <div className="ledger-tx-block font-bold text-[13px] text-black break-words">
                                         {renderWithHindiTextBoost(cleanObLabel)}
                                       </div>
                                     ) : (
                                       <div className="ledger-tx-block space-y-0.5 max-w-full min-w-0">
                                         {/* Line 1: Transaction number on Left, Account Ref / Qty on Right */}
-                                        <div className="sp-tx-header flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0">
+                                        <div
+                                          className={`sp-tx-header flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 ${
+                                            isA5Paper ? 'text-[10px]' : 'text-[13px]'
+                                          } font-bold leading-snug text-black max-w-full min-w-0`}
+                                        >
                                           <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
                                             <span className="sp-tx-ref font-bold text-black min-w-0 break-words">
                                               {renderWithHindiTextBoost(cleanPrimaryRef)}
@@ -705,33 +887,43 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                             {isFirstChunk &&
                                               sp?.challanDate &&
                                               sp.challanDate !== sp.date && (
-                                                <span className="text-[13px] font-bold text-black">
+                                                <span
+                                                  className={`${
+                                                    isA5Paper ? 'text-[10px]' : 'text-[13px]'
+                                                  } font-bold text-black`}
+                                                >
                                                   Challan Dt: {formatDate(sp.challanDate)}
                                                 </span>
                                               )}
                                             {isFirstChunk &&
                                               !resolvedPrintCustomer &&
                                               (sp?.customerName || entry.customerName) && (
-                                                <span className="text-[13px] font-bold text-black break-words">
+                                                <span
+                                                  className={`${
+                                                    isA5Paper ? 'text-[10px]' : 'text-[13px]'
+                                                  } font-bold text-black break-words`}
+                                                >
                                                   ({renderWithHindiTextBoost(sp?.customerName || entry.customerName)})
                                                 </span>
                                               )}
                                           </div>
-                                          <div className="flex items-baseline gap-2.5 shrink-0 ml-auto font-bold text-black tabular-nums">
-                                            {cleanAccountRef && (
-                                              <span className="uppercase font-bold whitespace-nowrap">
-                                                {renderWithHindiTextBoost(cleanAccountRef)}
-                                              </span>
-                                            )}
-                                            {isFirstChunk && txQty > 0 && (
-                                              <span className="font-bold whitespace-nowrap">
-                                                Qty:{txQty}
-                                              </span>
-                                            )}
-                                          </div>
+                                          {(cleanAccountRef || (isFirstChunk && txQty > 0)) && (
+                                            <div className="flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
+                                              {cleanAccountRef && (
+                                                <span className="font-bold whitespace-nowrap">
+                                                  {renderWithHindiTextBoost(cleanAccountRef)}
+                                                </span>
+                                              )}
+                                              {isFirstChunk && txQty > 0 && (
+                                                <span className="font-bold whitespace-nowrap">
+                                                  Qty:{txQty}
+                                                </span>
+                                              )}
+                                            </div>
+                                          )}
                                         </div>
 
-                                        {/* Item details: Name on Left, Qty Unit [Weight] / Rate = Amount on Right */}
+                                        {/* Item details: Name on Left, Qty Unit [Weight] / ₹Rate = Amount on Right (matches Customer Ledger Statement) */}
                                         {chunkItems.length > 0 ? (
                                           <div className="space-y-0.5 text-black max-w-full min-w-0">
                                             {chunkItems.map((it, iIdx) => {
@@ -743,9 +935,19 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                               return (
                                                 <div
                                                   key={iIdx}
-                                                  className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0"
+                                                  className={`sp-detail-line flex flex-wrap items-baseline justify-between ${
+                                                    isA5Paper
+                                                      ? 'gap-x-1.5 text-[10px]'
+                                                      : 'gap-x-2 text-[13px]'
+                                                  } gap-y-0.5 font-bold leading-snug text-black max-w-full min-w-0`}
                                                 >
-                                                  <span className="font-bold text-black uppercase min-w-0 break-words">
+                                                  <span
+                                                    className={
+                                                      isA5Paper
+                                                        ? 'font-bold text-black flex-1 min-w-[70px] break-words'
+                                                        : 'font-bold text-black min-w-0 break-words'
+                                                    }
+                                                  >
                                                     {renderWithHindiTextBoost(it.name || 'Item')}
                                                   </span>
                                                   <span className="font-bold text-black text-right ml-auto max-w-full whitespace-normal tabular-nums">
@@ -755,7 +957,7 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                                     {it.weight && Number(it.weight) > 0 ? (
                                                       <span className="whitespace-nowrap">{` ${it.weight}kg`}</span>
                                                     ) : null}
-                                                    <span className="whitespace-nowrap">{` / ${Number(
+                                                    <span className="whitespace-nowrap">{` / ₹${Number(
                                                       itRate.toFixed(2)
                                                     )}`}</span>
                                                     {itAmount > 0 ? (
@@ -771,17 +973,23 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                         ) : isFirstChunk &&
                                           sp &&
                                           (sp.quantity > 0 || sp.rate > 0) ? (
-                                          <div className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold text-black tabular-nums max-w-full min-w-0">
+                                          <div
+                                            className={`sp-detail-line flex flex-wrap items-baseline justify-between ${
+                                              isA5Paper
+                                                ? 'gap-x-1.5 text-[10px]'
+                                                : 'gap-x-2 text-[13px]'
+                                            } gap-y-0.5 font-bold text-black max-w-full min-w-0 tabular-nums`}
+                                          >
                                             <span>&nbsp;</span>
                                             <span className="text-right ml-auto max-w-full whitespace-normal">
                                               <span className="whitespace-nowrap sp-qty-nowrap">
-                                                {sp.quantity} {renderWithHindiTextBoost(sp.unit || 'Crate')}
+                                                {sp.quantity} {renderWithHindiTextBoost(sp.unit || '')}
                                               </span>
                                               {topWeight ? (
                                                 <span className="whitespace-nowrap">{` ${topWeight}kg`}</span>
                                               ) : null}
                                               {sp.rate ? (
-                                                <span className="whitespace-nowrap">{` / ${sp.rate}`}</span>
+                                                <span className="whitespace-nowrap">{` / ₹${sp.rate}`}</span>
                                               ) : null}
                                               {sp.amount ? (
                                                 <span className="whitespace-nowrap">{` = ${Number(
@@ -792,20 +1000,26 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                                           </div>
                                         ) : null}
 
-                                        {/* Expenses Breakdown: attached to the transaction's final chunk */}
+                                        {/* Expenses Breakdown: attached to the transaction's final chunk (matches Customer Ledger Statement) */}
                                         {isLastChunk && txExpenses.length > 0 && (
-                                          <div className="sp-expense-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0">
-                                            <span className="min-w-0 break-words">
+                                          <div
+                                            className={`sp-expense-line flex items-start justify-between gap-x-2 ${
+                                              isA5Paper ? 'text-[10px]' : 'text-[13px]'
+                                            } font-bold leading-snug text-black max-w-full min-w-0`}
+                                          >
+                                            <div className="flex flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
                                               {txExpenses.map((e, eIdx) => (
-                                                <React.Fragment key={eIdx}>
-                                                  {eIdx > 0 ? '  ' : ''}
+                                                <span key={eIdx} className="whitespace-nowrap">
                                                   {renderWithHindiTextBoost(e.name)}{' '}
                                                   {Number(Number(e.amount).toFixed(2))}
-                                                </React.Fragment>
+                                                  {!isA5Paper && eIdx < txExpenses.length - 1
+                                                    ? ','
+                                                    : ''}
+                                                </span>
                                               ))}
-                                            </span>
+                                            </div>
                                             {totalExpenseSum > 0 && (
-                                              <span className="font-bold shrink-0 ml-auto tabular-nums">
+                                              <span className="font-bold shrink-0 whitespace-nowrap ml-auto tabular-nums">
                                                 {Number(totalExpenseSum.toFixed(2))}
                                               </span>
                                             )}
@@ -838,17 +1052,19 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                     )}
                   </tbody>
                   <tfoot>
-                    {/* Total Row with Crate Balance on Left and Debit/Credit Totals aligned under columns */}
+                    {/* Total Row with Debit/Credit Totals aligned under columns (Crate Balance hidden in print) */}
                     <tr className="border-t border-b border-black text-[13.5px] bg-white text-black">
                       <td
                         colSpan={2}
                         className="py-1.5 px-2 text-left text-[13.5px] font-extrabold text-black border-r border-black/35 align-top box-border"
                       >
-                        <div>Crate Balance: {crateSummary.balanceCrate}</div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
-                          <span>= {crateSummary.balanceCrate}</span>
-                          {totalQty > 0 && <span>Total Qty: {totalQty}</span>}
-                        </div>
+                        {totalQty > 0 ? (
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
+                            <span>Total Qty: {totalQty}</span>
+                          </div>
+                        ) : (
+                          <>&nbsp;</>
+                        )}
                       </td>
                       <td className="py-1.5 px-2 text-right text-[13.5px] font-extrabold text-black whitespace-nowrap tabular-nums border-r border-black/35 align-top box-border overflow-hidden">
                         {ledger.totalDebit > 0 ? Number(ledger.totalDebit).toFixed(2) : ''}
@@ -877,20 +1093,12 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                               : ''}
                           </span>
                         </div>
-                        <div className="px-2 pt-2 pb-1 flex justify-between items-end text-[10.5px] bg-white text-black">
-                          <div className="text-[10.5px] font-medium text-black">
-                            Software Developed By:{' '}
-                            {renderWithHindiTextBoost(
-                              currentProfile.softwareDevelopedBy ||
-                                defaultProfile.softwareDevelopedBy ||
-                                'Klyia Technology'
-                            )}
-                          </div>
+                        <div className="px-2 pt-5 pb-2 flex justify-end items-end text-[10.5px] bg-white text-black">
                           <div className="text-right shrink-0">
-                            <div className="text-[10.5px] font-bold uppercase text-black">
+                            <div className="text-[10.5px] font-bold text-black">
                               {renderWithHindiTextBoost(formatCompanySignature(currentProfile))}
                             </div>
-                            <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
+                            <div className="text-[9.5px] uppercase tracking-wider text-black mt-9">
                               AUTHORISED SIGNATURE
                             </div>
                           </div>
@@ -905,10 +1113,26 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
             {/* Dynamic Page Footer */}
             <div
               data-sp-page-footer="true"
-              className="sp-page-footer mt-2 pt-1 border-t border-slate-300 flex justify-between items-center text-[10.5px] font-medium text-black bg-white"
+              className="sp-page-footer mt-2 flex flex-col gap-0.5 text-[10.5px] font-medium text-black bg-white"
             >
-              <span>{renderWithHindiTextBoost(currentProfile.name || defaultProfile.name)}</span>
-              <span data-sp-page-number="true"></span>
+              <div className="w-full flex justify-between items-baseline gap-2 leading-tight pb-0.5 border-b border-dotted border-black">
+                <span className="font-bold text-black text-left" data-sp-footer-company="true">
+                  {renderWithHindiTextBoost(
+                    currentProfile.name || defaultProfile.name || 'HARIKRIPA FRUIT COMPANY'
+                  )}
+                </span>
+                <span className="font-bold text-black text-right whitespace-nowrap shrink-0" data-sp-page-number="true"></span>
+              </div>
+              <div className="w-full flex justify-start text-left leading-tight pt-0.5">
+                <span data-sp-footer-dev="true">
+                  Software Developed By:{' '}
+                  {renderWithHindiTextBoost(
+                    currentProfile.softwareDevelopedBy ||
+                      defaultProfile.softwareDevelopedBy ||
+                      'Klyia Technology'
+                  )}
+                </span>
+              </div>
             </div>
           </div>
         </div>

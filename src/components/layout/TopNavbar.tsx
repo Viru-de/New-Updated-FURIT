@@ -505,7 +505,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                     {[
                       { id: 'cashSales', label: 'Cash Sale', icon: Banknote },
                       { id: 'creditSales', label: 'Credit Sale', icon: ShoppingBag },
-                      { id: 'receipts', label: 'Receipt / Cash A/C', icon: CreditCard },
+                      { id: 'receipts', label: 'Receipts', icon: CreditCard },
                       { id: 'customerLedger', label: 'Customer Ledger', icon: Users },
                       { id: 'saleProceeds', label: 'Sale Proceeds', icon: TrendingUp },
                       { id: 'saleProceedsLedger', label: 'Sale Proceeds Ledger', icon: BookOpen },
@@ -920,7 +920,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                     {[
                       { id: 'cashSales', label: 'Cash Sale', icon: Banknote },
                       { id: 'creditSales', label: 'Credit Sale', icon: ShoppingBag },
-                      { id: 'receipts', label: 'Receipt / Cash A/C', icon: CreditCard },
+                      { id: 'receipts', label: 'Receipts', icon: CreditCard },
                       { id: 'customerLedger', label: 'Customer Ledger', icon: Users },
                       { id: 'saleProceeds', label: 'Sale Proceeds', icon: TrendingUp },
                       { id: 'saleProceedsLedger', label: 'Sale Proceeds Ledger', icon: BookOpen },

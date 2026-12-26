@@ -153,7 +153,7 @@ function runTests() {
   }
   // Check known existing items
   const orange = catalog.find((f) => f.name.toLowerCase().includes('orange'));
-  if (orange && orange.defaultRate <= 0) {
+  if (orange && orange.defaultRate !== undefined && orange.defaultRate !== null && orange.defaultRate <= 0) {
     throw new Error('FAIL: Existing orange price corrupted');
   }
   console.log(`✓ 15. Existing database catalog intact (${catalog.length} items checked)`);

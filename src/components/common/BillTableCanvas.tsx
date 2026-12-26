@@ -1,6 +1,6 @@
 import React from 'react';
 import { CompanyProfile, CrateMovementItem } from '../../types';
-import { formatDate, formatBillAmount, formatCompanySignature, formatCleanBillNumber } from '../../utils/formatters';
+import { formatDate, formatBillAmount, formatCleanBillNumber } from '../../utils/formatters';
 import {
   BillingLineItem,
   formatBillQtyWithUnit,
@@ -43,6 +43,7 @@ export interface BillTableCanvasProps {
   pageSize?: BillPaperSize;
   isLivePreview?: boolean;
   challanDate?: string;
+  isGroupSale?: boolean;
 }
 
 export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
@@ -73,6 +74,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
   profile,
   pageSize = 'a5',
   isLivePreview = false,
+  isGroupSale = false,
 }) => {
   const currentProfile = profile || db.getDefaultProfile() || db.getCompanyProfiles()[0];
   const fruitsCatalog = db.getFruits();
@@ -115,34 +117,63 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
   const isB6 = pageSize === 'b6';
   const isA5 = pageSize === 'a5';
 
-  // On B7 (105 x 148.5 mm portrait), paginate cleanly at max 10 items per page and never add artificial blank rows
-  const b7PageSizeLimit = 10;
-  const b7ItemPages: BillingLineItem[][] = isB7
-    ? items.length === 0
-      ? [[]]
-      : Array.from({ length: Math.ceil(items.length / b7PageSizeLimit) }, (_, pageIdx) =>
-          items.slice(pageIdx * b7PageSizeLimit, (pageIdx + 1) * b7PageSizeLimit)
-        )
-    : [items];
+  // On B7 (105 x 148.5 mm portrait): keep single-page bills <= 10 items on 1 page.
+  // For multi-page bills, Page 2+ omits the company header so it can hold more entries cleanly without unnecessary page breaks.
+  const b7ItemPages: BillingLineItem[][] = (() => {
+    if (!isB7) return [items];
+    if (items.length <= 10) return [items];
+    const p1Max = 13;
+    const contMax = 18;
+    const lastMax = 12;
+    const pages: BillingLineItem[][] = [];
+    let idx = 0;
+    while (idx < items.length) {
+      const remaining = items.length - idx;
+      if (idx === 0) {
+        if (remaining <= p1Max + 1) {
+          // Leave 2 items for the final page so the totals block never floats alone
+          const take = Math.max(1, remaining - 2);
+          pages.push(items.slice(idx, idx + take));
+          idx += take;
+        } else {
+          pages.push(items.slice(idx, idx + p1Max));
+          idx += p1Max;
+        }
+      } else if (remaining <= lastMax) {
+        pages.push(items.slice(idx));
+        break;
+      } else if (remaining <= contMax + 1) {
+        const take = Math.max(1, remaining - 2);
+        pages.push(items.slice(idx, idx + take));
+        idx += take;
+      } else {
+        pages.push(items.slice(idx, idx + contMax));
+        idx += contMax;
+      }
+    }
+    return pages.length > 0 ? pages : [[]];
+  })();
+  const getB7PageStartSerial = (pageIdx: number): number =>
+    b7ItemPages.slice(0, pageIdx).reduce((sum, p) => sum + p.length, 0);
 
   const displayedItems = isB7 ? b7ItemPages[0] : items;
 
   // Minimum rows for clean mandi layout based on paper size (B7 uses 0 artificial blank rows)
   const minRows =
-    pageSize === 'b7' ? 0 : pageSize === 'b6' ? 4 : pageSize === 'a5' || pageSize === 'compact' ? 6 : 8;
+    pageSize === 'b7' ? 0 : pageSize === 'b6' ? 4 : pageSize === 'a5' || pageSize === 'compact' ? 5 : 7;
   const blankRowsCount = Math.max(0, minRows - displayedItems.length);
 
   // Width & typography scaling for selected paper size
   const sizeClasses =
     pageSize === 'a4'
-      ? 'max-w-[730px] w-full text-[12px] pt-1 px-4 pb-3 sm:pt-1.5 sm:px-5 sm:pb-4'
+      ? 'max-w-[730px] w-full text-[12px] pt-2 px-4 pb-3 sm:pt-2 sm:px-5 sm:pb-4'
       : pageSize === 'a5'
-      ? 'max-w-[550px] w-full text-[10px] pt-2 px-3 pb-2 sm:pt-2.5 sm:px-3.5 sm:pb-2.5'
+      ? 'max-w-[550px] w-full text-[10px] pt-1.5 px-3 pb-2 sm:pt-2 sm:px-3.5 sm:pb-2.5'
       : pageSize === 'b6'
-      ? 'max-w-[430px] w-full text-[10px] pt-1 px-2.5 pb-1.5 sm:px-3'
+      ? 'max-w-[430px] w-full text-[10px] pt-1.5 px-2.5 pb-1.5 sm:px-3'
       : isB7
       ? 'max-w-[397px] w-full text-[9px] p-0'
-      : 'max-w-[490px] w-full text-[11px] pt-0.5 px-3 pb-2 sm:pt-1 sm:px-3.5 sm:pb-2.5';
+      : 'max-w-[490px] w-full text-[11px] pt-1.5 px-3 pb-2 sm:pt-1.5 sm:px-3.5 sm:pb-2.5';
 
   // Balanced percentage column widths with safe NO. separation and generous ITEM NAME / AMOUNT space
   const colWidths = isB7
@@ -156,42 +187,42 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
       }
     : isB6
     ? {
-        no: '8%',
-        item: '31%',
-        qty: '18%',
+        no: '7%',
+        item: '30%',
+        qty: '17%',
         kg: '11%',
-        rate: '13%',
-        amount: '19%',
+        rate: '15%',
+        amount: '20%',
       }
     : pageSize === 'a4'
     ? {
         no: '6%',
-        item: '36%',
-        qty: '16%',
-        kg: '11%',
-        rate: '13%',
-        amount: '18%',
+        item: '35%',
+        qty: '15%',
+        kg: '10%',
+        rate: '15%',
+        amount: '19%',
       }
     : isA5
     ? {
-        no: '7%',
-        item: '32%',
-        qty: '17%',
-        kg: '12%',
-        rate: '13%',
-        amount: '19%',
-      }
-    : {
-        no: '7%',
+        no: '6%',
         item: '31%',
         qty: '17%',
-        kg: '12%',
-        rate: '13%',
+        kg: '11%',
+        rate: '15%',
         amount: '20%',
+      }
+    : {
+        no: '6%',
+        item: '30%',
+        qty: '17%',
+        kg: '11%',
+        rate: '15%',
+        amount: '21%',
       };
 
   const tablePad = isB7 ? 'px-[3px] py-[3px]' : isB6 ? 'px-1 py-[2px]' : isA5 ? 'px-1 py-[2px]' : 'px-1.5 py-1';
-  const summaryCellPad = isB7 ? 'px-[3px] py-[2px]' : isB6 ? 'px-1 py-[2px]' : isA5 ? 'px-1 py-[2px]' : 'px-1.5 py-1';
+  const summaryCellPad = isB7 ? 'px-[3px] py-[2px]' : isB6 ? 'px-1 py-[1.5px]' : isA5 ? 'px-1 py-[1.5px]' : 'px-1.5 py-[2.5px]';
   const getB7RowHeightClass = (itemCountOnPage: number) => {
     if (itemCountOnPage <= 3) return 'h-[28px] leading-[1.2]';
     if (itemCountOnPage <= 5) return 'h-[26px] leading-[1.2]';
@@ -252,6 +283,9 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
     ? 'text-[9px] print:text-[9px]'
     : 'text-[10.5px] print:text-[11px]';
   const cleanBillNumber = formatCleanBillNumber(billNumber);
+  const isGroupSaleBill =
+    isCreditSale &&
+    (Boolean(isGroupSale) || /^group\s+sale\b/i.test(String(billNumber || '').trim()));
 
   const renderFixedHeaderSection = () => (
     <div className={isB7 ? 'b7-bill-header shrink-0' : ''}>
@@ -268,11 +302,6 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
         <span className={`font-bold uppercase tracking-widest border-b border-black pb-0.5 ${isB7 ? 'text-[9.5px]' : isA5 ? 'text-[11px] sm:text-xs print:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
           {saleType}
         </span>
-        {saleType === 'CASH SALE' && paymentMode && (
-          <span className={`${isB7 ? 'text-[8px] px-1' : isA5 ? 'text-[9px] px-1' : 'text-[10px] px-1.5'} uppercase font-semibold text-emerald-700 bg-emerald-50 print:bg-transparent py-0.2 rounded border border-emerald-200 print:border-none`}>
-            ({paymentMode} PAID)
-          </span>
-        )}
         {isLivePreview && (
           <span className="no-print text-[9px] uppercase font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
             Live Preview
@@ -289,7 +318,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
             <div className={isB7 || isA5 ? 'h-3' : isB6 ? 'h-3.5' : 'h-5'}>&nbsp;</div>
           ) : (
             <>
-              <div className={`font-bold uppercase text-black ${isB7 ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
+              <div className={`font-bold text-black ${isB7 ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : isB6 ? 'text-xs' : isA5 ? 'text-[11px] sm:text-[11.5px]' : 'text-xs sm:text-sm'}`}>
                 M/s: {customerName?.trim() || (saleType === 'CREDIT SALE' ? 'Customer' : '')}
               </div>
             </>
@@ -300,7 +329,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
         <div className={`shrink-0 text-right whitespace-nowrap ${isB7 ? 'text-[8px] print:text-[8.5px]' : isA5 ? 'text-[10px] print:text-[10.5px]' : 'text-[11px] print:text-[12px]'}`}>
           {cleanBillNumber && (
             <div>
-              NO.: <strong>{cleanBillNumber}</strong>
+              {isGroupSaleBill ? 'No. ' : 'NO.: '}<strong>{cleanBillNumber}</strong>
             </div>
           )}
           <div className={isA5 ? 'mt-0' : 'mt-0.5'}>
@@ -644,15 +673,20 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
       style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
     >
       <div className={`${isB7 ? 'mt-1 pt-0.5' : isB6 || isA5 ? 'mt-0.5 pt-0.5' : 'mt-1.5 pt-1'} border-t border-slate-100 print:border-none text-slate-950 dark:text-slate-950 print:text-black`}>
-        <BillWordsAndTermsBlock amount={netTotal} pageSize={pageSize} />
-        <div className={`${isB7 ? 'mt-1 text-[9px] print:text-[9.5px]' : isB6 ? 'mt-1 text-[9.5px] print:text-[10.5px]' : isA5 ? 'mt-1 text-[9.5px] print:text-[9.5px]' : 'mt-1.5 text-xs print:text-[12px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
-          <div>{formatCompanySignature(currentProfile)}</div>
-        </div>
+        <BillWordsAndTermsBlock
+          amount={netTotal}
+          pageSize={pageSize}
+          companyNameRight={
+            pageSize === 'a5' || pageSize === 'a4'
+              ? `FOR, ${(currentProfile?.name || 'HARIKRIPA FRUIT COMPANY').replace(/^FOR,?\s*/i, '').trim()}`
+              : undefined
+          }
+        />
       </div>
 
       {/* Software footer */}
-      <div className={`${isB7 ? 'mt-1 pt-0.5 text-[7.5px]' : isB6 || isA5 ? 'mt-0.5 pt-0.5 text-[7.5px] print:text-[8px]' : 'mt-1.5 pt-0.5 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-slate-300 print:border-black/30 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono`}>
-        Software Developed by: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}
+      <div className={`${isB7 ? 'mt-1 pt-0.5 text-[7.5px]' : isB6 || isA5 ? 'mt-0.5 pt-0.5 text-[7.5px] print:text-[8px]' : 'mt-1.5 pt-0.5 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-slate-300 print:border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono leading-tight`}>
+        <div>Software Developed By: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}</div>
       </div>
     </div>
   );
@@ -667,13 +701,13 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
     return (
       <tr
         key={it.id || serialNo}
-        className={`border-b border-black/40 print:text-black ${customRowHeight || rowHeight}`}
+        className={`print:text-black ${customRowHeight || rowHeight}`}
       >
         <td className={`border-r border-black ${isB7 ? 'border-l-0 px-[2px] py-[3px] text-[10.5px] print:text-[11px] font-bold' : `px-0.5 ${isB6 || isA5 ? 'py-[2px]' : 'py-1'}`} box-border whitespace-nowrap tabular-nums text-center font-mono print:font-bold print:text-black align-middle`}>
           {serialNo}
         </td>
         <td
-          className={`border-r border-black ${isB7 ? 'pl-[4px] pr-[3px] py-[3px] font-bold' : `pl-1.5 pr-1 ${isB6 || isA5 ? 'py-[2px]' : 'py-1'} font-semibold`} box-border print:font-bold uppercase print:text-black align-middle overflow-hidden ${getBillItemNameCellClass(it.fruitName, pageSize, saleType)}`}
+          className={`border-r border-black ${isB7 ? 'pl-[4px] pr-[3px] py-[3px] font-bold' : `pl-1.5 pr-1 ${isB6 || isA5 ? 'py-[2px]' : 'py-1'} font-semibold`} box-border print:font-bold print:text-black align-middle overflow-hidden ${getBillItemNameCellClass(it.fruitName, pageSize, saleType)}`}
         >
           {it.fruitName || 'ITEM'}
         </td>
@@ -713,6 +747,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
         id={isLivePreview ? 'mandi-live-preview-canvas' : 'mandi-print-area'}
         data-paper-size={pageSize}
         data-bill-kind="sale-bill"
+        data-sale-type={isCreditSale ? 'credit' : 'cash'}
         data-compat-105="true"
         data-theme-isolated="true"
         className={`bg-white text-slate-900 font-sans leading-tight ${
@@ -725,7 +760,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
         {b7ItemPages.map((pageItems, pageIdx) => {
           const isLastPage = pageIdx === b7ItemPages.length - 1;
           const totalPages = b7ItemPages.length;
-          const startSerial = pageIdx * b7PageSizeLimit;
+          const startSerial = getB7PageStartSerial(pageIdx);
           const pageRowHeight = getB7RowHeightClass(pageItems.length);
 
           return (
@@ -733,12 +768,12 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
               key={pageIdx}
               data-b7-page={pageIdx + 1}
               data-b7-total-pages={totalPages}
-              className={`b7-bill-page flex flex-col justify-between box-border bg-white text-slate-900 pt-1.5 px-2.5 pb-1.5 ${
-                !isLivePreview ? 'min-h-[534px] print:min-h-[139mm]' : ''
+              className={`b7-bill-page flex flex-col justify-between box-border bg-white text-slate-900 pt-2.5 px-2.5 pb-1.5 ${
+                !isLivePreview ? 'min-h-[510px] print:min-h-[132mm]' : ''
               } ${!isLastPage ? 'b7-bill-page-break border-b-2 border-dashed border-slate-300 mb-3 print:border-none print:mb-0' : ''}`}
             >
-              {/* 1. Fixed Header */}
-              {renderFixedHeaderSection()}
+              {/* 1. Fixed Header (First Page Only) */}
+              {pageIdx === 0 && renderFixedHeaderSection()}
 
               {/* 2 & 3. Framed Dynamic Middle Item Table + Pinned Footer Summary */}
               <div className="b7-bill-frame flex-1 flex flex-col border border-black box-border min-h-0">
@@ -803,12 +838,9 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
                       <div className="font-semibold italic text-slate-700 print:text-black">
                         Items 1–{startSerial + pageItems.length} of {items.length}
                       </div>
-                      <div className="text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black">
-                        <div>{formatCompanySignature(currentProfile)}</div>
-                      </div>
                     </div>
-                    <div className="mt-1 pt-0.5 text-[7.5px] border-t border-dotted border-slate-300 print:border-black/30 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono">
-                      Software Developed by: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}
+                    <div className="mt-1 pt-0.5 text-[7.5px] border-t border-dotted border-slate-300 print:border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono leading-tight">
+                      <div>Software Developed By: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}</div>
                     </div>
                   </div>
                 )}
@@ -825,6 +857,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
       id={isLivePreview ? 'mandi-live-preview-canvas' : 'mandi-print-area'}
       data-paper-size={pageSize}
       data-bill-kind="sale-bill"
+      data-sale-type={isCreditSale ? 'credit' : 'cash'}
       data-theme-isolated="true"
       className={`bg-white text-slate-900 font-sans leading-tight ${
         isLivePreview
@@ -853,7 +886,7 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
 
           {/* Preserved Blank Rows for Mandi Balance */}
           {Array.from({ length: blankRowsCount }).map((_, bIdx) => (
-            <tr key={`blank-${bIdx}`} className={`border-b border-black/20 ${rowHeight}`}>
+            <tr key={`blank-${bIdx}`} className={rowHeight}>
               <td className="border-r border-black box-border px-0.5 py-[2px]">&nbsp;</td>
               <td className="border-r border-black box-border pl-1.5 pr-1 py-[2px]">&nbsp;</td>
               <td className={`border-r border-black box-border ${tablePad}`}>&nbsp;</td>

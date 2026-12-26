@@ -55,6 +55,54 @@ interface CashSaleModalProps {
   onSaveAndPrint?: (item: CashSale) => void;
 }
 
+type FormExpenseItem = Omit<ExpenseItem, 'amount'> & { amount: number | '' };
+
+const createDefaultCashSaleExpenses = (): FormExpenseItem[] => [
+  { id: 'cse-default-hamali', name: 'Hamali', amount: '' },
+  { id: 'cse-default-freight', name: 'Freight', amount: '' },
+  { id: 'cse-default-transport', name: 'Transport', amount: '' },
+  { id: 'cse-default-expenses', name: 'Expenses', amount: '' },
+  { id: 'cse-default-other', name: 'Other', amount: '' },
+];
+
+const mergeCashSaleExpensesForEdit = (saved?: ExpenseItem[]): FormExpenseItem[] => {
+  const defaults = createDefaultCashSaleExpenses();
+  const existingList = Array.isArray(saved) ? saved : [];
+  const consumed = new Set<number>();
+
+  const merged: FormExpenseItem[] = defaults.map((def): FormExpenseItem => {
+    const key = def.name.trim().toLowerCase();
+    const matchIdx = existingList.findIndex(
+      (e, i) => !consumed.has(i) && (e.name || '').trim().toLowerCase() === key
+    );
+    if (matchIdx === -1) return def;
+    consumed.add(matchIdx);
+    const e = existingList[matchIdx];
+    return {
+      id: e.id || def.id,
+      name: e.name || def.name,
+      amount:
+        e.amount !== undefined && e.amount !== null && (e.amount as any) !== ''
+          ? e.amount
+          : '',
+    };
+  });
+
+  existingList.forEach((e, idx) => {
+    if (consumed.has(idx)) return;
+    merged.push({
+      id: e.id || `cse-${Date.now()}-${idx}`,
+      name: e.name || 'Other',
+      amount:
+        e.amount !== undefined && e.amount !== null && (e.amount as any) !== ''
+          ? e.amount
+          : '',
+    });
+  });
+
+  return merged;
+};
+
 export const CashSaleModal: React.FC<CashSaleModalProps> = ({
   isOpen,
   onClose,
@@ -71,12 +119,11 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
 
   const [activeTab, setActiveTab] = useState<'form' | 'preview'>('form');
   const [customerId, setCustomerId] = useState('');
+  const [customCustomerName, setCustomCustomerName] = useState('');
   const [date, setDate] = useState(getTodayIso());
   const [paymentMode, setPaymentMode] = useState<CashSale['paymentMode']>('Cash');
   const [items, setItems] = useState<CashSaleItem[]>([]);
-  const [expenses, setExpenses] = useState<ExpenseItem[]>([
-    { id: 'cse-1', name: 'Hamali', amount: 50 },
-  ]);
+  const [expenses, setExpenses] = useState<FormExpenseItem[]>(createDefaultCashSaleExpenses);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Manual final amount adjustment option
@@ -91,6 +138,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
   useEffect(() => {
     if (editItem) {
       setCustomerId(editItem.customerId || '');
+      setCustomCustomerName(!editItem.customerId ? editItem.customerName || '' : '');
       setDate(editItem.date);
       setPaymentMode(editItem.paymentMode || 'Cash');
       const loadedItems: CashSaleItem[] = (editItem.items || []).map((it) => {
@@ -103,7 +151,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
         };
       });
       setItems(loadedItems);
-      setExpenses(editItem.expenses || []);
+      setExpenses(mergeCashSaleExpensesForEdit(editItem.expenses));
 
       if (editItem.manualAdjustedAmount !== undefined) {
         setIsManualAmountOverridden(true);
@@ -115,6 +163,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
       setNotes(editItem.notes || '');
     } else {
       setCustomerId(preselectedCustomerId || '');
+      setCustomCustomerName('');
       setDate(getTodayIso());
       setPaymentMode('Cash');
 
@@ -126,8 +175,8 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
           id: `casi-${Date.now()}-1`,
           fruitId: '',
           fruitName: '',
-          quantity: 1,
-          unit: 'Crate',
+          quantity: '' as any,
+          unit: '',
           crateTypeId: '',
           crateName: '',
           rate: '' as any,
@@ -135,7 +184,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
         },
       ]);
 
-      setExpenses([{ id: 'cse-cash-1', name: 'Hamali', amount: 50 }]);
+      setExpenses(createDefaultCashSaleExpenses());
       setIsManualAmountOverridden(false);
       setManualAmount('');
       setNotes('');
@@ -152,17 +201,15 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
     const current = { ...updated[index] };
     current.fruitId = f.id;
     current.fruitName = f.name;
-    // 1. Auto-fill Unit
-    current.unit = f.unit || f.defaultUnit || 'Crate';
+    // 1. Auto-fill Unit from Fruit / Item Master (exact saved value or blank)
+    current.unit = f.unit !== undefined && f.unit !== null ? f.unit : (f.defaultUnit || '');
     // 2. Rate must be blank by default: user must manually enter it
     current.rate = '' as any;
     // 3. Crate Type: automatically fetched from Fruit / Item Master (exact value or blank)
     const fruitCrateType = getFruitSavedCrateType(f);
     current.crateName = fruitCrateType;
     current.crateTypeId = fruitCrateType ? (f.crateTypeId || 'ct_20') : '';
-    // 4. Qty defaults to 1 but remains editable
-    current.quantity = 1;
-    // 5. Weight defaults to 0
+    // 4. Weight defaults to 0
     current.kg = 0;
     current.amount = 0;
     updated[index] = current;
@@ -179,17 +226,15 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
       if (fr) {
         current.fruitId = fr.id;
         current.fruitName = fr.name;
-        // 1. Auto-fill Unit
-        current.unit = fr.unit || fr.defaultUnit || 'Crate';
+        // 1. Auto-fill Unit from Fruit / Item Master (exact saved value or blank)
+        current.unit = fr.unit !== undefined && fr.unit !== null ? fr.unit : (fr.defaultUnit || '');
         // 2. Rate must be blank by default: user must manually enter it
         current.rate = '' as any;
         // 3. Crate Type: automatically fetched from Fruit / Item Master
         const fruitCrateType = getFruitSavedCrateType(fr);
         current.crateName = fruitCrateType;
         current.crateTypeId = fruitCrateType ? (fr.crateTypeId || 'ct_20') : '';
-        // 4. Qty defaults to 1 but remains editable
-        current.quantity = 1;
-        // 5. Weight defaults to 0
+        // 4. Weight defaults to 0
         current.kg = 0;
       } else {
         current.fruitId = '';
@@ -266,8 +311,8 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
         id: `casi-${Date.now()}`,
         fruitId: '',
         fruitName: '',
-        quantity: 1,
-        unit: 'Crate',
+        quantity: '' as any,
+        unit: '',
         crateTypeId: '',
         crateName: '',
         kg: 0,
@@ -284,18 +329,34 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
   const handleExpenseChange = (index: number, field: 'name' | 'amount', val: any) => {
     const updated = [...expenses];
     if (field === 'amount') {
-      updated[index].amount = Number(val) || 0;
+      const nextAmt = val === '' || val === null || val === undefined ? '' : Number(val);
+      updated[index] = {
+        ...updated[index],
+        amount: nextAmt === '' || isNaN(nextAmt) ? '' : nextAmt,
+      };
     } else {
-      updated[index].name = val;
+      updated[index] = { ...updated[index], name: val };
     }
     setExpenses(updated);
   };
 
   const handleAddExpense = () => {
-    setExpenses([
-      ...expenses,
-      { id: `cse-${Date.now()}`, name: 'Other', amount: 0 },
-    ]);
+    setExpenses((prev) => {
+      const nextRow: FormExpenseItem = { id: `cse-${Date.now()}-${prev.length + 1}`, name: '', amount: '' };
+      const otherIdx = prev.findIndex((e) => e.name.trim().toLowerCase() === 'other');
+      if (otherIdx >= 0) {
+        const updated = [...prev];
+        updated.splice(otherIdx, 0, nextRow);
+        return updated;
+      }
+      const transportIdx = prev.findIndex((e) => e.name.trim().toLowerCase() === 'transport');
+      if (transportIdx >= 0) {
+        const updated = [...prev];
+        updated.splice(transportIdx + 1, 0, nextRow);
+        return updated;
+      }
+      return [...prev, nextRow];
+    });
   };
 
   const handleRemoveExpense = (index: number) => {
@@ -369,7 +430,18 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
   const totalWeight = useMemo(() => {
     return Math.round(items.reduce((sum, it) => sum + (Number((it as any).weight ?? it.kg) || 0), 0) * 1000) / 1000;
   }, [items]);
-  const expenseTotal = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const preparedExpenses: ExpenseItem[] = expenses
+    .filter((e) => {
+      if (e.amount === '' || e.amount === null || e.amount === undefined) return false;
+      const num = Number(e.amount);
+      return !isNaN(num) && num > 0;
+    })
+    .map((e, idx) => ({
+      id: e.id || `cse-${Date.now()}-${idx}`,
+      name: (e.name || '').trim() || 'Other',
+      amount: Number(e.amount),
+    }));
+  const expenseTotal = preparedExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const totalAmount = productTotal + expenseTotal;
   const finalAmount = isManualAmountOverridden && manualAmount !== ''
     ? Number(manualAmount)
@@ -386,19 +458,24 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
     cashSaleNo,
     sequenceNumber: seqNumber,
     customerId: customerId || undefined,
-    customerName: selectedCustomer ? selectedCustomer.name : '',
+    customerName: selectedCustomer ? selectedCustomer.name : customCustomerName.trim(),
     date,
-    items: items.map((it) => ({
-      ...it,
-      amount: calculateWholesaleItemAmount(it.quantity, it.unit, it.kg, it.rate),
-    })),
+    items: items.map((it) => {
+      const hasQty = (it.quantity as any) !== '' && it.quantity !== undefined && it.quantity !== null;
+      return {
+        ...it,
+        quantity: hasQty ? Number(it.quantity) : (undefined as any),
+        unit: it.unit || '',
+        amount: calculateWholesaleItemAmount(hasQty ? it.quantity : 0, it.unit, it.kg, it.rate),
+      };
+    }),
     crateTypeId: firstCtId,
     crateName: preparedCrateMovements[0]?.crateName || firstCt?.name || '20kg',
     crateIn: 0,
     crateOut: totalCrateOut,
     crateWeightKg: 20,
     crateMovements: preparedCrateMovements,
-    expenses,
+    expenses: preparedExpenses,
     productTotal,
     expenseTotal,
     totalAmount,
@@ -443,10 +520,10 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-        <div className="w-full max-w-4xl rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[92vh] overflow-y-auto min-w-0 mx-2 sm:mx-auto">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+        <div className="w-full max-w-4xl flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[92vh] max-h-[92dvh] overflow-hidden min-w-0 mx-2 sm:mx-auto">
           {/* Header & Tabs */}
-          <div className="flex flex-wrap items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-3.5 dark:border-slate-800 gap-3">
+          <div className="shrink-0 flex flex-wrap items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-3.5 dark:border-slate-800 gap-3">
             <div className="flex items-center gap-2">
               <Banknote className="h-5 w-5 text-emerald-600" />
               <div>
@@ -497,7 +574,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
           </div>
 
           {activeTab === 'preview' ? (
-            <div className="p-4 sm:p-6 bg-slate-100 dark:bg-slate-950 flex flex-col items-center">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 bg-slate-100 dark:bg-slate-950 flex flex-col items-center">
               <div className="mb-4 flex items-center justify-between w-full max-w-xl">
                 <div className="text-xs text-slate-500 dark:text-slate-400">
                   Live synchronized bill preview matching printed bill
@@ -514,12 +591,12 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
                 saleType="CASH SALE"
                 billNumber={cashSaleNo}
                 date={date}
-                customerName={selectedCustomer?.name || ''}
+                customerName={selectedCustomer?.name || customCustomerName.trim() || ''}
                 customerAddress={selectedCustomer?.address}
                 customerMobile={selectedCustomer?.mobile}
                 customerAccountNo1={selectedCustomer?.accountNo1}
                 items={items}
-                expenses={expenses}
+                expenses={preparedExpenses}
                 productTotal={productTotal}
                 expenseTotal={expenseTotal}
                 finalAmount={finalAmount}
@@ -532,7 +609,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
               />
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5 p-4 sm:p-6">
+            <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 sm:space-y-5 p-4 sm:p-6">
               {/* Customer, Date & Payment Mode */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                 <div>
@@ -550,9 +627,15 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
                   </div>
                   <CustomerAutocomplete
                     valueCustomerId={customerId}
-                    onChange={(c) => setCustomerId(c ? c.id : '')}
+                    onChange={(c) => {
+                      setCustomerId(c ? c.id : '');
+                      if (c) setCustomCustomerName('');
+                    }}
+                    allowCustomText={true}
+                    customTextValue={customCustomerName}
+                    onCustomTextChange={setCustomCustomerName}
                     customerType="cash_sale"
-                    placeholder="Search Cash Sale customer name, mobile or city..."
+                    placeholder="Search or type customer name, mobile or city..."
                   />
                   {selectedCustomer && (
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
@@ -629,7 +712,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
                       <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/40">
                         <th className="py-2.5 px-2 text-center w-10">No.</th>
                         <th className="py-2.5 px-2 min-w-[180px]">Item Name *</th>
-                        <th className="py-2.5 px-2 w-20 text-right">Qty *</th>
+                        <th className="py-2.5 px-2 w-20 text-right">Qty</th>
                         <th className="py-2.5 px-2 w-24 text-center">Unit</th>
                         <th className="py-2.5 px-2 w-24 text-right">Weight</th>
                         <th className="py-2.5 px-2 w-28 text-center">Crate Type</th>
@@ -672,7 +755,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
                                 min={0}
                                 step="any"
                                 placeholder="Qty"
-                                value={it.quantity === 0 ? '' : it.quantity}
+                                value={(it.quantity as any) === '' || it.quantity === null || it.quantity === undefined ? '' : it.quantity}
                                 onChange={(val) => handleItemChange(idx, 'quantity', val)}
                                 className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-right font-mono font-bold outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800"
                               />
@@ -822,7 +905,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
                         type="text"
                         value={exp.name}
                         onChange={(e) => handleExpenseChange(idx, 'name', e.target.value)}
-                        placeholder="Expense Name (Freight, Hamali, Other)"
+                        placeholder="Expense Name"
                         className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                       />
                       <div className="relative w-32">
@@ -830,8 +913,8 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
                         <QuantityInput
                           min={0}
                           step="any"
-                          placeholder="0.00"
-                          value={exp.amount === 0 ? '' : exp.amount}
+                          placeholder=""
+                          value={exp.amount === '' || exp.amount === null || exp.amount === undefined ? '' : exp.amount}
                           onChange={(val) => handleExpenseChange(idx, 'amount', val)}
                           className="w-full rounded-lg border border-slate-300 pl-6 pr-2 py-1.5 text-xs font-mono-numbers text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                         />
@@ -919,7 +1002,7 @@ export const CashSaleModal: React.FC<CashSaleModalProps> = ({
               </div>
 
               {/* Footer Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsPrintModalOpen(true)}

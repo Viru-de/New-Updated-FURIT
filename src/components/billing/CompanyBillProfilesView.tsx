@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CompanyProfile } from '../../types';
-import { db } from '../../services/db';
+import { db, MAX_COMPANY_PROFILES } from '../../services/db';
 import { ImageUploader } from '../common/ImageUploader';
 import { exportCompanyProfiles } from '../../utils/excelEngine';
 import { maskAadhaar, formatAadhaarInput, validateAadhaarNumber } from '../../utils/aadhaarUtils';
@@ -73,9 +73,15 @@ export const CompanyBillProfilesView: React.FC = () => {
 
   const [profileToDelete, setProfileToDelete] = useState<CompanyProfile | null>(null);
   const [deleteWarning, setDeleteWarning] = useState<string | null>(null);
+  const [profileLimitError, setProfileLimitError] = useState<string | null>(null);
+  const isProfileLimitReached = profiles.length >= MAX_COMPANY_PROFILES;
 
   const refreshList = () => {
-    setProfiles(db.getCompanyProfiles());
+    const nextProfiles = db.getCompanyProfiles();
+    setProfiles(nextProfiles);
+    if (nextProfiles.length < MAX_COMPANY_PROFILES) {
+      setProfileLimitError(null);
+    }
     const cfg = db.getGlobalTermsConfig();
     setEnableTermsOnAllBills(cfg.enabled);
     setGlobalTerms(cfg.terms);
@@ -99,6 +105,11 @@ export const CompanyBillProfilesView: React.FC = () => {
   };
 
   const openAdd = () => {
+    if (profiles.length >= MAX_COMPANY_PROFILES) {
+      setProfileLimitError('Maximum limit of 12 Company Bill Profiles reached.');
+      return;
+    }
+    setProfileLimitError(null);
     setEditingProfile(null);
     setName('');
     setShortName('');
@@ -216,9 +227,20 @@ export const CompanyBillProfilesView: React.FC = () => {
       createdAt: editingProfile ? editingProfile.createdAt : new Date().toISOString(),
     };
 
-    db.saveCompanyProfile(profileRecord);
-    refreshList();
-    setIsModalOpen(false);
+    if (!editingProfile && profiles.length >= MAX_COMPANY_PROFILES) {
+      setProfileLimitError('Maximum limit of 12 Company Bill Profiles reached.');
+      setIsModalOpen(false);
+      return;
+    }
+    try {
+      db.saveCompanyProfile(profileRecord);
+      setProfileLimitError(null);
+      refreshList();
+      setIsModalOpen(false);
+    } catch (err: any) {
+      setProfileLimitError(err?.message || 'Maximum limit of 12 Company Bill Profiles reached.');
+      setIsModalOpen(false);
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -270,12 +292,24 @@ export const CompanyBillProfilesView: React.FC = () => {
           <button
             type="button"
             onClick={openAdd}
-            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 cursor-pointer"
+            disabled={isProfileLimitReached}
+            title={isProfileLimitReached ? 'Maximum limit of 12 Company Bill Profiles reached.' : undefined}
+            className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 cursor-pointer disabled:bg-slate-300 disabled:text-slate-600 disabled:hover:bg-slate-300 disabled:cursor-not-allowed dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
           >
             <Plus className="h-4 w-4" /> + Add Billing Profile
           </button>
         </div>
       </div>
+
+      {(isProfileLimitReached || profileLimitError) && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>{profileLimitError || 'Maximum limit of 12 Company Bill Profiles reached.'}</span>
+        </div>
+      )}
 
       {/* Global Terms & Conditions Setting (Controls all bill types & paper formats) */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
@@ -501,9 +535,9 @@ export const CompanyBillProfilesView: React.FC = () => {
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[92vh] overflow-y-auto min-w-0 mx-2 sm:mx-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+          <div className="w-full max-w-xl flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[92vh] max-h-[92dvh] overflow-hidden min-w-0 mx-2 sm:mx-auto">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4 dark:border-slate-800">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {editingProfile ? 'Edit Company Bill Profile' : 'Add New Billing Profile'}
               </h3>
@@ -516,7 +550,7 @@ export const CompanyBillProfilesView: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-4 p-4 sm:p-6">
+            <form onSubmit={handleSave} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 p-4 sm:p-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -540,7 +574,7 @@ export const CompanyBillProfilesView: React.FC = () => {
                     placeholder="e.g. HFC"
                     value={shortName}
                     onChange={(e) => setShortName(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white uppercase font-bold"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white font-bold"
                   />
                   <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
                     Top bill header branding (e.g. HFC)
@@ -779,8 +813,8 @@ export const CompanyBillProfilesView: React.FC = () => {
                     type="text"
                     placeholder="AABCH1234F"
                     value={pan}
-                    onChange={(e) => setPan(e.target.value.toUpperCase())}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white uppercase font-mono"
+                    onChange={(e) => setPan(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white font-mono"
                   />
                 </div>
               </div>
@@ -811,8 +845,8 @@ export const CompanyBillProfilesView: React.FC = () => {
                     type="text"
                     placeholder="IFSC Code"
                     value={ifsc}
-                    onChange={(e) => setIfsc(e.target.value.toUpperCase())}
-                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white uppercase"
+                    onChange={(e) => setIfsc(e.target.value)}
+                    className="rounded border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                   <input
                     type="text"
@@ -863,7 +897,7 @@ export const CompanyBillProfilesView: React.FC = () => {
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}

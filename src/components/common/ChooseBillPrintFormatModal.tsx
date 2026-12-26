@@ -151,7 +151,7 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
         widthMm: 105,
         heightMm: 148.5,
         description: '',
-        warning: `${resolvedName} (105 × 148.5 mm) has compact space. Longer bills may require multiple pages or a larger paper size.`,
+        warning: undefined,
       };
     }
     if (overrideName) {
@@ -273,17 +273,6 @@ export const ChooseBillPrintFormatModal: React.FC<ChooseBillPrintFormatModalProp
               })}
             </div>
           </div>
-
-          {/* B7 Special Size Notice */}
-          {currentSpec.warning && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 p-3 flex items-start gap-2.5 text-amber-900 dark:text-amber-200 text-xs">
-              <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <strong className="font-bold">Paper Size Notice: </strong>
-                {currentSpec.warning}
-              </div>
-            </div>
-          )}
 
           {/* Error Message */}
           {errorMessage && (

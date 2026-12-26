@@ -15,7 +15,7 @@ export function isCrateUnit(unit: string | null | undefined): boolean {
  * Ensures no duplicates, sorted in ascending order.
  */
 export function getAvailableCrateSizes(): number[] {
-  const configuredTypes = db.getCrateTypes();
+  const configuredTypes = db.getSelectableCrateTypes();
   const configuredWeights = configuredTypes
     .map((ct) => Number(ct.defaultWeightKg))
     .filter((w) => !isNaN(w) && w > 0);

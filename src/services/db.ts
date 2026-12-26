@@ -212,13 +212,27 @@ const INITIAL_UNITS: Unit[] = [
 ];
 
 const INITIAL_CRATE_TYPES: CrateType[] = [
+  { id: 'ct2', name: '10 KG Crate', defaultWeightKg: 10, description: 'Telescopic carton' },
+  { id: 'ct1', name: '20 KG Crate', defaultWeightKg: 20, description: 'Standard plastic fruit crate' },
   { id: 'ct_10', name: '10kg Crate', defaultWeightKg: 10, description: '10kg Crate' },
   { id: 'ct_20', name: '20kg Crate', defaultWeightKg: 20, description: '20kg Crate' },
-  { id: 'ct1', name: '20 KG Standard Crate', defaultWeightKg: 20, description: 'Standard plastic fruit crate' },
-  { id: 'ct2', name: '10 KG Cardboard Box', defaultWeightKg: 10, description: 'Telescopic carton' },
-  { id: 'ct3', name: '15 KG Wooden Peti', defaultWeightKg: 15, description: 'Traditional wooden box' },
-  { id: 'ct4', name: '24 KG Heavy Crate', defaultWeightKg: 24, description: 'Large apple & citrus crate' },
 ];
+
+export const HISTORICAL_CRATE_TYPE_META: Record<string, CrateType> = {
+  ct3: { id: 'ct3', name: '15 KG Wooden Peti', defaultWeightKg: 15, description: 'Traditional wooden box' },
+  ct4: { id: 'ct4', name: '24 KG Heavy Crate', defaultWeightKg: 24, description: 'Large apple & citrus crate' },
+};
+
+export function isRemovedCrateType(ct?: { id?: string; name?: string } | null): boolean {
+  if (!ct) return false;
+  const id = (ct.id || '').trim().toLowerCase();
+  const name = (ct.name || '').trim().toLowerCase();
+  if (id === 'ct3' || id === 'ct4') return true;
+  if (name === '15 kg wooden peti' || name === '24 kg heavy crate') return true;
+  if (name.includes('wooden peti') && name.includes('15')) return true;
+  if (name.includes('heavy crate') && name.includes('24')) return true;
+  return false;
+}
 
 const INITIAL_PROFILES: CompanyProfile[] = [
   {
@@ -284,11 +298,10 @@ const INITIAL_FRUITS: Fruit[] = [
     category: 'Grapes',
     unit: 'Crate',
     defaultUnit: 'Crate',
-    crateType: '20kg',
-    crateName: '20kg',
-    crateTypeId: 'ct_20',
-    crateWeightKg: 20,
-    defaultRate: 100,
+    crateType: '',
+    crateName: '',
+    crateWeightKg: 0,
+    defaultRate: undefined,
     fruitIcon: 'grapes',
     active: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -302,7 +315,7 @@ const INITIAL_FRUITS: Fruit[] = [
     crateType: '',
     crateName: '',
     crateWeightKg: 0,
-    defaultRate: 1,
+    defaultRate: undefined,
     fruitIcon: 'apple',
     active: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -313,11 +326,10 @@ const INITIAL_FRUITS: Fruit[] = [
     category: 'Berberries',
     unit: 'Crate',
     defaultUnit: 'Crate',
-    crateType: '20kg',
-    crateName: '20kg',
-    crateTypeId: 'ct1',
-    crateWeightKg: 20,
-    defaultRate: 414,
+    crateType: '',
+    crateName: '',
+    crateWeightKg: 0,
+    defaultRate: undefined,
     fruitIcon: 'strawberry',
     active: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -328,11 +340,10 @@ const INITIAL_FRUITS: Fruit[] = [
     category: 'Grapes',
     unit: 'KG',
     defaultUnit: 'KG',
-    crateType: '10kg',
-    crateName: '10kg',
-    crateTypeId: 'ct1',
-    crateWeightKg: 10,
-    defaultRate: 50,
+    crateType: '',
+    crateName: '',
+    crateWeightKg: 0,
+    defaultRate: undefined,
     fruitIcon: 'grapes',
     active: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -345,9 +356,8 @@ const INITIAL_FRUITS: Fruit[] = [
     defaultUnit: 'Peti',
     crateType: '',
     crateName: '',
-    crateTypeId: 'ct3',
-    crateWeightKg: 20,
-    defaultRate: 500,
+    crateWeightKg: 0,
+    defaultRate: undefined,
     fruitIcon: 'apple',
     active: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -358,11 +368,10 @@ const INITIAL_FRUITS: Fruit[] = [
     category: 'Mangoes',
     unit: 'Crate',
     defaultUnit: 'Crate',
-    crateType: '20kg',
-    crateName: '20kg',
-    crateTypeId: 'ct_20',
-    crateWeightKg: 20,
-    defaultRate: 150,
+    crateType: '',
+    crateName: '',
+    crateWeightKg: 0,
+    defaultRate: undefined,
     fruitIcon: 'mango',
     active: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -371,10 +380,12 @@ const INITIAL_FRUITS: Fruit[] = [
     id: 'f4',
     name: 'Alphonso Mango',
     category: 'Mangoes',
+    unit: 'Peti',
     defaultUnit: 'Peti',
-    crateTypeId: 'ct2',
-    crateWeightKg: 10,
-    defaultRate: 1200,
+    crateType: '',
+    crateName: '',
+    crateWeightKg: 0,
+    defaultRate: undefined,
     fruitIcon: 'mango',
     active: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -383,10 +394,12 @@ const INITIAL_FRUITS: Fruit[] = [
     id: 'f5',
     name: 'Kinnow Mandarin',
     category: 'Citrus',
+    unit: 'Crate',
     defaultUnit: 'Crate',
-    crateTypeId: 'ct4',
-    crateWeightKg: 24,
-    defaultRate: 650,
+    crateType: '',
+    crateName: '',
+    crateWeightKg: 0,
+    defaultRate: undefined,
     fruitIcon: 'orange',
     active: true,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -1034,6 +1047,37 @@ function deactivateMatchingTargetCustomers(customers: Customer[]): {
   return { list, changed };
 }
 
+const FRUITS_PRICE_CRATETYPE_CLEARED_MARKER_KEY = 'hk_erp_fruits_price_cratetype_cleared_v1';
+const LEGACY_FRUIT_PRICE_KEYS = [
+  'rate',
+  'price',
+  'defaultPrice',
+  'sellingPrice',
+  'purchasePrice',
+  'unitPrice',
+  'saleRate',
+  'baseRate',
+];
+
+function clearFruitMasterPriceAndCrateType(fruits: Fruit[]): Fruit[] {
+  return fruits.map((f) => {
+    const cleaned: any = {
+      ...f,
+      defaultRate: undefined,
+      crateType: '',
+      crateName: '',
+      crateTypeId: undefined,
+      crateWeightKg: 0,
+    };
+    delete cleaned.defaultRate;
+    delete cleaned.crateTypeId;
+    for (const key of LEGACY_FRUIT_PRICE_KEYS) {
+      delete cleaned[key];
+    }
+    return cleaned as Fruit;
+  });
+}
+
 // Initialize DB on module load if not present
 export function initDb(forceReset: boolean = false): void {
   if (forceReset || !storage.getItem(STORAGE_KEYS.SETTINGS)) {
@@ -1042,6 +1086,7 @@ export function initDb(forceReset: boolean = false): void {
     persistCompanyProfilesSafely(INITIAL_PROFILES);
     storage.setItem(PROFILES_PRUNED_MARKER_KEY, '1');
     storage.setItem(STORAGE_KEYS.FRUITS, JSON.stringify(INITIAL_FRUITS));
+    storage.setItem(FRUITS_PRICE_CRATETYPE_CLEARED_MARKER_KEY, '1');
     storage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(INITIAL_CUSTOMERS));
     storage.setItem(STORAGE_KEYS.VENDORS, JSON.stringify(INITIAL_VENDORS));
     storage.setItem(STORAGE_KEYS.SALE_PROCEEDS_OB, JSON.stringify(INITIAL_SALE_PROCEEDS_OB));
@@ -1054,6 +1099,20 @@ export function initDb(forceReset: boolean = false): void {
     storage.setItem(STORAGE_KEYS.USERS, JSON.stringify([INITIAL_USER]));
     notifyListeners();
     return;
+  }
+
+  // One-time cleanup: clear all price/rate and Crate Type fields from existing Fruit / Item Master records
+  // while preserving every item's ID, name, unit, category, icon, active status, and createdAt.
+  if (storage.getItem(FRUITS_PRICE_CRATETYPE_CLEARED_MARKER_KEY) !== '1') {
+    const rawFruits = storage.getItem(STORAGE_KEYS.FRUITS);
+    if (rawFruits) {
+      const existingFruits = getItem<Fruit[]>(STORAGE_KEYS.FRUITS, []);
+      if (existingFruits.length > 0) {
+        const cleanedFruits = clearFruitMasterPriceAndCrateType(existingFruits);
+        storage.setItem(STORAGE_KEYS.FRUITS, JSON.stringify(cleanedFruits));
+      }
+    }
+    storage.setItem(FRUITS_PRICE_CRATETYPE_CLEARED_MARKER_KEY, '1');
   }
 
   const existingProfiles = getItem<CompanyProfile[]>(STORAGE_KEYS.COMPANY_PROFILES, []);
@@ -1119,6 +1178,8 @@ async function hydrateCompanyProfilesFromDurableStore(): Promise<void> {
 // Auto-run init
 initDb();
 void hydrateCompanyProfilesFromDurableStore();
+
+export const MAX_COMPANY_PROFILES = 12;
 
 export const db = {
   subscribe(listener: Listener): () => void {
@@ -1198,6 +1259,46 @@ export const db = {
     }
     return list;
   },
+  getSelectableCrateTypes(): CrateType[] {
+    return this.getCrateTypes().filter((ct) => !isRemovedCrateType(ct));
+  },
+  getSettingsCrateTypes(): CrateType[] {
+    const selectable = this.getSelectableCrateTypes();
+    const hasCt1 = selectable.some(
+      (c) =>
+        c.id === 'ct1' ||
+        c.name.trim().toLowerCase() === '20 kg standard crate' ||
+        c.name.trim().toLowerCase() === '20 kg crate'
+    );
+    const hasCt2 = selectable.some(
+      (c) =>
+        c.id === 'ct2' ||
+        c.name.trim().toLowerCase() === '10 kg cardboard box' ||
+        c.name.trim().toLowerCase() === '10 kg crate'
+    );
+    const filtered = selectable
+      .filter((c) => {
+        if (c.id === 'ct_10' && hasCt2) return false;
+        if (c.id === 'ct_20' && hasCt1) return false;
+        return true;
+      })
+      .map((c) => {
+        const lower = c.name.trim().toLowerCase();
+        if (c.id === 'ct2' || lower === '10 kg cardboard box') {
+          return { ...c, name: '10 KG Crate' };
+        }
+        if (c.id === 'ct1' || lower === '20 kg standard crate') {
+          return { ...c, name: '20 KG Crate' };
+        }
+        return c;
+      });
+    return filtered.sort((a, b) => {
+      const aWeight = Number(a.defaultWeightKg) || 999;
+      const bWeight = Number(b.defaultWeightKg) || 999;
+      if (aWeight !== bWeight) return aWeight - bWeight;
+      return a.name.localeCompare(b.name);
+    });
+  },
   saveCrateType(ct: CrateType): void {
     const list = this.getCrateTypes();
     const idx = list.findIndex((item) => item.id === ct.id);
@@ -1215,7 +1316,7 @@ export const db = {
 
   // Fruits
   getFruits(): Fruit[] {
-    const rawList = getItem<Fruit[]>(STORAGE_KEYS.FRUITS, INITIAL_FRUITS);
+    let rawList = getItem<Fruit[]>(STORAGE_KEYS.FRUITS, INITIAL_FRUITS);
     const hasMango = rawList.some((f) => f.name.toLowerCase() === 'mango');
     if (!hasMango) {
       rawList.unshift({
@@ -1224,11 +1325,10 @@ export const db = {
         category: 'Mangoes',
         unit: 'Crate',
         defaultUnit: 'Crate',
-        crateType: '20kg',
-        crateName: '20kg',
-        crateTypeId: 'ct_20',
-        crateWeightKg: 20,
-        defaultRate: 150,
+        crateType: '',
+        crateName: '',
+        crateWeightKg: 0,
+        defaultRate: undefined,
         fruitIcon: 'mango',
         active: true,
         createdAt: '2026-10-01T00:00:00.000Z',
@@ -1243,11 +1343,10 @@ export const db = {
         category: 'Grapes',
         unit: 'Crate',
         defaultUnit: 'Crate',
-        crateType: '20kg',
-        crateName: '20kg',
-        crateTypeId: 'ct_20',
-        crateWeightKg: 20,
-        defaultRate: 100,
+        crateType: '',
+        crateName: '',
+        crateWeightKg: 0,
+        defaultRate: undefined,
         fruitIcon: 'grapes',
         active: true,
         createdAt: '2026-10-01T00:00:00.000Z',
@@ -1265,7 +1364,7 @@ export const db = {
         crateType: '',
         crateName: '',
         crateWeightKg: 0,
-        defaultRate: 1,
+        defaultRate: undefined,
         fruitIcon: 'apple',
         active: true,
         createdAt: '2026-10-01T00:00:00.000Z',
@@ -1274,8 +1373,9 @@ export const db = {
     }
 
     return rawList.map((f) => {
-      const unit = f.unit || f.defaultUnit || 'Crate';
-      const defaultRate = typeof f.defaultRate === 'number' && !isNaN(f.defaultRate) ? f.defaultRate : 1;
+      const unit = f.unit !== undefined && f.unit !== null ? f.unit : (f.defaultUnit || '');
+      const hasRate = f.defaultRate !== undefined && f.defaultRate !== null && (f.defaultRate as any) !== '' && !isNaN(Number(f.defaultRate));
+      const defaultRate = hasRate ? Number(f.defaultRate) : undefined;
       const crateType = f.crateType !== undefined ? f.crateType : (f.crateName || '');
       const crateName = f.crateName !== undefined ? f.crateName : (f.crateType || '');
       return {
@@ -1293,18 +1393,29 @@ export const db = {
   },
   saveFruit(fruit: Fruit): void {
     const list = getItem<Fruit[]>(STORAGE_KEYS.FRUITS, INITIAL_FRUITS);
-    const unit = (fruit.unit || fruit.defaultUnit || 'Crate').trim();
+    const unit = (fruit.unit !== undefined && fruit.unit !== null ? fruit.unit : (fruit.defaultUnit || '')).trim();
     const crateType = fruit.crateType !== undefined ? fruit.crateType.trim() : (fruit.crateName ? fruit.crateName.trim() : '');
-    const defaultRate = typeof fruit.defaultRate === 'number' && !isNaN(fruit.defaultRate) ? fruit.defaultRate : 1;
-    const normalized: Fruit = {
+    const hasRate = fruit.defaultRate !== undefined && fruit.defaultRate !== null && (fruit.defaultRate as any) !== '' && !isNaN(Number(fruit.defaultRate));
+    const defaultRate = hasRate ? Number(fruit.defaultRate) : undefined;
+    const normalized: any = {
       ...fruit,
       unit,
       defaultUnit: unit,
       crateType,
       crateName: crateType,
-      crateTypeId: fruit.crateTypeId || (crateType ? 'ct_20' : undefined),
+      crateTypeId: crateType ? (fruit.crateTypeId || 'ct_20') : undefined,
+      crateWeightKg: crateType ? (fruit.crateWeightKg ?? 0) : 0,
       defaultRate,
     };
+    if (defaultRate === undefined) {
+      delete normalized.defaultRate;
+    }
+    if (!crateType) {
+      delete normalized.crateTypeId;
+    }
+    for (const key of LEGACY_FRUIT_PRICE_KEYS) {
+      delete normalized[key];
+    }
     const idx = list.findIndex((f) => f.id === normalized.id);
     if (idx >= 0) {
       list[idx] = normalized;
@@ -1483,6 +1594,9 @@ export const db = {
     if (idx >= 0) {
       list[idx] = safeProfile;
     } else {
+      if (list.length >= MAX_COMPANY_PROFILES) {
+        throw new Error('Maximum limit of 12 Company Bill Profiles reached.');
+      }
       list.push(safeProfile);
     }
     persistCompanyProfilesSafely(list);

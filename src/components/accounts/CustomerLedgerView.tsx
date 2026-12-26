@@ -1,18 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../../services/db';
 import { getCustomerLedger, getCustomerCrateStatement } from '../../services/accounting';
-import { formatCurrency, formatDate, toIsoDate, getTodayIso, formatCompanySignature } from '../../utils/formatters';
+import { formatCurrency, formatDate, parseStrictIsoDate, toIsoDate, getTodayIso, formatCompanySignature } from '../../utils/formatters';
 import { DatePickerInput } from '../common/DatePickerInput';
+import { DateRangeFilterControls } from '../common/DateRangeFilterControls';
 import { CreditSaleModal } from './CreditSaleModal';
 import { ReceiptModal } from './ReceiptModal';
 import { SaleProceedsModal } from './SaleProceedsModal';
 import { CreditSale, Customer, LedgerEntry, Receipt, SaleProceeds } from '../../types';
-import { Download, Printer, Plus, Phone, MapPin, CreditCard, ShoppingBag, Edit2, Building2, Box, User, ArrowLeft, Search, X } from 'lucide-react';
+import { Download, Printer, Plus, Phone, MapPin, CreditCard, ShoppingBag, Edit2, Building2, Box, User, ArrowLeft, Search, X, MessageCircle, Loader2, Eye, EyeOff, StickyNote } from 'lucide-react';
 import { CustomerAvatar, getCustomerInitials } from '../common/CustomerAvatar';
 import { CustomerAutocomplete } from '../common/CustomerAutocomplete';
 import { SearchCustomerModal } from '../modals/SearchCustomerModal';
 import { exportCustomerLedger } from '../../utils/excelEngine';
-import { BillShareButtons } from '../common/BillShareButtons';
+import {
+  ChooseLedgerPrintFormatModal,
+  LedgerStatementPrintFormat,
+} from '../common/ChooseLedgerPrintFormatModal';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { CustomerLedgerPrintModal } from '../print/CustomerLedgerPrintModal';
 import { QuantityInput } from '../common/QuantityInput';
@@ -103,6 +107,14 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
 
   const [isEditCustomerObOpen, setIsEditCustomerObOpen] = useState(false);
   const [isPrintPreviewOpen, setIsPrintPreviewOpen] = useState(false);
+  const [previewInitialFormat, setPreviewInitialFormat] =
+    useState<LedgerStatementPrintFormat>('a4');
+  const [previewAutoAction, setPreviewAutoAction] = useState<{
+    type: 'download' | 'whatsapp';
+    nonce: number;
+  } | null>(null);
+  const [isFormatChooserOpen, setIsFormatChooserOpen] = useState(false);
+  const [formatChooserAction, setFormatChooserAction] = useState<'download' | 'whatsapp'>('download');
   const [custObDate, setCustObDate] = useState('');
   const [custObAmount, setCustObAmount] = useState<number | ''>('');
   const [custObType, setCustObType] = useState<'debit' | 'credit'>('debit');
@@ -110,6 +122,32 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
   const activeCustomer = selectedCustomerId
     ? customers.find((c) => c.id === selectedCustomerId) || db.getCustomerById(selectedCustomerId) || null
     : null;
+  const [showCustomerNote, setShowCustomerNote] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('erp_ledger_show_customer_note');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const handleToggleShowCustomerNote = () => {
+    setShowCustomerNote((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('erp_ledger_show_customer_note', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+  const activeCustomerAddressLine = activeCustomer
+    ? [activeCustomer.address?.trim(), activeCustomer.city?.trim(), activeCustomer.state?.trim()]
+        .filter(Boolean)
+        .join(', ')
+    : '';
+  const activeCustomerNote = (activeCustomer?.notes || '').trim();
+  const shouldShowActiveCustomerNote = Boolean(showCustomerNote && activeCustomerNote);
   const profiles = db.getCompanyProfiles();
   const defaultProfile = db.getDefaultProfile() || profiles[0];
   const [selectedProfileId, setSelectedProfileId] = useState<string>(
@@ -117,10 +155,13 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
   );
   const currentProfile = profiles.find((p) => p.id === selectedProfileId) || defaultProfile || profiles[0];
 
+  const startIso = parseStrictIsoDate(filterStartDate);
+  const endIso = parseStrictIsoDate(filterEndDate);
+
   const ledger = activeCustomer
     ? getCustomerLedger(activeCustomer.id, {
-        startDate: filterStartDate ? toIsoDate(filterStartDate) : undefined,
-        endDate: filterEndDate ? toIsoDate(filterEndDate) : undefined,
+        startDate: startIso || undefined,
+        endDate: endIso || undefined,
       })
     : { customer: undefined, entries: [], closingBalance: 0, totalDebit: 0, totalCredit: 0 };
   const displayEntries = useMemo(
@@ -128,8 +169,6 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
     [ledger.entries]
   );
 
-  const startIso = filterStartDate ? toIsoDate(filterStartDate) : '';
-  const endIso = filterEndDate ? toIsoDate(filterEndDate) : '';
   const isSameSingleDay = Boolean(startIso && endIso && startIso === endIso);
   const allEntryDates = ledger.entries
     .map((e) => toIsoDate(e.date))
@@ -153,8 +192,8 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
 
   const crateStatement = activeCustomer
     ? getCustomerCrateStatement(activeCustomer.id, {
-        startDate: filterStartDate ? toIsoDate(filterStartDate) : undefined,
-        endDate: filterEndDate ? toIsoDate(filterEndDate) : undefined,
+        startDate: startIso || undefined,
+        endDate: endIso || undefined,
       })
     : null;
   const crateBalance = crateStatement ? crateStatement.closingCrates : 0;
@@ -351,27 +390,83 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
               ))}
             </select>
           </div>
+          <button
+            type="button"
+            disabled={!activeCustomer}
+            aria-pressed={showCustomerNote}
+            onClick={handleToggleShowCustomerNote}
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              !activeCustomer
+                ? 'opacity-40 cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-500'
+                : showCustomerNote
+                ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-950/70 cursor-pointer shadow-2xs'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer shadow-2xs'
+            }`}
+            title={
+              showCustomerNote
+                ? 'Hide customer note from statement and print'
+                : 'Show customer note next to address in statement and print'
+            }
+          >
+            {showCustomerNote ? (
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <Eye className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>{showCustomerNote ? 'Hide Note' : 'Show Note'}</span>
+          </button>
           {activeCustomer && (
-            <BillShareButtons
-              className="shrink-0"
-              elementId="customer-ledger-detailed-print-area"
-              filename={`Customer_Ledger_${activeCustomer.name.replace(/\s+/g, '_')}_${printedDateLabel.replace(/[^a-zA-Z0-9-]+/g, '_')}`}
-              customerMobile={activeCustomer.mobile}
-              title={`Customer Ledger - ${activeCustomer.name}`}
-              defaultPaperSize="a4"
-              summaryText={`Customer: ${activeCustomer.name}\nDate: ${printedDateLabel}\nTotal Debit: ₹${ledger.totalDebit.toLocaleString('en-IN')}\nTotal Credit: ₹${ledger.totalCredit.toLocaleString('en-IN')}\nClosing Balance: ₹${ledger.closingBalance.toLocaleString('en-IN')} ${ledger.closingBalance > 0 ? '(Dr - Due)' : ledger.closingBalance < 0 ? '(Cr - Advance)' : '(Settled)'}`}
-            />
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={Boolean(previewAutoAction)}
+                onClick={() => {
+                  setFormatChooserAction('whatsapp');
+                  setIsFormatChooserOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60 transition-colors cursor-pointer"
+                title="Choose statement format and share PDF on WhatsApp"
+              >
+                {previewAutoAction?.type === 'whatsapp' ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                ) : (
+                  <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>{previewAutoAction?.type === 'whatsapp' ? 'Sharing...' : 'WhatsApp Share'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(previewAutoAction)}
+                onClick={() => {
+                  setFormatChooserAction('download');
+                  setIsFormatChooserOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 disabled:opacity-60 transition-colors cursor-pointer"
+                title="Choose statement format and download PDF"
+              >
+                {previewAutoAction?.type === 'download' ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                )}
+                <span>{previewAutoAction?.type === 'download' ? 'Downloading...' : 'Download PDF'}</span>
+              </button>
+            </div>
           )}
           <button
             type="button"
             disabled={!activeCustomer}
-            onClick={() => setIsPrintPreviewOpen(true)}
+            onClick={() => {
+              setPreviewInitialFormat('a4');
+              setPreviewAutoAction(null);
+              setIsPrintPreviewOpen(true);
+            }}
             className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-2xs transition-colors ${
               !activeCustomer
                 ? 'opacity-40 cursor-not-allowed border-slate-200 text-slate-400 dark:border-slate-800 dark:text-slate-600'
                 : 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700 dark:border-indigo-500 dark:bg-indigo-600 dark:hover:bg-indigo-500 cursor-pointer'
             }`}
-            title="Open Print Preview (A5, A5 Short, A4, A4 Short), WhatsApp Share, PDF, and Print"
+            title="Open Print Preview (A5 Long ST, A5 Short ST, A4 Long ST, A4 Short ST), WhatsApp Share, PDF, and Print"
           >
             <Printer className="h-3.5 w-3.5 shrink-0" /> Print Preview
           </button>
@@ -391,7 +486,8 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                 setSelectedCustomerId(c ? c.id : '');
               }}
               customerType="credit_sale"
-              placeholder="Search Credit Sale customer name, mobile, city or Aadhaar..."
+              searchMode="name_and_account"
+              placeholder="Search by Customer Name or Account No..."
             />
           </div>
 
@@ -419,59 +515,21 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
           )}
 
           <div className="flex flex-wrap items-end gap-2.5 flex-1">
-            <div className="w-36 sm:w-40 flex-1 sm:flex-none">
-              <DatePickerInput
-                label="From Date"
-                value={filterStartDate}
-                onChange={setFilterStartDate}
-                allowEmpty
-                placeholder="All Time"
-              />
-            </div>
-            <div className="w-36 sm:w-40 flex-1 sm:flex-none">
-              <DatePickerInput
-                label="To Date"
-                value={filterEndDate}
-                onChange={setFilterEndDate}
-                allowEmpty
-                placeholder="All Time"
-              />
-            </div>
-            <div className="flex items-center gap-1.5 pb-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterStartDate('');
-                  setFilterEndDate('');
-                }}
-                aria-pressed={!filterStartDate && !filterEndDate}
-                className={`rounded-lg px-2.5 py-2 text-xs font-semibold border cursor-pointer transition-colors ${
-                  !filterStartDate && !filterEndDate
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                    : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                }`}
-                title="Clear date filter and view all-time ledger"
-              >
-                All Time
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const today = getTodayIso();
-                  setFilterStartDate(today);
-                  setFilterEndDate(today);
-                }}
-                aria-pressed={filterStartDate === getTodayIso() && filterEndDate === getTodayIso()}
-                className={`rounded-lg px-2.5 py-2 text-xs font-semibold border cursor-pointer transition-colors ${
-                  filterStartDate === getTodayIso() && filterEndDate === getTodayIso()
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                    : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                }`}
-                title="View today's transactions and single-day ledger"
-              >
-                Today
-              </button>
-            </div>
+            <DateRangeFilterControls
+              dateFrom={filterStartDate}
+              dateTo={filterEndDate}
+              onDateFromChange={setFilterStartDate}
+              onDateToChange={setFilterEndDate}
+              onSelectToday={() => {
+                const today = getTodayIso();
+                setFilterStartDate(today);
+                setFilterEndDate(today);
+              }}
+              onResetAllTime={() => {
+                setFilterStartDate('');
+                setFilterEndDate('');
+              }}
+            />
 
             {onNavigateToCrate && activeCustomer && (
               <button
@@ -528,10 +586,10 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                     </h3>
                   </div>
 
-                  {/* Description / Notes (only if non-empty) */}
-                  {(activeCustomer.notes?.trim() || activeCustomer.description?.trim()) && (
+                  {/* Description (only if non-empty; saved customer note is shown next to address) */}
+                  {activeCustomer.description?.trim() && (
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 italic">
-                      "{activeCustomer.notes?.trim() || activeCustomer.description?.trim()}"
+                      "{activeCustomer.description.trim()}"
                     </p>
                   )}
 
@@ -559,8 +617,8 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                           </a>
                         </span>
                         {activeCustomer.altMobile && activeCustomer.altMobile.trim() && (
-                          <span className="text-slate-400 text-xs font-mono-numbers ml-1">
-                            / {activeCustomer.altMobile.trim()}
+                          <span className="font-semibold text-slate-900 dark:text-white font-mono-numbers text-xs sm:text-sm ml-1">
+                            / <a href={`tel:${activeCustomer.altMobile.trim()}`} className="hover:underline">{activeCustomer.altMobile.trim()}</a>
                           </span>
                         )}
                       </div>
@@ -598,18 +656,42 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                     </div>
                   ) : null}
 
-                  {/* Address & City (only if non-empty) */}
-                  {Boolean(activeCustomer.address?.trim() || activeCustomer.city?.trim() || activeCustomer.state?.trim()) && (
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 shrink-0">
-                        <MapPin className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block leading-3">Address & City</span>
-                        <span className="font-semibold text-slate-900 dark:text-white truncate block text-xs sm:text-sm">
-                          {[activeCustomer.address?.trim(), activeCustomer.city?.trim(), activeCustomer.state?.trim()].filter(Boolean).join(', ')}
-                        </span>
-                      </div>
+                  {/* Address & City + Customer Note (visually separated, side by side) */}
+                  {Boolean(activeCustomerAddressLine || shouldShowActiveCustomerNote) && (
+                    <div
+                      className={`flex flex-wrap items-center gap-3 ${
+                        activeCustomerAddressLine && shouldShowActiveCustomerNote ? 'sm:col-span-2' : ''
+                      }`}
+                    >
+                      {activeCustomerAddressLine && (
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 shrink-0">
+                            <MapPin className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block leading-3">Address & City</span>
+                            <span className="font-semibold text-slate-900 dark:text-white break-words block text-xs sm:text-sm">
+                              {activeCustomerAddressLine}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                      {shouldShowActiveCustomerNote && (
+                        <div
+                          data-customer-ledger-note="true"
+                          className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 min-w-0 max-w-full dark:border-amber-800/70 dark:bg-amber-950/35"
+                        >
+                          <StickyNote className="h-3.5 w-3.5 mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <div className="min-w-0">
+                            <span className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400 block leading-3">
+                              Note
+                            </span>
+                            <span className="text-xs sm:text-[13px] font-semibold text-amber-950 dark:text-amber-100 break-words block leading-snug">
+                              {activeCustomerNote}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -722,7 +804,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
             Please Select a Customer
           </h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">
-            Type or search customer name, mobile, city, or Aadhaar number above to view their customer profile, balance, and complete transaction ledger.
+            Type or search by Customer Name or Account No. above to view their customer profile, balance, and complete transaction ledger.
           </p>
           {creditSaleCustomers.length > 0 && (
             <div className="flex flex-wrap justify-center gap-2">
@@ -754,8 +836,24 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
             CUSTOMER LEDGER STATEMENT
           </div>
           <div className="flex justify-between items-start text-xs mt-1.5 text-left pt-1">
-            <div>
-              <div className="font-bold text-sm uppercase">M/s: {activeCustomer?.name || 'Customer'}</div>
+            <div className="max-w-[65%] min-w-0">
+              <div className="font-bold text-sm">M/s: {activeCustomer?.name || 'Customer'}</div>
+              {(activeCustomerAddressLine || shouldShowActiveCustomerNote) && (
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-black leading-snug">
+                  {activeCustomerAddressLine && (
+                    <span className="font-semibold break-words">{activeCustomerAddressLine}</span>
+                  )}
+                  {shouldShowActiveCustomerNote && (
+                    <span
+                      data-customer-ledger-note="true"
+                      className="inline-flex items-baseline gap-1 rounded-sm border border-black/60 px-1.5 py-0.5 font-semibold text-black break-words max-w-full"
+                    >
+                      <span className="font-extrabold uppercase tracking-wide shrink-0">Note:</span>
+                      <span className="break-words">{activeCustomerNote}</span>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
             <div className="text-right">
               <div>DATE: <strong>{printedDateLabel}</strong></div>
@@ -909,12 +1007,9 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                       {Math.abs(ledger.closingBalance).toFixed(2)} {ledger.closingBalance > 0 ? 'Dr' : ledger.closingBalance < 0 ? 'Cr' : ''}
                     </span>
                   </div>
-                  <div className="flex justify-between items-end text-[10.5px] border-t border-black pt-1.5">
-                    <div className="text-[10.5px] font-medium text-black">
-                      Software Developed by: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
-                    </div>
+                  <div className="flex justify-end items-end text-[10.5px] pt-1.5">
                     <div className="text-right shrink-0">
-                      <div className="text-[10.5px] font-bold uppercase text-black">
+                      <div className="text-[10.5px] font-bold text-black">
                         {formatCompanySignature(currentProfile)}
                       </div>
                       <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
@@ -931,7 +1026,9 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         {/* Bottom Banner (On-screen) */}
         <div className="no-print flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 bg-slate-50 erp-dark-panel px-6 py-4">
           <div className="text-xs text-slate-600 dark:text-slate-400">
-            Net balance is calculated dynamically from all historical transactions.
+            {startIso || endIso
+              ? 'Balance reflects transactions for the selected date range (including opening balance brought forward).'
+              : 'Net balance is calculated dynamically from all historical transactions.'}
           </div>
           <div className="flex items-center gap-3 mt-2 sm:mt-0">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
@@ -972,10 +1069,26 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
           <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" ledgerHeaderReadableSize />
           <div className="flex justify-between items-end gap-4 pt-1">
             {/* Top-Left: M/s: Customer Name only */}
-            <div className="max-w-[65%]">
-              <div className="sp-ledger-party-name text-[17px] font-extrabold text-black uppercase tracking-tight leading-tight">
+            <div className="max-w-[65%] min-w-0">
+              <div className="sp-ledger-party-name text-[17px] font-extrabold text-black tracking-tight leading-tight">
                 M/s: {activeCustomer?.name || 'Customer'}
               </div>
+              {(activeCustomerAddressLine || shouldShowActiveCustomerNote) && (
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-black leading-snug">
+                  {activeCustomerAddressLine && (
+                    <span className="font-semibold text-black break-words">{activeCustomerAddressLine}</span>
+                  )}
+                  {shouldShowActiveCustomerNote && (
+                    <span
+                      data-customer-ledger-note="true"
+                      className="inline-flex items-baseline gap-1 rounded-sm border border-black/60 px-1.5 py-0.5 bg-slate-50 print:bg-transparent font-semibold text-black break-words max-w-full"
+                    >
+                      <span className="font-extrabold uppercase tracking-wide shrink-0">Note:</span>
+                      <span className="break-words">{activeCustomerNote}</span>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Top-Right: ACCOUNT DETAILS & Date Range */}
@@ -1193,7 +1306,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                             {/* PARTICULARS */}
                             <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top border-r border-black/35 box-border overflow-hidden">
                               {isOb ? (
-                                <div className="ledger-tx-block font-bold text-[13px] text-black uppercase break-words">
+                                <div className="ledger-tx-block font-bold text-[13px] text-black break-words">
                                   {cleanObLabel}
                                 </div>
                               ) : (
@@ -1207,7 +1320,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                                     {(cleanAccountRef || (isFirstChunk && txQty > 0)) && (
                                       <div className="cl-tx-meta flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
                                         {cleanAccountRef && (
-                                          <span className="uppercase font-bold whitespace-nowrap">
+                                          <span className="font-bold whitespace-nowrap">
                                             {cleanAccountRef}
                                           </span>
                                         )}
@@ -1232,7 +1345,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                                             key={iIdx}
                                             className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[13px] font-bold leading-snug text-black max-w-full min-w-0"
                                           >
-                                            <span className="font-bold text-black uppercase min-w-0 break-words">
+                                            <span className="font-bold text-black min-w-0 break-words">
                                               {it.name}
                                             </span>
                                             <span className="font-bold text-black text-right ml-auto max-w-full whitespace-normal tabular-nums">
@@ -1256,7 +1369,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                                       <span>&nbsp;</span>
                                       <span className="text-right ml-auto max-w-full whitespace-normal">
                                         <span className="whitespace-nowrap sp-qty-nowrap">
-                                          {spRecord.quantity} {spRecord.unit || 'Crate'}
+                                          {spRecord.quantity} {spRecord.unit || ''}
                                         </span>
                                         {(spRecord.weight ?? spRecord.kg) ? (
                                           <span className="whitespace-nowrap">{` ${spRecord.weight ?? spRecord.kg}kg`}</span>
@@ -1362,12 +1475,9 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                       {Math.abs(ledger.closingBalance).toFixed(2)} {ledger.closingBalance > 0 ? 'Dr' : ledger.closingBalance < 0 ? 'Cr' : ''}
                     </span>
                   </div>
-                  <div className="px-2 pt-2 pb-1 flex justify-between items-end text-[10.5px] bg-white text-black">
-                    <div className="text-[10.5px] font-medium text-black">
-                      Software Developed By: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
-                    </div>
+                  <div className="px-2 pt-2 pb-1 flex justify-end items-end text-[10.5px] bg-white text-black">
                     <div className="text-right shrink-0">
-                      <div className="text-[10.5px] font-bold uppercase text-black">
+                      <div className="text-[10.5px] font-bold text-black">
                         {formatCompanySignature(currentProfile)}
                       </div>
                       <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
@@ -1384,10 +1494,20 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         {/* Dynamic Page Footer */}
         <div
           data-sp-page-footer="true"
-          className="sp-page-footer mt-2 pt-1 border-t border-slate-300 flex justify-between items-center text-[10.5px] font-medium text-black bg-white"
+          className="sp-page-footer mt-2 flex flex-col gap-0.5 text-[10.5px] font-medium text-black bg-white"
         >
-          <span>{currentProfile.name || defaultProfile.name}</span>
-          <span data-sp-page-number="true"></span>
+          <div className="w-full flex justify-between items-baseline gap-2 leading-tight pb-0.5 border-b border-dotted border-black">
+            <span className="font-bold text-black text-left" data-sp-footer-company="true">
+              {currentProfile.name || defaultProfile.name || 'HARIKRIPA FRUIT COMPANY'}
+            </span>
+            <span className="font-bold text-black text-right whitespace-nowrap shrink-0" data-sp-page-number="true"></span>
+          </div>
+          <div className="w-full flex justify-start text-left leading-tight pt-0.5">
+            <span data-sp-footer-dev="true">
+              Software Developed By:{' '}
+              {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -1405,9 +1525,25 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
           <div className="flex justify-between items-end gap-4 pt-1">
             {/* Top-Left: M/S: Customer Name only */}
             <div className="max-w-[65%] min-w-0">
-              <div className="sp-ledger-party-name text-[16px] font-extrabold text-black uppercase tracking-tight leading-tight break-words">
+              <div className="sp-ledger-party-name text-[16px] font-extrabold text-black tracking-tight leading-tight break-words">
                 M/S: {activeCustomer?.name || 'Customer'}
               </div>
+              {(activeCustomerAddressLine || shouldShowActiveCustomerNote) && (
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-black leading-snug">
+                  {activeCustomerAddressLine && (
+                    <span className="font-semibold text-black break-words">{activeCustomerAddressLine}</span>
+                  )}
+                  {shouldShowActiveCustomerNote && (
+                    <span
+                      data-customer-ledger-note="true"
+                      className="inline-flex items-baseline gap-1 rounded-sm border border-black/60 px-1.5 py-0.5 bg-slate-50 print:bg-transparent font-semibold text-black break-words max-w-full"
+                    >
+                      <span className="font-extrabold uppercase tracking-wide shrink-0">Note:</span>
+                      <span className="break-words">{activeCustomerNote}</span>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Top-Right: ACCOUNT DETAILS & Date Range */}
@@ -1478,7 +1614,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                       </td>
                       <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top box-border overflow-hidden">
                         {isOb ? (
-                          <span className="font-bold text-[13px] text-black uppercase break-words">
+                          <span className="font-bold text-[13px] text-black break-words">
                             {cleanPrimaryRef || 'Opening Balance'}
                           </span>
                         ) : (
@@ -1489,7 +1625,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                             {(cleanAccountRef || shortInfo.qty > 0) && (
                               <div className="cl-tx-meta flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
                                 {cleanAccountRef && (
-                                  <span className="uppercase font-bold whitespace-nowrap">
+                                  <span className="font-bold whitespace-nowrap">
                                     {cleanAccountRef}
                                   </span>
                                 )}
@@ -1552,12 +1688,9 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
               </tr>
               <tr className="ledger-closing-meta-row bg-white text-black">
                 <td colSpan={5} className="ledger-closing-meta-cell px-2 pt-2 pb-1 bg-white text-black">
-                  <div className="flex justify-between items-end text-[10.5px] bg-white text-black">
-                    <div className="text-[10.5px] font-medium text-black">
-                      Software Developed By: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
-                    </div>
+                  <div className="flex justify-end items-end text-[10.5px] bg-white text-black">
                     <div className="text-right shrink-0">
-                      <div className="text-[10.5px] font-bold uppercase text-black">
+                      <div className="text-[10.5px] font-bold text-black">
                         {formatCompanySignature(currentProfile)}
                       </div>
                       <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
@@ -1574,10 +1707,20 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         {/* Dynamic Page Footer */}
         <div
           data-sp-page-footer="true"
-          className="sp-page-footer mt-2 pt-1 border-t border-black flex justify-between items-center text-[10px] font-medium text-black bg-white"
+          className="sp-page-footer mt-2 flex flex-col gap-0.5 text-[10px] font-medium text-black bg-white"
         >
-          <span className="uppercase">{currentProfile.name || defaultProfile.name}</span>
-          <span data-sp-page-number="true"></span>
+          <div className="w-full flex justify-between items-baseline gap-2 leading-tight pb-0.5 border-b border-dotted border-black">
+            <span className="font-bold text-black text-left" data-sp-footer-company="true">
+              {currentProfile.name || defaultProfile.name || 'HARIKRIPA FRUIT COMPANY'}
+            </span>
+            <span className="font-bold text-black text-right whitespace-nowrap shrink-0" data-sp-page-number="true"></span>
+          </div>
+          <div className="w-full flex justify-start text-left leading-tight pt-0.5">
+            <span data-sp-footer-dev="true">
+              Software Developed By:{' '}
+              {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -1594,9 +1737,25 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
           <PrintBusinessHeader profile={currentProfile} variant="ledger-centered" paperSize="a5" ledgerHeaderReadableSize />
           <div className="flex justify-between items-end gap-3 pt-1.5 pb-0.5">
             <div className="max-w-[62%] min-w-0">
-              <div className="cl-a5-party-name text-[12.5px] font-extrabold text-black uppercase tracking-tight leading-tight break-words">
+              <div className="cl-a5-party-name text-[12.5px] font-extrabold text-black tracking-tight leading-tight break-words">
                 M/S: {activeCustomer?.name || 'Customer'}
               </div>
+              {(activeCustomerAddressLine || shouldShowActiveCustomerNote) && (
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] text-black leading-snug">
+                  {activeCustomerAddressLine && (
+                    <span className="font-semibold text-black break-words">{activeCustomerAddressLine}</span>
+                  )}
+                  {shouldShowActiveCustomerNote && (
+                    <span
+                      data-customer-ledger-note="true"
+                      className="inline-flex items-baseline gap-1 rounded-sm border border-black/60 px-1.5 py-0.5 bg-slate-50 print:bg-transparent font-semibold text-black break-words max-w-full"
+                    >
+                      <span className="font-extrabold uppercase tracking-wide shrink-0">Note:</span>
+                      <span className="break-words">{activeCustomerNote}</span>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
             <div className="text-right shrink-0">
               <div className="cl-a5-account-heading text-[13px] font-black uppercase tracking-wide text-black leading-tight">
@@ -1808,7 +1967,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
 
                             <td className="py-1.5 px-1.5 text-[10px] font-bold text-black align-top box-border overflow-hidden">
                               {isOb ? (
-                                <div className="ledger-tx-block font-bold text-[10px] text-black uppercase break-words">
+                                <div className="ledger-tx-block font-bold text-[10px] text-black break-words">
                                   {cleanObLabel}
                                 </div>
                               ) : (
@@ -1821,7 +1980,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                                     {(cleanAccountRef || (isFirstChunk && txQty > 0)) && (
                                       <div className="cl-tx-meta flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
                                         {cleanAccountRef && (
-                                          <span className="uppercase font-bold whitespace-nowrap">
+                                          <span className="font-bold whitespace-nowrap">
                                             {cleanAccountRef}
                                           </span>
                                         )}
@@ -1845,7 +2004,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                                             key={iIdx}
                                             className="sp-detail-line flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 text-[10px] font-bold leading-snug text-black max-w-full min-w-0"
                                           >
-                                            <span className="font-bold text-black uppercase flex-1 min-w-[70px] break-words">
+                                            <span className="font-bold text-black flex-1 min-w-[70px] break-words">
                                               {it.name}
                                             </span>
                                             <span className="font-bold text-black text-right ml-auto max-w-full whitespace-normal tabular-nums">
@@ -1869,7 +2028,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                                       <span>&nbsp;</span>
                                       <span className="text-right ml-auto max-w-full whitespace-normal">
                                         <span className="whitespace-nowrap sp-qty-nowrap">
-                                          {spRecord.quantity} {spRecord.unit || 'Crate'}
+                                          {spRecord.quantity} {spRecord.unit || ''}
                                         </span>
                                         {(spRecord.weight ?? spRecord.kg) ? (
                                           <span className="whitespace-nowrap">{` ${spRecord.weight ?? spRecord.kg}kg`}</span>
@@ -1967,12 +2126,9 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                       {Math.abs(ledger.closingBalance).toFixed(2)} {ledger.closingBalance > 0 ? 'Dr' : ledger.closingBalance < 0 ? 'Cr' : ''}
                     </span>
                   </div>
-                  <div className="px-1 pt-1.5 pb-1 flex justify-between items-end text-[8.5px] bg-white text-black">
-                    <div className="text-[8.5px] font-semibold text-black">
-                      Software Developed By: {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
-                    </div>
+                  <div className="px-1 pt-1.5 pb-1 flex justify-end items-end text-[8.5px] bg-white text-black">
                     <div className="text-right shrink-0">
-                      <div className="text-[8.5px] font-bold uppercase text-black">
+                      <div className="text-[8.5px] font-bold text-black">
                         {formatCompanySignature(currentProfile)}
                       </div>
                       <div className="text-[8px] uppercase tracking-wider text-black mt-2.5">
@@ -1989,10 +2145,20 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         {/* Dynamic Page Footer */}
         <div
           data-sp-page-footer="true"
-          className="sp-page-footer mt-1.5 pt-1 border-t border-black flex justify-between items-center text-[8.5px] font-semibold text-black bg-white"
+          className="sp-page-footer mt-1.5 flex flex-col gap-0.5 text-[8.5px] font-semibold text-black bg-white"
         >
-          <span className="uppercase">{currentProfile.name || defaultProfile.name}</span>
-          <span data-sp-page-number="true"></span>
+          <div className="w-full flex justify-between items-baseline gap-2 leading-tight pb-0.5 border-b border-dotted border-black">
+            <span className="font-bold text-black text-left" data-sp-footer-company="true">
+              {currentProfile.name || defaultProfile.name || 'HARIKRIPA FRUIT COMPANY'}
+            </span>
+            <span className="font-bold text-black text-right whitespace-nowrap shrink-0" data-sp-page-number="true"></span>
+          </div>
+          <div className="w-full flex justify-start text-left leading-tight pt-0.5">
+            <span data-sp-footer-dev="true">
+              Software Developed By:{' '}
+              {currentProfile.softwareDevelopedBy || defaultProfile.softwareDevelopedBy || 'Klyia Technology'}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -2041,9 +2207,9 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
       />
 
       {isEditCustomerObOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden overscroll-none bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="flex max-h-[90vh] max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 Edit Opening Balance · {activeCustomer?.name}
               </h3>
@@ -2056,7 +2222,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveCustomerOb} className="space-y-4 p-5">
+            <form onSubmit={handleSaveCustomerOb} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
               <DatePickerInput
                 label="Opening Date"
                 value={custObDate}
@@ -2093,7 +2259,7 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsEditCustomerObOpen(false)}
@@ -2125,11 +2291,36 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
         subtitle="Select a Credit Sale customer to view their profile & statement"
       />
 
-      {/* Interactive Customer Ledger Print Preview Modal (Credit Sale Bill Print Preview interface) */}
+      {/* 4-Format Statement Chooser Modal (A5 Long ST, A5 Short ST, A4 Long ST, A4 Short ST) */}
+      {activeCustomer && (
+        <ChooseLedgerPrintFormatModal
+          isOpen={isFormatChooserOpen}
+          onClose={() => setIsFormatChooserOpen(false)}
+          documentTitle={`Customer Ledger - ${activeCustomer.name}`}
+          defaultFormat={previewInitialFormat}
+          initialAction={formatChooserAction}
+          isBusy={Boolean(previewAutoAction)}
+          onConfirm={(format, action) => {
+            setIsFormatChooserOpen(false);
+            setPreviewInitialFormat(format);
+            if (action === 'preview') {
+              setPreviewAutoAction(null);
+            } else {
+              setPreviewAutoAction({ type: action, nonce: Date.now() });
+            }
+            setIsPrintPreviewOpen(true);
+          }}
+        />
+      )}
+
+      {/* Interactive Customer Ledger Print Preview Modal */}
       {activeCustomer && (
         <CustomerLedgerPrintModal
           isOpen={isPrintPreviewOpen}
-          onClose={() => setIsPrintPreviewOpen(false)}
+          onClose={() => {
+            setIsPrintPreviewOpen(false);
+            setPreviewAutoAction(null);
+          }}
           customer={activeCustomer}
           selectedProfileId={selectedProfileId}
           onProfileChange={setSelectedProfileId}
@@ -2141,6 +2332,11 @@ export const CustomerLedgerView: React.FC<CustomerLedgerViewProps> = ({
           cashSalesMap={cashSalesMap}
           saleProceedsMap={saleProceedsMap}
           receiptsMap={receiptsMap}
+          initialFormat={previewInitialFormat}
+          showNote={showCustomerNote}
+          onToggleShowNote={handleToggleShowCustomerNote}
+          autoAction={previewAutoAction}
+          onAutoActionComplete={() => setPreviewAutoAction(null)}
         />
       )}
     </div>

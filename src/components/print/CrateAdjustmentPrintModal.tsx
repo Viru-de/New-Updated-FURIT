@@ -8,7 +8,6 @@ import {
 } from '../../types';
 import { db } from '../../services/db';
 import { getCustomerCrateStatement } from '../../services/accounting';
-import { formatCompanySignature } from '../../utils/formatters';
 import {
   Printer,
   X,
@@ -513,7 +512,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                 : pageSize === 'b6'
                 ? 'max-w-[430px] w-full text-[10px] pt-2.5 px-2.5 pb-2 sm:px-3'
                 : pageSize === 'b7'
-                ? 'w-[105mm] max-w-full text-[9px] pt-3 px-2.5 pb-2'
+                ? 'w-[105mm] max-w-full text-[9px] pt-1.5 px-2.5 pb-2'
                 : 'max-w-[490px] w-full text-[11px] pt-2.5 px-3.5 pb-3.5 sm:pt-3 sm:px-4 sm:pb-4'
             }`}
             style={{
@@ -521,16 +520,14 @@ export const CrateAdjustmentPrintModal: React.FC<
                 "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif",
             }}
           >
-            {/* Centered HKC Company Header (No Logo, Compact Sizing) */}
-            <div className={`crate-adj-business-header text-center border-b border-black overflow-visible ${pageSize === 'b7' ? 'pt-0.5 pb-1 mb-1.5' : pageSize === 'a5' || pageSize === 'a4' ? 'pt-0 pb-1 mb-1' : 'pt-0.5 pb-1 mb-1.5'}`}>
-              <PrintBusinessHeader
-                profile={currentProfile}
-                variant="ledger-centered"
-                paperSize={pageSize}
-                compactCrateAdjustment={true}
-                className={`border-b-0 pb-0 mb-0 ${pageSize === 'a5' || pageSize === 'a4' ? 'pt-0' : 'pt-0.5'} overflow-visible`}
-              />
-            </div>
+            {/* Company Header (matches Credit Sale Small Bill print header) */}
+            <PrintBusinessHeader
+              profile={currentProfile}
+              variant="bill"
+              paperSize="b7"
+              boldContactAndAddressOnB7={true}
+              className="crate-adj-bill-header mb-1.5"
+            />
 
             {/* Statement Title Band */}
             <div
@@ -582,7 +579,7 @@ export const CrateAdjustmentPrintModal: React.FC<
                   CUSTOMER DETAILS
                 </div>
                 <div
-                  className={`crate-stmt-party-name font-black uppercase text-black leading-snug ${
+                  className={`crate-stmt-party-name font-black text-black leading-snug ${
                     pageSize === 'b7'
                       ? 'text-[11.5px] print:text-[12px]'
                       : pageSize === 'b6'
@@ -823,19 +820,12 @@ export const CrateAdjustmentPrintModal: React.FC<
               </div>
               <div className="text-right shrink-0">
                 <div
-                  className={`font-bold uppercase text-black ${
-                    pageSize === 'b7' ? 'text-[8.5px] print:text-[9px]' : pageSize === 'a5' ? 'text-[10px]' : 'text-[11px]'
-                  }`}
-                >
-                  {formatCompanySignature(currentProfile)}
-                </div>
-                <div
                   className={`${
                     pageSize === 'b7'
-                      ? 'text-[7.5px] mt-3.5'
+                      ? 'text-[7.5px] mt-5'
                       : pageSize === 'b6' || pageSize === 'a5'
-                      ? 'text-[9px] mt-3.5'
-                      : 'text-[9.5px] mt-5'
+                      ? 'text-[9px] mt-5'
+                      : 'text-[9.5px] mt-6'
                   } font-semibold uppercase tracking-wider text-black`}
                 >
                   AUTHORISED SIGNATURE
@@ -851,12 +841,14 @@ export const CrateAdjustmentPrintModal: React.FC<
                   : pageSize === 'b6' || pageSize === 'a5'
                   ? 'mt-2.5 pt-0.5 text-[7.5px]'
                   : 'mt-4 pt-1 text-[8px] sm:text-[8.5px]'
-              } border-t border-dotted border-slate-400 print:border-black/40 text-left text-slate-600 print:text-black font-mono`}
+              } border-t border-dotted border-slate-400 print:border-black/40 text-left text-slate-600 print:text-black font-mono leading-tight`}
             >
-              Software Developed by:{' '}
-              {currentProfile?.softwareDevelopedBy ||
-                defaultProfile?.softwareDevelopedBy ||
-                'Klyia Technology'}
+              <div>
+                Software Developed By:{' '}
+                {currentProfile?.softwareDevelopedBy ||
+                  defaultProfile?.softwareDevelopedBy ||
+                  'Klyia Technology'}
+              </div>
             </div>
           </div>
         </div>

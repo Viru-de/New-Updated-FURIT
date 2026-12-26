@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { db } from '../../services/db';
+import { db, isRemovedCrateType } from '../../services/db';
 import { CrateType, GeneralSettings, Unit } from '../../types';
 import { CompanyBillProfilesView } from '../billing/CompanyBillProfilesView';
 import { ImageUploader } from '../common/ImageUploader';
@@ -42,7 +42,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
   }, [initialTab, isAdmin]);
   const [settings, setSettings] = useState<GeneralSettings>(db.getSettings());
   const [units, setUnits] = useState<Unit[]>(db.getUnits());
-  const [crateTypes, setCrateTypes] = useState<CrateType[]>(db.getCrateTypes());
+  const [crateTypes, setCrateTypes] = useState<CrateType[]>(db.getSettingsCrateTypes());
+  const [crateTypeError, setCrateTypeError] = useState<string | null>(null);
   const [isLogoModalOpen, setIsLogoModalOpen] = useState(false);
 
   // Unit modal
@@ -91,6 +92,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
   const handleAddCrateType = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCrateName.trim() || !newCrateWeight) return;
+    if (isRemovedCrateType({ name: newCrateName.trim() })) {
+      setCrateTypeError('15 KG Wooden Peti and 24 KG Heavy Crate have been removed and cannot be added.');
+      return;
+    }
+    setCrateTypeError(null);
     const ct: CrateType = {
       id: `ct-${Date.now()}`,
       name: newCrateName.trim(),
@@ -98,7 +104,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
       description: newCrateDesc.trim(),
     };
     db.saveCrateType(ct);
-    setCrateTypes(db.getCrateTypes());
+    setCrateTypes(db.getSettingsCrateTypes());
     setNewCrateName('');
     setNewCrateWeight(20);
     setNewCrateDesc('');
@@ -106,7 +112,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
 
   const handleDeleteCrateType = (id: string) => {
     db.deleteCrateType(id);
-    setCrateTypes(db.getCrateTypes());
+    setCrateTypes(db.getSettingsCrateTypes());
   };
 
   const handleExportAllZip = async () => {
@@ -147,7 +153,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
         setImportStatus('Database successfully restored from backup.');
         setSettings(db.getSettings());
         setUnits(db.getUnits());
-        setCrateTypes(db.getCrateTypes());
+        setCrateTypes(db.getSettingsCrateTypes());
       } else {
         setImportStatus('Failed to restore backup. Invalid JSON file.');
       }
@@ -159,7 +165,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
     db.resetToDefaultData();
     setSettings(db.getSettings());
     setUnits(db.getUnits());
-    setCrateTypes(db.getCrateTypes());
+    setCrateTypes(db.getSettingsCrateTypes());
     setImportStatus('Sample test data loaded successfully.');
     setShowResetConfirmModal(false);
     setTimeout(() => setImportStatus(null), 4000);
@@ -468,7 +474,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
               <input
                 type="text"
                 required
-                placeholder="e.g. 20 KG Standard Crate"
+                placeholder="e.g. 20 KG Crate"
                 value={newCrateName}
                 onChange={(e) => setNewCrateName(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -508,9 +514,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ initialTab = 'genera
                 moduleTitle="Crate Types"
                 onExportAll={exportUnitsAndCrates}
                 totalCount={crateTypes.length}
-                onImportComplete={() => setCrateTypes(db.getCrateTypes())}
+                onImportComplete={() => setCrateTypes(db.getSettingsCrateTypes())}
               />
             </div>
+            {crateTypeError && (
+              <div className="sm:col-span-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+                {crateTypeError}
+              </div>
+            )}
           </form>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bill, BillItem, CompanyProfile, Customer, ExpenseItem, Fruit, SaleProceeds } from '../../types';
 import { db } from '../../services/db';
-import { formatCurrency, formatSequence, getTodayIso, formatDate, formatBillAmount, formatCompanySignature } from '../../utils/formatters';
+import { formatCurrency, formatSequence, getTodayIso, formatDate, formatBillAmount } from '../../utils/formatters';
 import { getFruitEffectivePrice } from '../../utils/fruitUtils';
 import { calculateWholesaleItemAmount, getBillItemNameCellClass } from '../../utils/billingCalculations';
 import { maskAadhaar } from '../../utils/aadhaarUtils';
@@ -81,8 +81,8 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
         id: `bi-${Date.now()}-1`,
         fruitId: '',
         fruitName: '',
-        quantity: 1,
-        unit: 'Crate',
+        quantity: '' as any,
+        unit: '',
         rate: '' as any,
         amount: 0,
       },
@@ -129,7 +129,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
             fruitId: it.fruitId || '',
             fruitName: it.fruitName || 'Fruit',
             quantity: it.quantity,
-            unit: it.unit || 'Crate',
+            unit: it.unit || '',
             kg: it.kg || it.weight || 0,
             rate: it.rate,
             amount: it.amount,
@@ -170,7 +170,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
       const f = fruits.find((fr) => fr.id === val);
       if (f) {
         current.fruitName = f.name;
-        current.unit = f.defaultUnit || 'Crate';
+        current.unit = f.unit !== undefined && f.unit !== null ? f.unit : (f.defaultUnit || '');
         current.rate = '' as any;
       } else {
         current.fruitName = '';
@@ -209,8 +209,8 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
         id: `bi-${Date.now()}`,
         fruitId: '',
         fruitName: '',
-        quantity: 1,
-        unit: 'Crate',
+        quantity: '' as any,
+        unit: '',
         rate: '' as any,
         amount: 0,
       },
@@ -295,8 +295,8 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
         id: `bi-${Date.now()}`,
         fruitId: f.id,
         fruitName: f.name,
-        quantity: 1,
-        unit: f.defaultUnit || 'Crate',
+        quantity: '' as any,
+        unit: f.unit !== undefined && f.unit !== null ? f.unit : (f.defaultUnit || ''),
         rate: '' as any,
         amount: 0,
       },
@@ -502,7 +502,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
                       min={0}
                       step="any"
                       placeholder="Qty"
-                      value={it.quantity === 0 ? '' : it.quantity}
+                      value={(it.quantity as any) === '' || it.quantity === null || it.quantity === undefined ? '' : it.quantity}
                       onChange={(val) => handleItemChange(idx, 'quantity', val)}
                       className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-right outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800"
                     />
@@ -649,10 +649,10 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
 
       {/* Invoice Preview & Print Modal */}
       {isPreviewOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs overflow-y-auto">
-          <div className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 my-8">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+          <div className="flex flex-col w-full max-w-3xl max-h-[92vh] max-h-[92dvh] rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
             {/* Modal Controls Bar (hidden during print) */}
-            <div className="flex flex-wrap items-center justify-between border-b border-slate-200 px-6 py-3 no-print bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50 gap-2">
+            <div className="shrink-0 flex flex-wrap items-center justify-between border-b border-slate-200 px-6 py-3 no-print bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50 gap-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 Invoice Preview — Using Profile: {activeProfile?.name}
               </span>
@@ -703,7 +703,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
             </div>
 
             {/* Printable Traditional Wholesale Mandi Bill Canvas */}
-            <div className="p-4 sm:p-6 overflow-x-auto flex justify-center bg-slate-100 dark:bg-slate-950">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 overflow-x-auto flex justify-center bg-slate-100 dark:bg-slate-950">
               <div
                 id="mandi-print-area"
                 data-paper-size={pageSize}
@@ -739,7 +739,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
                 <div className={`flex justify-between items-start ${pageSize === 'b7' ? 'text-[8.5px] mb-0.5 pt-0.5' : pageSize === 'b6' ? 'text-xs mb-1 pt-0.5' : pageSize === 'a5' ? 'text-[10.5px] mb-1 pt-0.5' : 'text-xs mb-2 pt-1'} font-medium`}>
                   {/* Left Side: M/s. Customer Name & Inline Contact */}
                   <div className="max-w-[65%]">
-                    <div className={`font-bold uppercase ${pageSize === 'b7' ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : pageSize === 'b6' || pageSize === 'a5' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
+                    <div className={`font-bold ${pageSize === 'b7' ? 'text-[10.5px] sm:text-[11px] print:text-[11px]' : pageSize === 'b6' || pageSize === 'a5' ? 'text-xs' : 'text-xs sm:text-sm'}`}>
                       <span className="font-bold text-slate-500 print:text-black mr-1">M/s.</span>
                       {activeCustomer?.name}
                     </div>
@@ -810,7 +810,7 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
                         {items.map((it, idx) => (
                           <tr key={it.id || idx} className="border-b border-black/40 print:text-black">
                             <td className={`border-r border-black px-0.5 ${isB7 ? 'py-[1.5px]' : 'py-[2px]'} box-border whitespace-nowrap tabular-nums text-center font-mono print:font-semibold print:text-black align-middle`}>{idx + 1}</td>
-                            <td className={`border-r border-black pl-1.5 pr-1 ${isB7 ? 'py-[1.5px]' : 'py-[2px]'} box-border align-middle overflow-hidden ${getBillItemNameCellClass(it.fruitName, pageSize)} font-semibold print:font-bold uppercase print:text-black`}>{it.fruitName}</td>
+                            <td className={`border-r border-black pl-1.5 pr-1 ${isB7 ? 'py-[1.5px]' : 'py-[2px]'} box-border align-middle overflow-hidden ${getBillItemNameCellClass(it.fruitName, pageSize)} font-semibold print:font-bold print:text-black`}>{it.fruitName}</td>
                             <td className={`border-r border-black ${tablePad} box-border whitespace-nowrap tabular-nums text-right font-mono print:font-semibold print:text-black align-middle`}>{it.quantity}</td>
                             <td className={`border-r border-black ${tablePad} box-border whitespace-nowrap tabular-nums text-right font-mono print:font-semibold print:text-black align-middle`}>
                               {it.unit === 'KG' ? `${it.quantity} KG` : ''}
@@ -922,15 +922,11 @@ export const CreateBillView: React.FC<CreateBillViewProps> = ({
                 >
                   <div className={`${pageSize === 'b7' || pageSize === 'b6' || pageSize === 'a5' ? 'mt-1 pt-0.5' : 'mt-2 pt-1'} text-slate-950 dark:text-slate-950 print:text-black`}>
                     <BillWordsAndTermsBlock amount={totalAmount} pageSize={pageSize} />
-
-                    <div className={`${pageSize === 'b7' ? 'mt-1 text-[9px] print:text-[9.5px]' : pageSize === 'b6' ? 'mt-1 text-[9.5px] print:text-[10.5px]' : pageSize === 'a5' ? 'mt-1 text-[10.5px] print:text-[11px]' : 'mt-1.5 text-xs print:text-[12.5px]'} text-right font-bold uppercase leading-tight text-slate-950 dark:text-slate-950 print:text-black`}>
-                      <div>{formatCompanySignature(activeProfile)}</div>
-                    </div>
                   </div>
 
                   {/* Software attribution */}
-                  <div className={`${pageSize === 'b7' || pageSize === 'b6' ? `mt-0.5 pt-0.5 ${pageSize === 'b7' ? 'text-[7px]' : 'text-[7.5px]'}` : pageSize === 'a5' ? 'mt-1 pt-0.5 text-[7.5px]' : 'mt-2 pt-0.5 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono`}>
-                    Software Developed by: {activeProfile?.softwareDevelopedBy || 'Klyia Technology'}
+                  <div className={`${pageSize === 'b7' || pageSize === 'b6' ? `mt-0.5 pt-0.5 ${pageSize === 'b7' ? 'text-[7px]' : 'text-[7.5px]'}` : pageSize === 'a5' ? 'mt-1 pt-0.5 text-[7.5px]' : 'mt-2 pt-0.5 text-[8px] sm:text-[8.5px]'} border-t border-dotted border-black/40 text-left text-slate-700 dark:text-slate-700 print:text-black font-mono leading-tight`}>
+                    <div>Software Developed By: {activeProfile?.softwareDevelopedBy || 'Klyia Technology'}</div>
                   </div>
                 </div>
               </div>

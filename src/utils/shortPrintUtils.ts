@@ -121,8 +121,7 @@ export function stripLedgerCrateInOut(raw?: string | null): string {
 }
 
 /**
- * Formats a bill crate movement line without "IN" or "OUT" labels,
- * preserving crate name, quantities, and remaining crate balance.
+ * Formats a bill crate movement line without "IN" / "OUT" labels or trailing "(X Bal)" suffix.
  */
 export function formatBillCrateMovementText(movement: {
   crateName: string;
@@ -132,12 +131,11 @@ export function formatBillCrateMovementText(movement: {
   const cleanName = stripLedgerCrateInOut(movement.crateName) || movement.crateName;
   const outQty = Number(movement.outQuantity) || 0;
   const inQty = Number(movement.inQuantity) || 0;
-  const bal = Math.max(0, outQty - inQty);
   const qtyParts: number[] = [];
   if (outQty > 0) qtyParts.push(outQty);
   if (inQty > 0) qtyParts.push(inQty);
   const qtyStr = qtyParts.length > 0 ? qtyParts.join(', ') : '0';
-  return `${cleanName}: ${qtyStr} (${bal} Bal)`;
+  return `${cleanName}: ${qtyStr}`;
 }
 
 /**

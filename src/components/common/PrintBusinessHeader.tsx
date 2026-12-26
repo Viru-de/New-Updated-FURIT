@@ -114,7 +114,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
     ? paperSize === 'b7'
       ? 'text-[9.5px] print:text-[10px]'
       : paperSize === 'a5'
-      ? 'text-[9.5px] print:text-[9.5px]'
+      ? 'text-[11.5px] print:text-[11.5px]'
       : 'text-[10px] print:text-[10px]'
     : !isBill
     ? 'text-[14.5px] sm:text-[16px] print:text-[15.5px]'
@@ -123,7 +123,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
     : isB6
     ? 'text-[11px] print:text-[11.5px]'
     : isA5Bill
-    ? 'text-[13px] sm:text-[14px] print:text-[13.5px]'
+    ? 'text-[15.5px] print:text-[15.5px]'
     : isA4Bill
     ? 'text-base sm:text-lg print:text-[16px]'
     : 'text-sm sm:text-base print:text-[14px]';
@@ -192,13 +192,13 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
             ? 'print-business-header--ledger-centered print-business-header--crate-adj-compact pb-0.5 mb-0.5 pt-0'
             : isLedgerCentered
             ? 'print-business-header--ledger-centered pb-1.5 mb-1 pt-1'
-            : `print-business-header--bill ${isB7 ? 'pb-0.5 mb-0.5 pt-0' : isA5Bill ? 'pb-1 mb-0.5 pt-[2px] overflow-visible' : 'pb-1 mb-0.5 pt-0'}`
+            : `print-business-header--bill ${isB7 ? 'pb-0.5 mb-0.5 pt-[2px] overflow-visible' : isA5Bill ? 'pb-1 mb-0.5 pt-[2px] overflow-visible' : 'pb-1 mb-0.5 pt-[2px] overflow-visible'}`
         } text-center border-b border-black mt-0 ${className}`}
       >
         {showShortLabel && (
           <div
-            className={`print-business-short-name font-black text-slate-950 dark:text-slate-950 uppercase print:text-black break-words overflow-visible m-0 px-0 pb-0 ${
-              isCompactHeader ? 'leading-[1.14] pt-0' : isA5Bill ? 'leading-[1.28] pt-[3px]' : 'leading-[1.22] pt-[2px]'
+            className={`print-business-short-name font-black text-slate-950 dark:text-slate-950 print:text-black break-words overflow-visible m-0 px-0 pb-0 ${
+              isCompactHeader ? 'leading-[1.24] pt-[2px]' : isA5Bill ? 'leading-[1.28] pt-[3px]' : 'leading-[1.26] pt-[2px]'
             } ${shortClass}`}
           >
             {renderWithHindiTextBoost(shortLabel, boostHindi)}
@@ -268,7 +268,7 @@ export const PrintBusinessHeader: React.FC<PrintBusinessHeaderProps> = ({
         )}
         <div className="print-business-header-text min-w-0 flex-1 text-left m-0 p-0">
           {showShortLabel && (
-            <div className={`font-black uppercase text-black leading-none m-0 p-0 ${shortClass}`}>
+            <div className={`font-black text-black leading-none m-0 p-0 ${shortClass}`}>
               {shortLabel}
             </div>
           )}

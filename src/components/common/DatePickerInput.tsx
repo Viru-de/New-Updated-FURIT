@@ -1,9 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Calendar } from 'lucide-react';
-import { formatDate, toIsoDate, getTodayIso } from '../../utils/formatters';
+import {
+  formatDate,
+  formatDateShort,
+  parseStrictIsoDate,
+  getTodayIso,
+} from '../../utils/formatters';
+import {
+  parsePastedDateToShort,
+  processDateInputChange,
+} from '../../utils/dateInputMask';
 
 interface DatePickerInputProps {
-  value: string; // Accepts YYYY-MM-DD or DD-MM-YYYY
+  value: string; // Accepts YYYY-MM-DD, DD-MM-YYYY, or DD-MM-YY
   onChange: (isoDate: string) => void;
   label?: string;
   required?: boolean;
@@ -11,6 +20,7 @@ interface DatePickerInputProps {
   disabled?: boolean;
   allowEmpty?: boolean;
   placeholder?: string;
+  displayFormat?: 'DD-MM-YYYY' | 'DD-MM-YY';
 }
 
 export const DatePickerInput: React.FC<DatePickerInputProps> = ({
@@ -22,47 +32,145 @@ export const DatePickerInput: React.FC<DatePickerInputProps> = ({
   disabled = false,
   allowEmpty = false,
   placeholder,
+  displayFormat = 'DD-MM-YY',
 }) => {
+  const textInputRef = useRef<HTMLInputElement>(null);
   const hiddenInputRef = useRef<HTMLInputElement>(null);
+  const pendingCursorRef = useRef<number | null>(null);
+
   const [draftText, setDraftText] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
     setDraftText(null);
+    setValidationError(null);
   }, [value]);
 
-  const normalizedIso = value && value.trim() ? toIsoDate(value.trim()) : '';
+  useLayoutEffect(() => {
+    if (pendingCursorRef.current !== null && textInputRef.current) {
+      const pos = pendingCursorRef.current;
+      pendingCursorRef.current = null;
+      if (document.activeElement === textInputRef.current) {
+        try {
+          textInputRef.current.setSelectionRange(pos, pos);
+        } catch {
+          // Ignore selection errors on unsupported inputs
+        }
+      }
+    }
+  });
+
+  const normalizedIso = value && value.trim() ? parseStrictIsoDate(value.trim()) : '';
   const isoValue = allowEmpty ? normalizedIso : (normalizedIso || getTodayIso());
-  const displayValue = isoValue ? formatDate(isoValue) : '';
+  const displayValue = isoValue
+    ? displayFormat === 'DD-MM-YYYY'
+      ? formatDate(isoValue)
+      : formatDateShort(isoValue)
+    : '';
   const inputValue = draftText !== null ? draftText : displayValue;
-  const inputPlaceholder = placeholder || (allowEmpty ? 'All Time' : 'DD-MM-YYYY');
+  const inputPlaceholder = placeholder || (displayFormat === 'DD-MM-YYYY' ? 'DD-MM-YYYY' : 'DD-MM-YY');
 
   const handleDisplayChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const text = e.target.value;
-    if (allowEmpty && text.trim() === '') {
+    const raw = e.target.value;
+    const rawCursor = e.target.selectionStart;
+
+    if (raw.trim() === '') {
+      pendingCursorRef.current = 0;
+      setValidationError(null);
+      if (allowEmpty) {
+        setDraftText(null);
+        onChange('');
+      } else {
+        setDraftText('');
+      }
+      return;
+    }
+
+    const result = processDateInputChange(inputValue, raw, rawCursor);
+    pendingCursorRef.current = result.nextCursor;
+    setValidationError(result.error);
+
+    if (result.isoDate) {
+      setDraftText(result.formatted);
+      onChange(result.isoDate);
+    } else {
+      setDraftText(result.formatted);
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text');
+    if (!pasted) return;
+
+    e.preventDefault();
+    const result = parsePastedDateToShort(pasted);
+    pendingCursorRef.current = result.nextCursor;
+    setValidationError(result.error);
+
+    if (result.digits.length === 0 && allowEmpty) {
       setDraftText(null);
       onChange('');
       return;
     }
-    // If user enters DD-MM-YYYY format
-    if (/^\d{2}-\d{2}-\d{4}$/.test(text)) {
-      const parsedIso = toIsoDate(text);
-      if (parsedIso) {
+
+    if (result.isoDate) {
+      setDraftText(null);
+      onChange(result.isoDate);
+    } else {
+      setDraftText(result.formatted);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && draftText !== null) {
+      const trimmed = draftText.trim();
+      if (trimmed === '' && allowEmpty) {
+        setDraftText(null);
+        setValidationError(null);
+        onChange('');
+        return;
+      }
+      const parsedIso = parseStrictIsoDate(trimmed);
+      if (parsedIso && !validationError) {
+        setDraftText(null);
+        setValidationError(null);
+        onChange(parsedIso);
+      }
+    }
+  };
+
+  const handleBlur = () => {
+    if (draftText !== null) {
+      const trimmed = draftText.trim();
+      if (allowEmpty && trimmed === '') {
+        setValidationError(null);
+        setDraftText(null);
+        onChange('');
+        return;
+      }
+
+      const parsedIso = parseStrictIsoDate(trimmed);
+      if (parsedIso && !validationError) {
+        setValidationError(null);
         setDraftText(null);
         onChange(parsedIso);
         return;
       }
-    }
-    setDraftText(text);
-  };
 
-  const handleBlur = () => {
-    setDraftText(null);
+      // Discard incomplete/invalid draft cleanly without triggering filtering/calculations
+      setDraftText(null);
+      setValidationError(null);
+    } else {
+      setValidationError(null);
+    }
   };
 
   const handleCalendarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDraftText(null);
+    setValidationError(null);
     if (e.target.value) {
-      onChange(e.target.value);
+      const parsedIso = parseStrictIsoDate(e.target.value);
+      if (parsedIso) onChange(parsedIso);
     } else if (allowEmpty) {
       onChange('');
     }
@@ -91,20 +199,30 @@ export const DatePickerInput: React.FC<DatePickerInputProps> = ({
       )}
       <div className="relative flex items-center">
         <input
+          ref={textInputRef}
           type="text"
+          inputMode="numeric"
+          autoComplete="off"
           value={inputValue}
           placeholder={inputPlaceholder}
           onChange={handleDisplayChange}
+          onPaste={handlePaste}
+          onKeyDown={handleKeyDown}
           onBlur={handleBlur}
           disabled={disabled}
-          className="neu-inset w-full px-3.5 py-2 text-sm font-mono-numbers text-slate-900 dark:text-slate-100 outline-none transition-all focus:ring-2 focus:ring-blue-500/40 disabled:opacity-60"
+          aria-invalid={Boolean(validationError)}
+          className={`neu-inset w-full pl-3 pr-9 py-2 text-xs sm:text-sm font-mono-numbers text-slate-900 dark:text-slate-100 outline-none transition-all disabled:opacity-60 ${
+            validationError
+              ? 'ring-2 ring-rose-500/70 focus:ring-rose-500'
+              : 'focus:ring-2 focus:ring-blue-500/40'
+          }`}
         />
         <button
           type="button"
           onClick={triggerCalendar}
           disabled={disabled}
           title="Open Calendar Picker (Select any date)"
-          className="absolute right-2 rounded-lg p-1.5 text-slate-500 hover:text-blue-600 hover:bg-white/60 dark:text-slate-300 dark:hover:text-blue-400 dark:hover:bg-slate-700/60 transition-colors"
+          className="absolute right-1.5 rounded-lg p-1.5 text-slate-500 hover:text-blue-600 hover:bg-white/60 dark:text-slate-300 dark:hover:text-blue-400 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
         >
           <Calendar className="h-4 w-4" />
         </button>
@@ -119,6 +237,11 @@ export const DatePickerInput: React.FC<DatePickerInputProps> = ({
           className="pointer-events-none absolute inset-0 opacity-0"
         />
       </div>
+      {validationError && (
+        <p className="mt-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400 leading-tight">
+          {validationError}
+        </p>
+      )}
     </div>
   );
 };

@@ -159,6 +159,7 @@ export const CreditSalePrintModal: React.FC<CreditSalePrintModalProps> = ({
             crateMovements={creditSale.crateMovements}
             profile={currentProfile}
             pageSize={pageSize}
+            isGroupSale={Boolean(creditSale.isGroupSale || creditSale.saleType === 'group')}
           />
         </div>
       </div>

@@ -67,7 +67,7 @@ export interface Fruit {
   crateType?: string; // Free-text input e.g. 20kg or 10kg, or blank
   crateName?: string; // Free-text input e.g. 20kg or 10kg, or blank
   crateWeightKg: number;
-  defaultRate: number; // Price
+  defaultRate?: number | null; // Price (blank when unset)
   fruitIcon?: string; // Built-in icon ID or custom image data URI / asset path
   active: boolean;
   createdAt: string;

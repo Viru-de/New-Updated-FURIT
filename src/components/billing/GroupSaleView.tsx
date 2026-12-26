@@ -9,7 +9,6 @@ import {
   toIsoDate,
   getTodayIso,
   formatSequence,
-  formatCompanySignature,
 } from '../../utils/formatters';
 import {
   isCrateUnit,
@@ -168,7 +167,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           fruitId: item.fruitId || '',
           fruitName: item.fruitName,
           quantity: item.quantity,
-          unit: item.unit || 'Crate',
+          unit: item.unit || '',
           kg: kgVal,
           crateSize: isCrate
             ? (item.crateSize !== undefined ? item.crateSize : (sale.crateWeightKg || undefined))
@@ -293,8 +292,8 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
       customerName: '',
       fruitId: '',
       fruitName: '',
-      quantity: 1, // Default Qty = 1
-      unit: 'Crate',
+      quantity: '' as any,
+      unit: '',
       kg: 0, // Default Kg to 0 for new rows
       crateSize: undefined,
       rate: '' as any,
@@ -500,12 +499,13 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
             isDirty: true,
           };
         }
-        // 1. Qty defaults to 1 but remains editable
-        const currentQty = 1;
+        // 1. Preserve current Qty (starts blank for new rows)
+        const currentQty = r.quantity;
+        const currentQtyNum = Number(currentQty) || 0;
         // 2. Rate must be blank by default: user must manually enter it
         const newRate = '' as any;
-        // 3. Auto-fill Unit
-        const newUnit = fruit.unit || fruit.defaultUnit || 'Crate';
+        // 3. Auto-fill Unit from Fruit / Item Master (exact saved value or blank)
+        const newUnit = fruit.unit !== undefined && fruit.unit !== null ? fruit.unit : (fruit.defaultUnit || '');
         const isCrate = isCrateUnit(newUnit);
         // 4. Crate Type: automatically fetched from Fruit / Item Master (exact value or blank)
         const fruitCrate = getFruitSavedCrateType(fruit);
@@ -525,7 +525,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           rate: newRate,
           totalAmount: newAmount,
           netTotal: r.expenseTotal || 0,
-          crateCount: isCrate ? currentQty : 0,
+          crateCount: isCrate ? currentQtyNum : 0,
           isDirty: true,
           errors: { ...r.errors, item: undefined },
         };
@@ -590,7 +590,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           fruitId: row.fruitId,
           fruitName: row.fruitName,
           quantity: q,
-          unit: row.unit || 'Crate',
+          unit: row.unit || '',
           crateTypeId: isCrate ? ctId : undefined,
           crateName: isCrate ? ctName : undefined,
           kg: k,
@@ -626,7 +626,14 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
   const handleEditRow = (row: GroupSaleRow) => {
     if (!row.isExisting || !row.id) return;
     const existingSale = db.getCreditSales().find((s) => s.id === row.id);
-    if (!existingSale) return;
+    if (!existingSale) {
+      setNotification({
+        type: 'error',
+        message: 'This Group Sale record is no longer available or has been deleted.',
+      });
+      loadSalesForDate(selectedDate);
+      return;
+    }
     setEditingSale(existingSale);
     setIsEditModalOpen(true);
   };
@@ -642,7 +649,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
     } else {
       const targetIso = toIsoDate(selectedDate);
       const belongsToCurrentDate =
-        updatedSale.date === targetIso &&
+        toIsoDate(updatedSale.date) === targetIso &&
         (updatedSale.saleType === 'group' || updatedSale.isGroupSale === true);
 
       setRows((prev) => {
@@ -783,7 +790,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           fruitId: row.fruitId,
           fruitName: row.fruitName,
           quantity: q,
-          unit: row.unit || 'Crate',
+          unit: row.unit || '',
           crateTypeId: isCrate ? ctId : undefined,
           crateName: isCrate ? ctName : undefined,
           kg: k,
@@ -838,7 +845,8 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
             finalAmount: netTotal,
             netTotal: netTotal,
             oldBalance: existing?.oldBalance !== undefined ? existing.oldBalance : custOldBal,
-            totalBalance: custOldBal + netTotal,
+            cashReceipt: existing?.cashReceipt,
+            totalBalance: custOldBal + netTotal - (existing?.cashReceipt || 0),
             totalCrateBalance: isCrate ? (crates > 0 ? crates : q) : 0,
             notes: row.notes || existing?.notes,
             createdAt: existing?.createdAt || new Date().toISOString(),
@@ -1317,7 +1325,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
                 <th className="py-3 px-2 w-28 text-center">Crate Type</th>
                 <th className="py-3 px-2 w-24 text-right">Rate (₹) *</th>
                 <th className="py-3 px-3 w-28 text-right">Amount (₹)</th>
-                <th className="py-3 px-2 w-28 text-center no-print">Actions</th>
+                <th className="py-3 px-2 w-40 text-center whitespace-nowrap no-print">Actions</th>
               </tr>
             </thead>
 
@@ -1423,7 +1431,7 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
                           step="any"
                           min={0}
                           placeholder="Qty"
-                          value={row.quantity === 0 ? '' : row.quantity}
+                          value={(row.quantity as any) === '' || row.quantity === null || row.quantity === undefined ? '' : row.quantity}
                           onChange={(val) =>
                             handleRowFieldChange(row.rowId, 'quantity', val)
                           }
@@ -1516,16 +1524,17 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
                       </td>
 
                       {/* 11. Actions: Edit, Print Bill & Remove */}
-                      <td className="py-3 px-2 text-center no-print">
+                      <td className="py-3 px-2 text-center whitespace-nowrap no-print">
                         <div className="flex items-center justify-center gap-1">
                           {row.isExisting && row.id && (
                             <button
                               type="button"
                               onClick={() => handleEditRow(row)}
                               title="Edit Group Sale"
-                              className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer transition-colors"
                             >
-                              <Edit2 className="h-4 w-4" />
+                              <Edit2 className="h-3 w-3 shrink-0" />
+                              <span>Edit</span>
                             </button>
                           )}
                           <button
@@ -1728,7 +1737,6 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
         className="hidden print:block font-sans text-black pt-1 px-3 pb-4 print:pt-0 bg-white"
         id="group-sale-print-summary"
         data-paper-size={summaryPaperSize}
-        data-dynamic-page-numbers="true"
         style={{ fontFamily: "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif" }}
       >
         <div className="text-center pb-2 mb-3">
@@ -1834,17 +1842,19 @@ export const GroupSaleView: React.FC<GroupSaleViewProps> = ({
           />
           <div className="flex justify-between text-xs pt-2">
             <div>Prepared By: Mandi Accountant</div>
-            <div>Authorized Signature: {formatCompanySignature(currentProfile)}</div>
+            <div>Authorized Signature</div>
           </div>
         </div>
 
-        {/* Dynamic Page Footer for Browser Print & PDF */}
+        {/* Software Footer for Browser Print & PDF */}
         <div
           data-sp-page-footer="true"
-          className="hidden print:flex sp-page-footer mt-2 pt-1 border-t border-slate-300 justify-between items-center text-[10.5px] font-medium text-black bg-white"
+          className="hidden print:flex sp-page-footer mt-2 pt-1 border-t border-dotted border-black text-[10.5px] font-medium text-black bg-white"
         >
-          <span>{currentProfile?.name || ''}</span>
-          <span data-sp-page-number="true"></span>
+          <span data-sp-footer-dev="true">
+            Software Developed By:{' '}
+            {currentProfile?.softwareDevelopedBy || 'Klyia Technology'}
+          </span>
         </div>
       </div>
     </div>

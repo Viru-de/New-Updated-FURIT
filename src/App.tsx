@@ -25,6 +25,7 @@ import { CompanyBillProfilesView } from './components/billing/CompanyBillProfile
 import { ReportsView } from './components/reports/ReportsView';
 import { SettingsView } from './components/settings/SettingsView';
 import { initDisableNumberInputScroll } from './utils/disableNumberInputScroll';
+import { initGlobalModalScrollLock } from './utils/modalScrollLock';
 
 function AppContent() {
   const [currentUser, setCurrentUser] = useState<User | null>(() => db.getActiveUser());
@@ -44,11 +45,13 @@ function AppContent() {
 
   useEffect(() => {
     const cleanupScroll = initDisableNumberInputScroll();
+    const cleanupModalLock = initGlobalModalScrollLock();
     const unsubscribe = db.subscribe(() => {
       setCurrentUser(db.getActiveUser());
     });
     return () => {
       cleanupScroll();
+      cleanupModalLock();
       unsubscribe();
     };
   }, []);

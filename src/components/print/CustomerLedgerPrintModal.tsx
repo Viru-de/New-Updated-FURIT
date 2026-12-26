@@ -9,11 +9,17 @@ import {
   SaleProceeds,
 } from '../../types';
 import { db } from '../../services/db';
-import { Building2, Loader2, Printer, X } from 'lucide-react';
+import { Building2, Eye, EyeOff, Loader2, Printer, X } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { PrintBusinessHeader } from '../common/PrintBusinessHeader';
 import { formatCompanySignature, formatDate } from '../../utils/formatters';
-import { applyPrintPageSize, clearPrintPageSize, triggerPrint } from '../../utils/pdfAndShareEngine';
+import {
+  applyPrintPageSize,
+  clearPrintPageSize,
+  downloadPdfFromElement,
+  shareToWhatsApp,
+  triggerPrint,
+} from '../../utils/pdfAndShareEngine';
 import {
   formatCustomerLedgerShortParticulars,
   sanitizeOpeningBalanceLabel,
@@ -52,6 +58,11 @@ export interface CustomerLedgerPrintModalProps {
   cashSalesMap: Map<string, CashSale>;
   saleProceedsMap: Map<string, SaleProceeds>;
   receiptsMap: Map<string, Receipt>;
+  initialFormat?: CustomerLedgerPrintFormat;
+  showNote?: boolean;
+  onToggleShowNote?: () => void;
+  autoAction?: { type: 'download' | 'whatsapp'; nonce: number } | null;
+  onAutoActionComplete?: () => void;
 }
 
 const PREVIEW_CANVAS_CLASS: Record<CustomerLedgerPrintFormat, string> = {
@@ -75,6 +86,11 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
   cashSalesMap,
   saleProceedsMap,
   receiptsMap,
+  initialFormat = 'a4',
+  showNote = true,
+  onToggleShowNote,
+  autoAction = null,
+  onAutoActionComplete,
 }) => {
   const profiles = db.getCompanyProfiles();
   const defaultProfile = db.getDefaultProfile() || profiles[0];
@@ -82,10 +98,16 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
   const [localProfileId, setLocalProfileId] = useState<string>(
     selectedProfileId || defaultProfile?.id || profiles[0]?.id || ''
   );
-  // Always default to A4 when Print Preview opens
-  const [selectedFormat, setSelectedFormat] = useState<CustomerLedgerPrintFormat>('a4');
+  // Default to A4 Long ST (or caller's selected format) when Print Preview opens
+  const [selectedFormat, setSelectedFormat] = useState<CustomerLedgerPrintFormat>(initialFormat);
+  const [localShowNote, setLocalShowNote] = useState<boolean>(showNote);
   const [isPrinting, setIsPrinting] = useState(false);
   const isPrintingRef = React.useRef(false);
+  const handledAutoActionNonceRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    setLocalShowNote(showNote);
+  }, [showNote]);
 
   useEffect(() => {
     if (selectedProfileId) {
@@ -95,11 +117,13 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedFormat('a4');
+      setSelectedFormat(initialFormat);
       isPrintingRef.current = false;
       setIsPrinting(false);
+    } else {
+      handledAutoActionNonceRef.current = null;
     }
-  }, [isOpen]);
+  }, [isOpen, initialFormat]);
 
   const activeProfileId =
     localProfileId || selectedProfileId || defaultProfile?.id || profiles[0]?.id || '';
@@ -112,6 +136,24 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
   const isShortFormat = selectedFormat === 'a5-short' || selectedFormat === 'a4-short';
   const statementHeading = isShortFormat ? 'Short Statement' : 'Long Statement';
   const isA5FullFormat = selectedFormat === 'a5';
+  const resolvedShowNote = onToggleShowNote ? showNote : localShowNote;
+  const handleToggleNote = () => {
+    if (onToggleShowNote) {
+      onToggleShowNote();
+    } else {
+      setLocalShowNote((prev) => !prev);
+    }
+  };
+  const customerAddressLine = [
+    customer.address?.trim(),
+    customer.city?.trim(),
+    customer.state?.trim(),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const customerNoteText = (customer.notes || '').trim();
+  const shouldDisplayCustomerNote = Boolean(resolvedShowNote && customerNoteText);
+  const hasHeaderSecondaryLine = Boolean(customerAddressLine || shouldDisplayCustomerNote);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -156,6 +198,74 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
       clearPrintPageSize('customer-ledger-preview-print-area');
     };
   }, [isOpen]);
+
+  // Execute autoAction (Download PDF / WhatsApp Share) triggered from the main ledger toolbar
+  // directly against the live Print Preview element so PDF output is 100% identical.
+  useEffect(() => {
+    if (!isOpen || !autoAction || handledAutoActionNonceRef.current === autoAction.nonce) {
+      return;
+    }
+    if (selectedFormat !== initialFormat) return;
+    handledAutoActionNonceRef.current = autoAction.nonce;
+
+    const currentOption =
+      LEDGER_FORMAT_OPTIONS.find((opt) => opt.key === selectedFormat) || LEDGER_FORMAT_OPTIONS[2];
+    const targetPaperSize = currentOption.paperSize;
+    const targetFilename = `Customer_Ledger_${customer.name.replace(/\s+/g, '_')}_${printedDateLabel.replace(/[^a-zA-Z0-9-]+/g, '_')}_${selectedFormat.toUpperCase()}`;
+    const targetTitle = `Customer Ledger - ${customer.name} (${currentOption.label})`;
+    const targetSummary = `Customer: ${customer.name}\nDate: ${printedDateLabel}\nTotal Debit: ₹${ledger.totalDebit.toLocaleString('en-IN')}\nTotal Credit: ₹${ledger.totalCredit.toLocaleString('en-IN')}\nClosing Balance: ₹${ledger.closingBalance.toLocaleString('en-IN')} ${
+      ledger.closingBalance > 0 ? '(Dr - Due)' : ledger.closingBalance < 0 ? '(Cr - Advance)' : '(Settled)'
+    }`;
+
+    let cancelled = false;
+    const run = async () => {
+      await new Promise<void>((resolve) => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+        } else {
+          setTimeout(resolve, 40);
+        }
+      });
+      if (cancelled) return;
+      try {
+        if (autoAction.type === 'download') {
+          await downloadPdfFromElement(
+            'customer-ledger-preview-print-area',
+            targetFilename,
+            targetPaperSize
+          );
+        } else {
+          await shareToWhatsApp({
+            elementId: 'customer-ledger-preview-print-area',
+            filename: targetFilename,
+            customerMobile: customer.mobile,
+            title: targetTitle,
+            summaryText: targetSummary,
+            paperSize: targetPaperSize,
+          });
+        }
+      } catch (err) {
+        console.error('Customer ledger PDF action failed:', err);
+      } finally {
+        if (!cancelled) {
+          onAutoActionComplete?.();
+        }
+      }
+    };
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isOpen,
+    autoAction,
+    selectedFormat,
+    initialFormat,
+    customer,
+    printedDateLabel,
+    ledger,
+    onAutoActionComplete,
+  ]);
 
   if (!isOpen) return null;
 
@@ -240,6 +350,28 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                 );
               })}
             </div>
+            <button
+              type="button"
+              aria-pressed={resolvedShowNote}
+              onClick={handleToggleNote}
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] sm:text-xs font-semibold cursor-pointer transition-colors border ${
+                resolvedShowNote
+                  ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+              title={
+                resolvedShowNote
+                  ? 'Hide customer note from statement print and PDF'
+                  : 'Show customer note next to address in statement print and PDF'
+              }
+            >
+              {resolvedShowNote ? (
+                <EyeOff className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <Eye className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{resolvedShowNote ? 'Hide Note' : 'Show Note'}</span>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -302,9 +434,29 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                 </div>
                 <div className="flex justify-between items-end gap-3 pt-1 pb-0.5">
                   <div className="max-w-[62%] min-w-0">
-                    <div className="cl-a5-party-name text-[12.5px] font-extrabold text-black uppercase tracking-tight leading-tight break-words">
+                    <div className="cl-a5-party-name text-[12.5px] font-extrabold text-black tracking-tight leading-tight break-words">
                       M/S: {customer.name || 'Customer'}
                     </div>
+                    {hasHeaderSecondaryLine && (
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] text-black leading-snug">
+                        {customerAddressLine && (
+                          <span className="font-semibold text-black break-words">
+                            {customerAddressLine}
+                          </span>
+                        )}
+                        {shouldDisplayCustomerNote && (
+                          <span
+                            data-customer-ledger-note="true"
+                            className="inline-flex items-baseline gap-1 rounded-sm border border-black/60 px-1.5 py-0.5 bg-slate-50 print:bg-transparent font-semibold text-black break-words max-w-full"
+                          >
+                            <span className="font-extrabold uppercase tracking-wide shrink-0">
+                              Note:
+                            </span>
+                            <span className="break-words">{customerNoteText}</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="text-right shrink-0">
                     <div className="cl-a5-account-heading text-[13px] font-black uppercase tracking-wide text-black leading-tight">
@@ -332,10 +484,34 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                     <div
                       className={`sp-ledger-party-name ${
                         isShortFormat ? 'text-[16px]' : 'text-[17px]'
-                      } font-extrabold text-black uppercase tracking-tight leading-tight break-words`}
+                      } font-extrabold text-black tracking-tight leading-tight break-words`}
                     >
                       {isShortFormat ? 'M/S:' : 'M/s:'} {customer.name || 'Customer'}
                     </div>
+                    {hasHeaderSecondaryLine && (
+                      <div
+                        className={`mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
+                          selectedFormat === 'a5-short' ? 'text-[10px]' : 'text-[11.5px]'
+                        } text-black leading-snug`}
+                      >
+                        {customerAddressLine && (
+                          <span className="font-semibold text-black break-words">
+                            {customerAddressLine}
+                          </span>
+                        )}
+                        {shouldDisplayCustomerNote && (
+                          <span
+                            data-customer-ledger-note="true"
+                            className="inline-flex items-baseline gap-1 rounded-sm border border-black/60 px-1.5 py-0.5 bg-slate-50 print:bg-transparent font-semibold text-black break-words max-w-full"
+                          >
+                            <span className="font-extrabold uppercase tracking-wide shrink-0">
+                              Note:
+                            </span>
+                            <span className="break-words">{customerNoteText}</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="text-right shrink-0">
@@ -416,7 +592,7 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                             </td>
                             <td className="py-1.5 px-2 text-[13px] font-bold text-black align-top box-border overflow-hidden">
                               {isOb ? (
-                                <span className="font-bold text-[13px] text-black uppercase break-words">
+                                <span className="font-bold text-[13px] text-black break-words">
                                   {cleanPrimaryRef || 'Opening Balance'}
                                 </span>
                               ) : (
@@ -427,7 +603,7 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                                   {(cleanAccountRef || shortInfo.qty > 0) && (
                                     <div className="cl-tx-meta flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
                                       {cleanAccountRef && (
-                                        <span className="uppercase font-bold whitespace-nowrap">
+                                        <span className="font-bold whitespace-nowrap">
                                           {cleanAccountRef}
                                         </span>
                                       )}
@@ -504,15 +680,9 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                     </tr>
                     <tr className="ledger-closing-meta-row bg-white text-black">
                       <td colSpan={5} className="ledger-closing-meta-cell px-2 pt-2 pb-1 bg-white text-black">
-                        <div className="flex justify-between items-end text-[10.5px] bg-white text-black">
-                          <div className="text-[10.5px] font-medium text-black">
-                            Software Developed By:{' '}
-                            {currentProfile.softwareDevelopedBy ||
-                              defaultProfile.softwareDevelopedBy ||
-                              'Klyia Technology'}
-                          </div>
+                        <div className="flex justify-end items-end text-[10.5px] bg-white text-black">
                           <div className="text-right shrink-0">
-                            <div className="text-[10.5px] font-bold uppercase text-black">
+                            <div className="text-[10.5px] font-bold text-black">
                               {formatCompanySignature(currentProfile)}
                             </div>
                             <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
@@ -827,7 +997,7 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                                       <div
                                         className={`ledger-tx-block font-bold ${
                                           isA5FullFormat ? 'text-[10px]' : 'text-[13px]'
-                                        } text-black uppercase break-words`}
+                                        } text-black break-words`}
                                       >
                                         {cleanObLabel}
                                       </div>
@@ -845,7 +1015,7 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                                           {(cleanAccountRef || (isFirstChunk && txQty > 0)) && (
                                             <div className="cl-tx-meta flex items-baseline gap-2 shrink-0 ml-auto font-bold text-black tabular-nums">
                                               {cleanAccountRef && (
-                                                <span className="uppercase font-bold whitespace-nowrap">
+                                                <span className="font-bold whitespace-nowrap">
                                                   {cleanAccountRef}
                                                 </span>
                                               )}
@@ -878,8 +1048,8 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                                                   <span
                                                     className={
                                                       isA5FullFormat
-                                                        ? 'font-bold text-black uppercase flex-1 min-w-[70px] break-words'
-                                                        : 'font-bold text-black uppercase min-w-0 break-words'
+                                                        ? 'font-bold text-black flex-1 min-w-[70px] break-words'
+                                                        : 'font-bold text-black min-w-0 break-words'
                                                     }
                                                   >
                                                     {it.name}
@@ -917,7 +1087,7 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                                             <span>&nbsp;</span>
                                             <span className="text-right ml-auto max-w-full whitespace-normal">
                                               <span className="whitespace-nowrap sp-qty-nowrap">
-                                                {spRecord.quantity} {spRecord.unit || 'Crate'}
+                                                {spRecord.quantity} {spRecord.unit || ''}
                                               </span>
                                               {spRecord.weight ?? spRecord.kg ? (
                                                 <span className="whitespace-nowrap">{` ${
@@ -1058,15 +1228,9 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                                   : ''}
                               </span>
                             </div>
-                            <div className="px-1 pt-1.5 pb-1 flex justify-between items-end text-[8.5px] bg-white text-black">
-                              <div className="text-[8.5px] font-semibold text-black">
-                                Software Developed By:{' '}
-                                {currentProfile.softwareDevelopedBy ||
-                                  defaultProfile.softwareDevelopedBy ||
-                                  'Klyia Technology'}
-                              </div>
+                            <div className="px-1 pt-1.5 pb-1 flex justify-end items-end text-[8.5px] bg-white text-black">
                               <div className="text-right shrink-0">
-                                <div className="text-[8.5px] font-bold uppercase text-black">
+                                <div className="text-[8.5px] font-bold text-black">
                                   {formatCompanySignature(currentProfile)}
                                 </div>
                                 <div className="text-[8px] uppercase tracking-wider text-black mt-2.5">
@@ -1116,15 +1280,9 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
                                   : ''}
                               </span>
                             </div>
-                            <div className="px-2 pt-2 pb-1 flex justify-between items-end text-[10.5px] bg-white text-black">
-                              <div className="text-[10.5px] font-medium text-black">
-                                Software Developed By:{' '}
-                                {currentProfile.softwareDevelopedBy ||
-                                  defaultProfile.softwareDevelopedBy ||
-                                  'Klyia Technology'}
-                              </div>
+                            <div className="px-2 pt-2 pb-1 flex justify-end items-end text-[10.5px] bg-white text-black">
                               <div className="text-right shrink-0">
-                                <div className="text-[10.5px] font-bold uppercase text-black">
+                                <div className="text-[10.5px] font-bold text-black">
                                   {formatCompanySignature(currentProfile)}
                                 </div>
                                 <div className="text-[9.5px] uppercase tracking-wider text-black mt-3">
@@ -1146,16 +1304,26 @@ export const CustomerLedgerPrintModal: React.FC<CustomerLedgerPrintModalProps> =
               data-sp-page-footer="true"
               className={
                 isA5FullFormat
-                  ? 'sp-page-footer mt-1.5 pt-1 border-t border-black flex justify-between items-center text-[8.5px] font-semibold text-black bg-white'
+                  ? 'sp-page-footer mt-1.5 flex flex-col gap-0.5 text-[8.5px] font-semibold text-black bg-white'
                   : isShortFormat
-                  ? 'sp-page-footer mt-2 pt-1 border-t border-black flex justify-between items-center text-[10px] font-medium text-black bg-white'
-                  : 'sp-page-footer mt-2 pt-1 border-t border-slate-300 flex justify-between items-center text-[10.5px] font-medium text-black bg-white'
+                  ? 'sp-page-footer mt-2 flex flex-col gap-0.5 text-[10px] font-medium text-black bg-white'
+                  : 'sp-page-footer mt-2 flex flex-col gap-0.5 text-[10.5px] font-medium text-black bg-white'
               }
             >
-              <span className={isA5FullFormat || isShortFormat ? 'uppercase' : undefined}>
-                {currentProfile.name || defaultProfile.name}
-              </span>
-              <span data-sp-page-number="true"></span>
+              <div className="w-full flex justify-between items-baseline gap-2 leading-tight pb-0.5 border-b border-dotted border-black">
+                <span className="font-bold text-black text-left" data-sp-footer-company="true">
+                  {currentProfile.name || defaultProfile.name || 'HARIKRIPA FRUIT COMPANY'}
+                </span>
+                <span className="font-bold text-black text-right whitespace-nowrap shrink-0" data-sp-page-number="true"></span>
+              </div>
+              <div className="w-full flex justify-start text-left leading-tight pt-0.5">
+                <span data-sp-footer-dev="true">
+                  Software Developed By:{' '}
+                  {currentProfile.softwareDevelopedBy ||
+                    defaultProfile.softwareDevelopedBy ||
+                    'Klyia Technology'}
+                </span>
+              </div>
             </div>
           </div>
         </div>

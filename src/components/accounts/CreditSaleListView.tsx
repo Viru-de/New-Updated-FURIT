@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { CreditSale } from '../../types';
 import { db } from '../../services/db';
-import { formatCurrency, formatDate, getTodayIso, toIsoDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, getTodayIso, isDateInRange } from '../../utils/formatters';
 import { CreditSaleModal } from './CreditSaleModal';
 import { CreditSalePrintModal } from '../print/CreditSalePrintModal';
 import { ExcelActionBar } from '../common/ExcelActionBar';
-import { DatePickerInput } from '../common/DatePickerInput';
+import { DateRangeFilterControls } from '../common/DateRangeFilterControls';
 import { exportCreditSales } from '../../utils/excelEngine';
 import {
   Plus,
@@ -35,8 +35,8 @@ export const CreditSaleListView: React.FC<CreditSaleListViewProps> = ({
   const [sales, setSales] = useState<CreditSale[]>(db.getCreditSales());
   const sortedSales = React.useMemo(() => sortTransactionsNewestFirst(sales), [sales]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [dateFilterMode, setDateFilterMode] = useState<'all' | 'today' | 'date'>('all');
-  const [selectedDate, setSelectedDate] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(() => sortedSales[0]?.id || null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -82,24 +82,10 @@ export const CreditSaleListView: React.FC<CreditSaleListViewProps> = ({
     }
   };
 
-  const todayIso = getTodayIso();
-  const activeTargetDateIso =
-    dateFilterMode === 'today'
-      ? todayIso
-      : dateFilterMode === 'date' && selectedDate
-      ? toIsoDate(selectedDate.split('T')[0].trim())
-      : '';
-
   const q = searchTerm.trim().toLowerCase();
 
   const filteredSales = React.useMemo(() => {
-    const dateFiltered = activeTargetDateIso
-      ? sortedSales.filter((s) => {
-          if (!s.date) return false;
-          const txIso = toIsoDate(String(s.date).trim().split('T')[0]);
-          return txIso === activeTargetDateIso;
-        })
-      : sortedSales;
+    const dateFiltered = sortedSales.filter((s) => isDateInRange(s.date, dateFrom, dateTo));
 
     if (!q) return dateFiltered;
 
@@ -122,7 +108,16 @@ export const CreditSaleListView: React.FC<CreditSaleListViewProps> = ({
 
     scored.sort((a, b) => a.score - b.score);
     return scored.map((s) => s.sale);
-  }, [sortedSales, q, activeTargetDateIso]);
+  }, [sortedSales, q, dateFrom, dateTo]);
+
+  const totalCreditAmount = React.useMemo(
+    () => filteredSales.reduce((sum, s) => sum + (s.finalAmount || 0), 0),
+    [filteredSales]
+  );
+  const totalCratesOut = React.useMemo(
+    () => filteredSales.reduce((sum, s) => sum + (s.crateOut || 0), 0),
+    [filteredSales]
+  );
 
   return (
     <div className="space-y-6">
@@ -158,8 +153,8 @@ export const CreditSaleListView: React.FC<CreditSaleListViewProps> = ({
       </div>
 
       {/* Search & Date Filter Bar */}
-      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 no-print">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 no-print space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-end gap-3">
           <div className="flex flex-1 items-center rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800/50 min-w-0">
             <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
             <input
@@ -181,59 +176,44 @@ export const CreditSaleListView: React.FC<CreditSaleListViewProps> = ({
             )}
           </div>
 
-          {/* Date Filter Buttons & Date Picker */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const today = getTodayIso();
-                setDateFilterMode('today');
-                setSelectedDate(today);
-              }}
-              aria-pressed={dateFilterMode === 'today'}
-              className={`rounded-lg px-3 py-2 text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
-                dateFilterMode === 'today'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-              title="Show only today's Credit Sale records"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDateFilterMode('all');
-                setSelectedDate('');
-              }}
-              aria-pressed={dateFilterMode === 'all'}
-              className={`rounded-lg px-3 py-2 text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
-                dateFilterMode === 'all'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-              title="Show all historical Credit Sale records"
-            >
-              All Time
-            </button>
-            <div className="w-40 sm:w-44">
-              <DatePickerInput
-                value={dateFilterMode === 'today' ? todayIso : selectedDate}
-                allowEmpty
-                placeholder="Select Date"
-                onChange={(iso) => {
-                  if (iso && iso.trim()) {
-                    const normalized = toIsoDate(iso.trim().split('T')[0]);
-                    setSelectedDate(normalized);
-                    setDateFilterMode(normalized === getTodayIso() ? 'today' : 'date');
-                  } else {
-                    setSelectedDate('');
-                    setDateFilterMode('all');
-                  }
-                }}
-              />
-            </div>
-          </div>
+          <DateRangeFilterControls
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onSelectToday={() => {
+              const today = getTodayIso();
+              setDateFrom(today);
+              setDateTo(today);
+            }}
+            onResetAllTime={() => {
+              setDateFrom('');
+              setDateTo('');
+            }}
+            className="shrink-0"
+          />
+        </div>
+
+        {/* Filtered Totals Summary */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-slate-100 pt-2.5 text-xs dark:border-slate-800">
+          <span className="text-slate-500 dark:text-slate-400">
+            Total Credit Sales:{' '}
+            <strong className="font-mono-numbers text-slate-900 dark:text-white">
+              {filteredSales.length}
+            </strong>
+          </span>
+          <span className="text-slate-500 dark:text-slate-400">
+            Total Amount:{' '}
+            <strong className="font-mono-numbers text-rose-600 dark:text-rose-400">
+              {formatCurrency(totalCreditAmount)}
+            </strong>
+          </span>
+          <span className="text-slate-500 dark:text-slate-400">
+            Crates Issued:{' '}
+            <strong className="font-mono-numbers text-sky-600 dark:text-sky-400">
+              {totalCratesOut}
+            </strong>
+          </span>
         </div>
       </div>
 
@@ -243,12 +223,12 @@ export const CreditSaleListView: React.FC<CreditSaleListViewProps> = ({
           <div className="rounded-xl border border-slate-200 bg-white p-12 text-center text-slate-500 dark:border-slate-800 dark:bg-slate-900">
             <ShoppingBag className="mx-auto h-8 w-8 text-slate-400 mb-2" />
             <p className="text-sm font-semibold">
-              {searchTerm.trim() || dateFilterMode !== 'all'
+              {searchTerm.trim() || dateFrom || dateTo
                 ? 'No Credit Sales found matching your criteria.'
                 : 'No Credit Sales recorded.'}
             </p>
             <p className="text-xs text-slate-400 mt-1">
-              {searchTerm.trim() || dateFilterMode !== 'all'
+              {searchTerm.trim() || dateFrom || dateTo
                 ? 'Try clearing your search or switching to All Time.'
                 : 'Click "+ Create Credit Sale" to issue fruits to a customer on credit.'}
             </p>

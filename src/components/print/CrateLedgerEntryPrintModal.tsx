@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CompanyProfile, CrateLedgerEntry, Customer } from '../../types';
 import { db } from '../../services/db';
-import { formatDate, formatCompanySignature } from '../../utils/formatters';
+import { formatDate } from '../../utils/formatters';
 import { Printer, X, Building2, Box } from 'lucide-react';
 import { BillShareButtons } from '../common/BillShareButtons';
 import { ChooseBillPrintFormatModal } from '../common/ChooseBillPrintFormatModal';
@@ -268,7 +268,7 @@ export const CrateLedgerEntryPrintModal: React.FC<
                   CUSTOMER DETAILS
                 </div>
                 <div
-                  className={`crate-stmt-party-name font-black uppercase text-black leading-snug ${
+                  className={`crate-stmt-party-name font-black text-black leading-snug ${
                     pageSize === 'b7'
                       ? 'text-[11.5px] print:text-[12px]'
                       : pageSize === 'b6'
@@ -479,15 +479,8 @@ export const CrateLedgerEntryPrintModal: React.FC<
               )}
               <div className="text-right">
                 <div
-                  className={`font-bold uppercase text-black ${
-                    pageSize === 'b7' ? 'text-[9px] print:text-[9.5px]' : pageSize === 'a5' ? 'text-[10px]' : 'text-[11px]'
-                  }`}
-                >
-                  {formatCompanySignature(currentProfile)}
-                </div>
-                <div
                   className={`${
-                    pageSize === 'b7' ? 'text-[7.5px] mt-2' : pageSize === 'a5' ? 'text-[9px] mt-3' : 'text-[9.5px] mt-4'
+                    pageSize === 'b7' ? 'text-[7.5px] mt-4' : pageSize === 'a5' ? 'text-[9px] mt-5' : 'text-[9.5px] mt-6'
                   } font-semibold uppercase tracking-wider text-black`}
                 >
                   AUTHORISED SIGNATURE
@@ -503,12 +496,14 @@ export const CrateLedgerEntryPrintModal: React.FC<
                   : pageSize === 'b6' || pageSize === 'a5'
                   ? 'mt-2.5 pt-0.5 text-[7.5px]'
                   : 'mt-4 pt-1 text-[8px] sm:text-[8.5px]'
-              } border-t border-dotted border-slate-400 print:border-black/40 text-left text-slate-600 print:text-black font-mono`}
+              } border-t border-dotted border-slate-400 print:border-black/40 text-left text-slate-600 print:text-black font-mono leading-tight`}
             >
-              Software Developed by:{' '}
-              {currentProfile?.softwareDevelopedBy ||
-                defaultProfile?.softwareDevelopedBy ||
-                'Klyia Technology'}
+              <div>
+                Software Developed By:{' '}
+                {currentProfile?.softwareDevelopedBy ||
+                  defaultProfile?.softwareDevelopedBy ||
+                  'Klyia Technology'}
+              </div>
             </div>
           </div>
         </div>

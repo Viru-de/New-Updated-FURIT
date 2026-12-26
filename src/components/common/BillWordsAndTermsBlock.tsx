@@ -9,6 +9,7 @@ export interface BillWordsAndTermsBlockProps {
   className?: string;
   termsEnabledOverride?: boolean;
   termsTextOverride?: string;
+  companyNameRight?: string;
 }
 
 export const BillWordsAndTermsBlock: React.FC<BillWordsAndTermsBlockProps> = ({
@@ -17,6 +18,7 @@ export const BillWordsAndTermsBlock: React.FC<BillWordsAndTermsBlockProps> = ({
   className = '',
   termsEnabledOverride,
   termsTextOverride,
+  companyNameRight,
 }) => {
   const [, forceUpdate] = useReducer((x: number) => x + 1, 0);
 
@@ -38,6 +40,8 @@ export const BillWordsAndTermsBlock: React.FC<BillWordsAndTermsBlockProps> = ({
   const showTerms = Boolean(!isB7 && termsEnabled && hasTermsContent);
 
   const wordsText = numberToWordsIndian(amount);
+  const trimmedRightName = (companyNameRight || '').trim();
+  const showRightName = trimmedRightName.length > 0;
 
   const wordsSizeClass = isB7
     ? 'text-[7.5px] print:text-[8px] leading-[1.2]'
@@ -67,12 +71,30 @@ export const BillWordsAndTermsBlock: React.FC<BillWordsAndTermsBlockProps> = ({
 
   return (
     <div className={`bill-words-and-terms w-full text-left ${className}`}>
-      <div
-        className={`bill-amount-in-words text-slate-950 dark:text-slate-950 print:text-black break-words ${wordsSizeClass}`}
-      >
-        <span className="font-bold not-italic">Amount in Words:</span>{' '}
-        <span className="font-bold italic">{wordsText}</span>
-      </div>
+      {showRightName ? (
+        <div className="bill-amount-in-words-row flex items-start justify-between w-full box-border">
+          <div
+            className={`bill-amount-in-words flex-1 min-w-0 box-border ${
+              pageSize === 'a4' ? 'pr-8 print:pr-8' : 'pr-6 print:pr-6'
+            } text-slate-950 dark:text-slate-950 print:text-black break-words ${wordsSizeClass}`}
+          >
+            <span className="font-bold not-italic">Amount in Words:</span>{' '}
+            <span className="font-bold italic">{wordsText}</span>
+          </div>
+          <div
+            className={`bill-amount-company-name shrink-0 box-border text-right font-bold uppercase tracking-wide whitespace-nowrap text-slate-950 dark:text-slate-950 print:text-black ${wordsSizeClass}`}
+          >
+            {trimmedRightName}
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`bill-amount-in-words text-slate-950 dark:text-slate-950 print:text-black break-words ${wordsSizeClass}`}
+        >
+          <span className="font-bold not-italic">Amount in Words:</span>{' '}
+          <span className="font-bold italic">{wordsText}</span>
+        </div>
+      )}
 
       {showTerms && (
         <div

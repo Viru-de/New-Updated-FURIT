@@ -316,6 +316,7 @@ export const VendorAutocomplete: React.FC<VendorAutocompleteProps> = ({
         createPortal(
           <div
             ref={dropdownRef}
+            data-modal-scroll-allow="true"
             style={{
               position: 'fixed',
               top: `${coords.top}px`,
@@ -323,7 +324,7 @@ export const VendorAutocomplete: React.FC<VendorAutocompleteProps> = ({
               width: `${coords.width}px`,
               zIndex: 99999,
             }}
-            className="max-h-64 overflow-y-auto p-1.5 text-xs shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl"
+            className="max-h-64 overflow-y-auto overscroll-contain p-1.5 text-xs shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl"
           >
             {matchingVendors.length === 0 ? (
               <div className="p-3 text-center text-slate-400">

@@ -35,6 +35,7 @@ import {
   X,
   Check,
   TrendingUp,
+  StickyNote,
 } from 'lucide-react';
 import { AdminPasswordModal } from '../common/AdminPasswordModal';
 
@@ -77,7 +78,12 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
   const [editAadhaarNo, setEditAadhaarNo] = useState('');
   const [editAccountNo1, setEditAccountNo1] = useState('');
   const [editAccountNo1Error, setEditAccountNo1Error] = useState('');
+  const [editNotes, setEditNotes] = useState('');
   const [editPhoto, setEditPhoto] = useState<string | undefined>(undefined);
+
+  // Add / Edit Note Modal State
+  const [noteCustomer, setNoteCustomer] = useState<Customer | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
 
   // Quick action modals
   const [activeCustomerIdForSale, setActiveCustomerIdForSale] = useState<string | null>(null);
@@ -164,7 +170,28 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
     setEditAadhaarNo(c.aadhaarNo || '');
     setEditAccountNo1(c.accountNo1 || '');
     setEditAccountNo1Error('');
+    setEditNotes(c.notes || '');
     setEditPhoto(c.photo);
+  };
+
+  const handleOpenNote = (c: Customer) => {
+    const latest = db.getCustomerById(c.id) || c;
+    setNoteCustomer(latest);
+    setNoteDraft(latest.notes || '');
+  };
+
+  const handleSaveNote = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noteCustomer) return;
+    const latest = db.getCustomerById(noteCustomer.id) || noteCustomer;
+    const trimmed = noteDraft.trim();
+    db.saveCustomer({
+      ...latest,
+      notes: trimmed || undefined,
+    });
+    setNoteCustomer(null);
+    setNoteDraft('');
+    setVersion((v) => v + 1);
   };
 
   const toggleEditCustomerType = (type: CustomerType) => {
@@ -209,6 +236,7 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
       address: editAddress.trim() || undefined,
       aadhaarNo: editAadhaarNo.trim() || undefined,
       accountNo1: normalizedAccountNo1,
+      notes: editNotes.trim() || undefined,
       photo: editPhoto,
     };
 
@@ -234,7 +262,7 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
           'customer',
           cust.id,
           cust.name,
-          `Mobile: ${cust.mobile || 'N/A'} · City: ${cust.city || 'Mandi'} · Opening Bal: ₹${cust.openingBalance}`,
+          `Mobile: ${cust.mobile || 'N/A'}${cust.city?.trim() ? ` · City: ${cust.city.trim()}` : ''} · Opening Bal: ₹${cust.openingBalance}`,
           cust,
           {
             creditSales: relatedCreditSales,
@@ -441,9 +469,19 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
                   </div>
 
                   {customer.address && (
-                    <p className="text-[11px] text-slate-500 line-clamp-1 mb-3">
+                    <p className="text-[11px] text-slate-500 line-clamp-1 mb-2">
                       {customer.address}
                     </p>
+                  )}
+
+                  {customer.notes?.trim() && (
+                    <div className="mb-3 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50/75 px-2.5 py-1.5 text-[11px] text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
+                      <StickyNote className="h-3.5 w-3.5 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <span className="line-clamp-2 break-words">
+                        <span className="font-bold text-amber-800 dark:text-amber-300">Note:</span>{' '}
+                        {customer.notes.trim()}
+                      </span>
+                    </div>
                   )}
 
                   {/* Balances strip */}
@@ -558,6 +596,19 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
                       </button>
                     </div>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenNote(customer)}
+                    className={`flex w-full items-center justify-center gap-1 rounded border py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                      customer.notes?.trim()
+                        ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/60'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                    title={customer.notes?.trim() ? 'Edit customer note' : 'Add customer note'}
+                  >
+                    <StickyNote className="h-3 w-3" /> {customer.notes?.trim() ? 'Edit Note' : 'Note'}
+                  </button>
                 </div>
               </div>
             );
@@ -589,9 +640,9 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
 
       {/* Edit Customer Modal */}
       {editingCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+          <div className="w-full max-w-lg flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] max-h-[90dvh] overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 Edit Customer & Type
               </h3>
@@ -604,7 +655,7 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4 p-5">
+            <form onSubmit={handleSaveEdit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 p-5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Customer / Firm Name *
@@ -778,7 +829,20 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Note
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Optional customer-specific note (shown next to address in Customer Ledger Statement)"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white resize-y"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setEditingCustomer(null)}
@@ -792,6 +856,95 @@ export const CustomerDirectoryView: React.FC<CustomerDirectoryViewProps> = ({
                 >
                   Save Changes
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Customer Note Modal */}
+      {noteCustomer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+          <div className="w-full max-w-md flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] max-h-[90dvh] overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+              <div className="flex items-center gap-2 min-w-0">
+                <StickyNote className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+                  {noteCustomer.notes?.trim() ? 'Edit Customer Note' : 'Add Customer Note'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setNoteCustomer(null);
+                  setNoteDraft('');
+                }}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 cursor-pointer"
+                title="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveNote} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 p-5">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/60">
+                <div className="text-sm font-bold text-slate-900 dark:text-white break-words">
+                  {noteCustomer.name}
+                </div>
+                {normalizeAccountNo1(noteCustomer.accountNo1) ? (
+                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                    Account No.: {normalizeAccountNo1(noteCustomer.accountNo1)}
+                  </div>
+                ) : null}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Customer Note
+                </label>
+                <textarea
+                  rows={4}
+                  autoFocus
+                  placeholder="Enter a note for this customer..."
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white resize-y"
+                />
+                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  Saved permanently for this customer. You can show or hide this note next to the address in the Customer Ledger Statement.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div>
+                  {noteDraft.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setNoteDraft('')}
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-300 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNoteCustomer(null);
+                      setNoteDraft('');
+                    }}
+                    className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 cursor-pointer"
+                  >
+                    Save Note
+                  </button>
+                </div>
               </div>
             </form>
           </div>

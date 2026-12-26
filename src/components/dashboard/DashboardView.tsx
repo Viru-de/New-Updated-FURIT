@@ -257,26 +257,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* 4. Total Customers */}
-        <div
-          onClick={() => onNavigate('customerDirectory')}
-          className="neu-card cursor-pointer p-4 hover:translate-y-[-2px] transition-all"
-          title="Click to view Customer Directory"
-        >
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-xs font-semibold">Total Customers</span>
-            <Users className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div className="font-mono-numbers text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            {maskCount(totalCustomersCount)}
-          </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-between">
-            <span>Registered Parties</span>
-            <span className="text-blue-600 dark:text-blue-400 font-semibold">Directory &rarr;</span>
-          </div>
-        </div>
-
-        {/* 5. Today's Receipt */}
+        {/* 4. Today's Receipt */}
         <div
           onClick={() => onNavigate('receipts')}
           className="neu-card cursor-pointer p-4 hover:translate-y-[-2px] transition-all"
@@ -292,6 +273,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-between">
             <span>{metrics.receiptsCount} Collections</span>
             <span className="text-emerald-700 dark:text-emerald-400 font-semibold">View &rarr;</span>
+          </div>
+        </div>
+
+        {/* 5. Total Customers */}
+        <div
+          onClick={() => onNavigate('customerDirectory')}
+          className="neu-card cursor-pointer p-4 hover:translate-y-[-2px] transition-all"
+          title="Click to view Customer Directory"
+        >
+          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+            <span className="text-xs font-semibold">Total Customers</span>
+            <Users className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+          </div>
+          <div className="font-mono-numbers text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+            {maskCount(totalCustomersCount)}
+          </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center justify-between">
+            <span>Registered Parties</span>
+            <span className="text-blue-600 dark:text-blue-400 font-semibold">Directory &rarr;</span>
           </div>
         </div>
 

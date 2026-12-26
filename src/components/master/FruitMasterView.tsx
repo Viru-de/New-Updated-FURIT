@@ -33,7 +33,7 @@ export const FruitMasterView: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [editUnit, setEditUnit] = useState('');
   const [editCrateType, setEditCrateType] = useState('');
-  const [editPrice, setEditPrice] = useState<number | ''>(0);
+  const [editPrice, setEditPrice] = useState<number | ''>('');
   const [editFruitIcon, setEditFruitIcon] = useState<string | undefined>(undefined);
 
   const refreshList = () => {
@@ -53,9 +53,9 @@ export const FruitMasterView: React.FC = () => {
     setEditUnit(unitVal);
     const ctVal = f.crateType !== undefined ? f.crateType : (f.crateName || '');
     setEditCrateType(ctVal);
-    // Preserve existing saved price; default 1 if unset, missing, empty, or undefined
+    // Preserve existing saved price; keep blank if unset, missing, empty, or undefined
     const rawRate = f.defaultRate ?? (f as any).rate ?? (f as any).price;
-    let initialPrice = 1;
+    let initialPrice: number | '' = '';
     if (rawRate !== undefined && rawRate !== null && String(rawRate).trim() !== '') {
       const parsed = Number(rawRate);
       if (!isNaN(parsed)) {
@@ -74,12 +74,12 @@ export const FruitMasterView: React.FC = () => {
     const savedUnit = editUnit !== undefined ? editUnit : (editingFruit.unit || editingFruit.defaultUnit || '');
     const savedCrateType = editCrateType !== undefined ? editCrateType.trim() : '';
 
-    // If editPrice was entered, use it; if blank/empty, preserve existing saved price, otherwise fallback to 1
+    // Save numeric price if entered; keep undefined when blank
     const savedPrice = editPrice !== '' && !isNaN(Number(editPrice))
       ? Number(editPrice)
-      : (typeof editingFruit.defaultRate === 'number' && !isNaN(editingFruit.defaultRate) ? editingFruit.defaultRate : 1);
+      : undefined;
 
-    const updated: Fruit = {
+    const updated: any = {
       ...editingFruit,
       name: editName.trim(),
       unit: savedUnit,
@@ -91,6 +91,8 @@ export const FruitMasterView: React.FC = () => {
       defaultRate: savedPrice,
       fruitIcon: editFruitIcon,
     };
+    delete updated.rate;
+    delete updated.price;
 
     db.saveFruit(updated);
     setEditingFruit(null);
@@ -105,7 +107,7 @@ export const FruitMasterView: React.FC = () => {
           'fruit',
           fruit.id,
           fruit.name,
-          `Default Unit: ${fruit.defaultUnit || 'Crate'} · Rate: ₹${fruit.defaultRate}`,
+          `Unit: ${fruit.unit || fruit.defaultUnit || ''}${fruit.defaultRate !== undefined && fruit.defaultRate !== null ? ` · Rate: ₹${fruit.defaultRate}` : ''}`,
           fruit
         );
       } else {
@@ -207,7 +209,7 @@ export const FruitMasterView: React.FC = () => {
       {/* Items Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {filtered.map((fruit) => {
-          const unit = fruit.unit || fruit.defaultUnit || 'Crate';
+          const unit = fruit.unit !== undefined && fruit.unit !== null ? fruit.unit : (fruit.defaultUnit || '');
           const crateTypeLabel = fruit.crateType !== undefined ? fruit.crateType : (fruit.crateName || '');
 
           return (
@@ -228,7 +230,7 @@ export const FruitMasterView: React.FC = () => {
                         {fruit.name}
                       </h3>
                       <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 block truncate">
-                        Unit: {unit}
+                        {unit ? `Unit: ${unit}` : '\u00A0'}
                       </span>
                     </div>
                   </div>
@@ -270,14 +272,14 @@ export const FruitMasterView: React.FC = () => {
                   <div className="flex justify-between">
                     <span className="text-slate-500">Price:</span>
                     <span className="font-mono-numbers font-bold text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(fruit.defaultRate)}
+                      {fruit.defaultRate !== undefined && fruit.defaultRate !== null ? formatCurrency(fruit.defaultRate) : ''}
                     </span>
                   </div>
                 </div>
               </div>
 
               <div className="mt-3 pt-2 text-[11px] text-slate-400 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <span>{crateTypeLabel ? `${crateTypeLabel} · ${unit}` : unit}</span>
+                <span>{[crateTypeLabel, unit].filter(Boolean).join(' · ')}</span>
                 <span className="text-emerald-600 font-medium">Active</span>
               </div>
             </div>
@@ -294,9 +296,9 @@ export const FruitMasterView: React.FC = () => {
 
       {/* Edit Item Modal */}
       {editingFruit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-hidden overscroll-none">
+          <div className="w-full max-w-md flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] max-h-[90dvh] overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 Edit Item
               </h3>
@@ -309,7 +311,7 @@ export const FruitMasterView: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4 p-5">
+            <form onSubmit={handleSaveEdit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 p-5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Item Name *
@@ -356,20 +358,14 @@ export const FruitMasterView: React.FC = () => {
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Price/Rate (₹) *
+                    Price/Rate (₹)
                   </label>
                   <QuantityInput
                     step="any"
                     min={0}
-                    required
-                    placeholder="1"
+                    placeholder=""
                     value={editPrice}
                     onChange={(val) => setEditPrice(val)}
-                    onBlur={() => {
-                      if (editPrice === '' || editPrice === undefined) {
-                        setEditPrice(typeof editingFruit?.defaultRate === 'number' && !isNaN(editingFruit.defaultRate) ? editingFruit.defaultRate : 1);
-                      }
-                    }}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-numbers text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
@@ -399,7 +395,7 @@ export const FruitMasterView: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setEditingFruit(null)}

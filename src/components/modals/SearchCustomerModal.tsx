@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Customer, CustomerType } from '../../types';
 import { db } from '../../services/db';
 import { customerHasType } from '../../utils/customerTypeUtils';
+import {
+  getCustomerNameAndAccountSearchScore,
+  normalizeAccountNo1,
+} from '../../utils/customerAccountUtils';
 import { CustomerAvatar } from '../common/CustomerAvatar';
 import { Search, X, Users, Check, Phone, MapPin, ArrowRight } from 'lucide-react';
 import { getCustomerPrintContactLines } from '../../utils/customerContactUtils';
@@ -13,6 +17,7 @@ interface SearchCustomerModalProps {
   selectedCustomerId?: string;
   customerType?: CustomerType | CustomerType[];
   subtitle?: string;
+  allCustomersDescription?: string;
 }
 
 export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
@@ -21,7 +26,8 @@ export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
   onSelectCustomer,
   selectedCustomerId = '',
   customerType,
-  subtitle = 'Filter Sale Proceeds Ledger by customer name or mobile number',
+  subtitle = 'Search by Customer Name or Account No.',
+  allCustomersDescription,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -49,30 +55,24 @@ export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
     }
   }, [isOpen]);
 
-  // Dynamic case-insensitive customer search by name or phone number
+  // Dynamic case-insensitive customer search strictly by Customer Name or Account No.
   const matchingCustomers = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    const cleanQ = q.replace(/[\s+-]/g, '');
-
     if (!q) return customers;
 
-    return customers.filter((c) => {
-      const name = (c.name || '').toLowerCase();
-      const mobile = (c.mobile || '').replace(/[\s+-]/g, '');
-      const alt1 = (c.altMobile || c.alternate1Mobile || c.alternateNumber1 || '').replace(/[\s+-]/g, '');
-      const alt2 = (c.alternate2Mobile || c.alternateNumber2 || '').replace(/[\s+-]/g, '');
-      const city = (c.city || '').toLowerCase();
-      const contactPerson = (c.contactPerson || '').toLowerCase();
+    const scored = customers
+      .map((c) => {
+        const score = getCustomerNameAndAccountSearchScore(c, q);
+        return score === null ? null : { customer: c, score };
+      })
+      .filter((item): item is { customer: Customer; score: number } => item !== null);
 
-      return (
-        name.includes(q) ||
-        mobile.includes(cleanQ) ||
-        alt1.includes(cleanQ) ||
-        alt2.includes(cleanQ) ||
-        city.includes(q) ||
-        contactPerson.includes(q)
-      );
+    scored.sort((a, b) => {
+      if (a.score !== b.score) return a.score - b.score;
+      return a.customer.name.localeCompare(b.customer.name);
     });
+
+    return scored.map((s) => s.customer);
   }, [customers, searchTerm]);
 
   // Combined options: index 0 is "All Customers" (if query is empty or matches 'all'), followed by customers
@@ -177,7 +177,7 @@ export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
                 setHighlightedIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search customer by name or phone number..."
+              placeholder="Search by Customer Name or Account No..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-10 pr-9 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:border-emerald-500 dark:focus:bg-slate-800 transition-all placeholder:text-slate-400 font-medium"
             />
             {searchTerm && (
@@ -236,9 +236,10 @@ export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
                       highlightedIndex === 0 ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    {customerType === 'credit_sale'
-                      ? 'Clear customer selection in Customer Ledger'
-                      : 'Display complete Sale Proceeds Ledger across all customer transactions'}
+                    {allCustomersDescription ||
+                      (customerType === 'credit_sale'
+                        ? 'Clear customer selection in Customer Ledger'
+                        : 'Display complete Sale Proceeds Ledger across all customer transactions')}
                   </div>
                 </div>
               </div>
@@ -257,15 +258,15 @@ export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
             </div>
           )}
 
-          {/* Empty state matching requirement 8: "No customers found." */}
+          {/* Empty state */}
           {matchingCustomers.length === 0 && (
             <div className="p-8 text-center text-slate-500 dark:text-slate-400">
               <Users className="mx-auto h-8 w-8 mb-2 opacity-30 text-slate-400" />
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                No customers found.
+                No customer found
               </p>
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                Please check the spelling or try searching with another phone number.
+                Please check the spelling or search by Customer Name or Account No.
               </p>
             </div>
           )}
@@ -296,8 +297,19 @@ export const SearchCustomerModal: React.FC<SearchCustomerModalProps> = ({
                 <div className="flex items-center gap-3 min-w-0">
                   <CustomerAvatar photo={cust.photo} name={cust.name} size="sm" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-sm truncate">{cust.name}</span>
+                      {normalizeAccountNo1(cust.accountNo1) && (
+                        <span
+                          className={`text-[10px] font-semibold px-1.5 py-0.2 rounded shrink-0 ${
+                            isHighlighted
+                              ? 'bg-white/20 text-white'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
+                          }`}
+                        >
+                          A/C: {normalizeAccountNo1(cust.accountNo1)}
+                        </span>
+                      )}
                       {cust.city && (
                         <span
                           className={`flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.2 rounded shrink-0 ${

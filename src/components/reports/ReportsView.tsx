@@ -5,7 +5,7 @@ import {
   getCustomerLedger,
   getSaleProceedsLedger,
 } from '../../services/accounting';
-import { formatCurrency, formatDate, toIsoDate, getTodayIso, formatCompanySignature, compareDates } from '../../utils/formatters';
+import { formatCurrency, formatDate, toIsoDate, getTodayIso, compareDates } from '../../utils/formatters';
 import { DatePickerInput } from '../common/DatePickerInput';
 import {
   BarChart3,
@@ -893,13 +893,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       )}
 
-        {/* Software attribution & Signatory */}
-        <div className="hidden print:flex p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 print:border-black justify-between items-center text-xs">
+        {/* Software attribution */}
+        <div className="hidden print:flex p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 print:border-black justify-start items-center text-xs">
           <div className="text-[8px] sm:text-[8.5px] text-left text-slate-500 print:text-black font-mono">
             Software Developed by: {currentProfile.softwareDevelopedBy || 'Klyia Technology'}
-          </div>
-          <div className="text-right font-bold uppercase text-[11px]">
-            {formatCompanySignature(currentProfile)}
           </div>
         </div>
       </div>

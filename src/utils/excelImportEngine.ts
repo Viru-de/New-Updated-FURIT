@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { db } from '../services/db';
+import { db, isRemovedCrateType } from '../services/db';
 import {
   Fruit,
   Customer,
@@ -1001,6 +1001,10 @@ export function commitImportBatch(
 
     case 'crates': {
       validAndDuplicateRows.forEach((r) => {
+        if (isRemovedCrateType(r.parsedData)) {
+          skippedCount++;
+          return;
+        }
         db.saveCrateType(r.parsedData);
         if (r.isDuplicate) updatedCount++;
         else insertedCount++;
