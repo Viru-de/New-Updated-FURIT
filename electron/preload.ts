@@ -108,6 +108,8 @@ export function createPreloadDesktopBridge(
         invoke(IPC_CHANNELS.AUTH_CREATE_STAFF_USER, payload) as Promise<never>,
       adminResetUserPassword: (payload) =>
         invoke(IPC_CHANNELS.AUTH_ADMIN_RESET_PASSWORD, payload) as Promise<never>,
+      verifyAdminPassword: (payload) =>
+        invoke(IPC_CHANNELS.AUTH_VERIFY_ADMIN_PASSWORD, payload) as Promise<never>,
     },
 
     backup: {

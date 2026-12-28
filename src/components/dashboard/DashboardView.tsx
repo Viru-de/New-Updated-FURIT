@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { getDashboardMetrics } from '../../services/accounting';
 import { db } from '../../services/db';
+import { userAuthClient } from '../../services/userAuthClient';
+import { detectRuntimeHost } from '../../platform/desktopBridge';
 import { formatCurrency, formatDate, getTodayIso, toIsoDate } from '../../utils/formatters';
 import { DatePickerInput } from '../common/DatePickerInput';
 import {
@@ -41,6 +43,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const [unlockPassword, setUnlockPassword] = useState('');
   const [showUnlockPassword, setShowUnlockPassword] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [isVerifyingUnlock, setIsVerifyingUnlock] = useState(false);
+  const isDesktop = detectRuntimeHost() === 'electron-desktop';
 
   const [, setTick] = useState(0);
   React.useEffect(() => {
@@ -61,17 +65,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     setIsUnlockModalOpen(true);
   };
 
-  const handleUnlockSubmit = (e: React.FormEvent) => {
+  const handleUnlockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isVerifyingUnlock) return;
     if (!unlockPassword.trim()) {
-      setUnlockError('Please enter administrator password or PIN.');
+      setUnlockError(
+        isDesktop
+          ? 'Please enter administrator password.'
+          : 'Please enter administrator password or PIN.'
+      );
       return;
     }
-    const isValid = db.verifyAdminPassword(unlockPassword);
-    if (!isValid) {
-      setUnlockError('Incorrect administrator password. (Default PIN: 1234)');
-      return;
+
+    if (isDesktop) {
+      setIsVerifyingUnlock(true);
+      try {
+        const result = await userAuthClient.verifyAdminPassword(unlockPassword);
+        if (!result.ok) {
+          setUnlockError(result.error || 'Incorrect administrator password.');
+          return;
+        }
+      } finally {
+        setIsVerifyingUnlock(false);
+      }
+    } else {
+      const isValid = db.verifyAdminPassword(unlockPassword);
+      if (!isValid) {
+        setUnlockError('Incorrect administrator password. (Default PIN: 1234)');
+        return;
+      }
     }
+
     setIsLocked(false);
     setUnlockPassword('');
     setUnlockError(null);
@@ -523,7 +547,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                       setUnlockPassword(e.target.value);
                       if (unlockError) setUnlockError(null);
                     }}
-                    placeholder="Enter PIN (e.g. 1234)"
+                    placeholder={isDesktop ? 'Enter administrator password' : 'Enter PIN (e.g. 1234)'}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 pr-10 text-sm text-slate-900 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
                   />
                   <button
@@ -539,28 +563,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
                     {unlockError}
                   </p>
                 )}
-                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  Default administrator PIN is <strong className="font-mono text-slate-700 dark:text-slate-300">1234</strong>
-                </p>
+                {!isDesktop && (
+                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Default administrator PIN is <strong className="font-mono text-slate-700 dark:text-slate-300">1234</strong>
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
+                  disabled={isVerifyingUnlock}
                   onClick={() => {
                     setIsUnlockModalOpen(false);
                     setUnlockError(null);
                     setUnlockPassword('');
                   }}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 transition-colors shadow-xs cursor-pointer"
+                  disabled={isVerifyingUnlock}
+                  className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-60 transition-colors shadow-xs cursor-pointer"
                 >
-                  Unlock Numbers
+                  {isVerifyingUnlock ? 'Verifying...' : 'Unlock Numbers'}
                 </button>
               </div>
             </form>

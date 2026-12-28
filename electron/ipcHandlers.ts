@@ -259,6 +259,14 @@ export function registerDesktopIpcHandlers(deps: RegisterDesktopIpcDependencies)
     });
   });
 
+  handle(IPC_CHANNELS.AUTH_VERIFY_ADMIN_PASSWORD, (payload) => {
+    const obj = asPlainObject(payload, 'Verify admin password payload');
+    return deps.auth.verifyAdminPassword({
+      sessionToken: asNullableString(obj.sessionToken),
+      password: asString(obj.password),
+    });
+  });
+
   // --- Backup & restore (.db only, integrity verified, automatic safety backup) ---
   handle(IPC_CHANNELS.BACKUP_CREATE, async (targetPath): Promise<DesktopBackupResult> => {
     if (targetPath === undefined || targetPath === null || targetPath === '') {

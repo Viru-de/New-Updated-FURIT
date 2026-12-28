@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { db } from '../../services/db';
+import { userAuthClient } from '../../services/userAuthClient';
 import { detectRuntimeHost } from '../../platform/desktopBridge';
 import { ShieldCheck, Eye, EyeOff, X, AlertTriangle, Trash2 } from 'lucide-react';
 
@@ -27,21 +28,36 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
   const isDesktop = detectRuntimeHost() === 'electron-desktop';
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isVerifying) return;
     if (!password.trim()) {
       setError('Please enter the administrator password.');
       return;
     }
 
-    const isValid = db.verifyAdminPassword(password);
-    if (!isValid) {
-      setError('Incorrect administrator password. Deletion cancelled.');
-      return;
+    if (isDesktop) {
+      setIsVerifying(true);
+      try {
+        const result = await userAuthClient.verifyAdminPassword(password);
+        if (!result.ok) {
+          setError(result.error || 'Incorrect administrator password. Deletion cancelled.');
+          return;
+        }
+      } finally {
+        setIsVerifying(false);
+      }
+    } else {
+      const isValid = db.verifyAdminPassword(password);
+      if (!isValid) {
+        setError('Incorrect administrator password. Deletion cancelled.');
+        return;
+      }
     }
 
     setError(null);
@@ -144,21 +160,23 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
+              disabled={isVerifying}
               onClick={handleClose}
-              className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+              className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold text-white shadow-xs ${
+              disabled={isVerifying}
+              className={`flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold text-white shadow-xs disabled:opacity-60 ${
                 isPermanent
                   ? 'bg-rose-600 hover:bg-rose-700'
                   : 'bg-amber-600 hover:bg-amber-700'
               }`}
             >
               <Trash2 className="h-3.5 w-3.5" />
-              {confirmText}
+              {isVerifying ? 'Verifying...' : confirmText}
             </button>
           </div>
         </form>

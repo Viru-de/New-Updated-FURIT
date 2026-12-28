@@ -589,15 +589,21 @@ async function runTests(): Promise<void> {
       assert.equal(setup.ok, true);
       assert.ok(setup.recoveryCode);
 
-      // Verify login & session
+      // Fresh setup session can unlock dashboard immediately with the newly created password (rejects 1234)
+      assert.equal((await userAuthClient.verifyAdminPassword('1234')).ok, false);
+      assert.equal((await userAuthClient.verifyAdminPassword('Stage5Password#1')).ok, true);
+
+      // Verify login & session (failed login clears client session token)
       const badLogin = await userAuthClient.login('admin', '1234');
       assert.equal(badLogin.ok, false);
+      assert.equal((await userAuthClient.verifyAdminPassword('Stage5Password#1')).ok, false);
 
       const goodLogin = await userAuthClient.login('admin', 'Stage5Password#1');
       assert.equal(goodLogin.ok, true);
       assert.equal((await userAuthClient.verifySession()).authenticated, true);
+      assert.equal((await userAuthClient.verifyAdminPassword('Stage5Password#1')).ok, true);
 
-      // Change password invalidates session
+      // Change password invalidates session (including Unlock Dashboard authorization)
       const changed = await userAuthClient.changeOwnPassword({
         currentPassword: 'Stage5Password#1',
         newPassword: 'Stage5Password#2',
@@ -605,6 +611,7 @@ async function runTests(): Promise<void> {
       });
       assert.equal(changed.ok, true);
       assert.equal((await userAuthClient.verifySession()).authenticated, false);
+      assert.equal((await userAuthClient.verifyAdminPassword('Stage5Password#2')).ok, false);
 
       // Reset using Installation Recovery Code
       const rec = await userAuthClient.resetDesktopWithRecoveryCode({
@@ -640,10 +647,24 @@ async function runTests(): Promise<void> {
       });
       assert.equal(klyiaReset.ok, true);
 
+      // Application restart check: close SQLite, reopen, sign in with reset password & unlock dashboard
+      harnessA.close();
+      harnessA = createDesktopHarness(dataDirA, publicKeyPem);
+      Object.defineProperty(globalThis, 'window', {
+        value: { hkDesktop: harnessA.bridge },
+        configurable: true,
+        writable: true,
+      });
+
       const finalLogin = await userAuthClient.login('admin', 'Stage5Password#4');
       assert.equal(finalLogin.ok, true);
+      assert.equal((await userAuthClient.verifyAdminPassword('1234')).ok, false);
+      assert.equal((await userAuthClient.verifyAdminPassword('Stage5Password#1')).ok, false);
+      assert.equal((await userAuthClient.verifyAdminPassword('Stage5Password#4')).ok, true);
+
       await userAuthClient.logout();
       assert.equal((await userAuthClient.verifySession()).authenticated, false);
+      assert.equal((await userAuthClient.verifyAdminPassword('Stage5Password#4')).ok, false);
     });
 
     await test('6. Native SQLite backup & restore refreshes frontend cache and creates automatic safety backup', async () => {

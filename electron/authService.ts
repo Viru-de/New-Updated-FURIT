@@ -1146,4 +1146,52 @@ export class OfflineAuthService implements DesktopUserAuthBridge {
       message: `Password reset successfully for @${targetUser.username}. All previous sessions were invalidated.`,
     };
   }
+
+  public async verifyAdminPassword(payload: {
+    sessionToken?: string | null;
+    password: string;
+  }): Promise<{ ok: boolean; error?: string }> {
+    const actor = this.resolveSessionUser(payload.sessionToken);
+    if (!actor) {
+      return { ok: false, error: 'Your session has expired. Please sign in again.' };
+    }
+
+    const rate = this.checkRateLimit('admin_verify');
+    if (!rate.allowed) {
+      return {
+        ok: false,
+        error: `Too many failed authorization attempts. Please wait ${Math.max(1, Math.ceil((rate.retryAfterSec ?? 60) / 60))} minute(s) and try again.`,
+      };
+    }
+
+    const candidate = typeof payload.password === 'string' ? payload.password : '';
+    if (!candidate.trim()) {
+      return { ok: false, error: 'Please enter the administrator password.' };
+    }
+
+    let matched = false;
+    if (actor.role === 'admin') {
+      matched = await bcrypt.compare(candidate, actor.pin_hash);
+    } else {
+      const adminRows = this.db.withConnection((conn) => {
+        return conn
+          .prepare(`SELECT pin_hash FROM users WHERE role = 'admin' AND active = 1`)
+          .all() as Array<{ pin_hash: string }>;
+      });
+      for (const adminRow of adminRows) {
+        if (await bcrypt.compare(candidate, adminRow.pin_hash)) {
+          matched = true;
+          break;
+        }
+      }
+    }
+
+    if (!matched) {
+      this.recordFailedAttempt('admin_verify');
+      return { ok: false, error: 'Incorrect administrator password.' };
+    }
+
+    this.clearRateLimit('admin_verify');
+    return { ok: true };
+  }
 }

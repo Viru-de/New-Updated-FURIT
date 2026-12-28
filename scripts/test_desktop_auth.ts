@@ -513,6 +513,71 @@ async function runTests(): Promise<void> {
       assert.equal(dbB.getInfo().integrityCheck, 'ok');
     });
 
+    await test('11. Unlock Dashboard / admin authorization verifies SQLite bcrypt hash, rejects 1234, and rate-limits across restart', async () => {
+      // Unauthenticated / logged-out session must fail closed.
+      const unauth = await authA.verifyAdminPassword({
+        sessionToken: null,
+        password: 'SupportPassword#4',
+      });
+      assert.equal(unauth.ok, false);
+
+      // Admin session accepts valid password and rejects default PIN 1234 / wrong password.
+      const adminLogin = await authA.login('owner_a', 'SupportPassword#4');
+      assert.equal(adminLogin.authenticated, true);
+      assert.ok(adminLogin.sessionToken);
+
+      assert.equal(
+        (await authA.verifyAdminPassword({ sessionToken: adminLogin.sessionToken, password: '1234' })).ok,
+        false
+      );
+      assert.equal(
+        (await authA.verifyAdminPassword({ sessionToken: adminLogin.sessionToken, password: 'WrongPassword#9' })).ok,
+        false
+      );
+      assert.equal(
+        (await authA.verifyAdminPassword({ sessionToken: adminLogin.sessionToken, password: 'SupportPassword#4' })).ok,
+        true
+      );
+
+      // Accountant session rejects accountant's own password, accepts active admin's password.
+      const staffLogin = await authA.login('munim1', 'StaffPassword#2');
+      assert.equal(staffLogin.authenticated, true);
+      assert.ok(staffLogin.sessionToken);
+
+      assert.equal(
+        (await authA.verifyAdminPassword({ sessionToken: staffLogin.sessionToken, password: 'StaffPassword#2' })).ok,
+        false
+      );
+      assert.equal(
+        (await authA.verifyAdminPassword({ sessionToken: staffLogin.sessionToken, password: 'SupportPassword#4' })).ok,
+        true
+      );
+
+      // Brute-force lockout on verifyAdminPassword persists across auth service restart.
+      for (let i = 0; i < 5; i++) {
+        await authA.verifyAdminPassword({ sessionToken: adminLogin.sessionToken, password: `Bad#${i}` });
+      }
+      const restartedAuth = new OfflineAuthService(dbA, {
+        bcryptRounds: 4,
+        supportRecoveryPublicKeyPem: testPublicKeyPem,
+        now: () => fakeNow,
+      });
+      const locked = await restartedAuth.verifyAdminPassword({
+        sessionToken: adminLogin.sessionToken,
+        password: 'SupportPassword#4',
+      });
+      assert.equal(locked.ok, false);
+      assert.match(locked.error || '', /too many failed/i);
+
+      // Lockout expires cleanly and password works again without resetting DB.
+      fakeNow += 16 * 60 * 1000;
+      const unlocked = await restartedAuth.verifyAdminPassword({
+        sessionToken: adminLogin.sessionToken,
+        password: 'SupportPassword#4',
+      });
+      assert.equal(unlocked.ok, true);
+    });
+
     console.log(`\nALL ${passed} OFFLINE AUTHENTICATION & RECOVERY TESTS PASSED.`);
   } finally {
     globalThis.fetch = originalFetch;

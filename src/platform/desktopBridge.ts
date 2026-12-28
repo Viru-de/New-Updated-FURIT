@@ -239,6 +239,13 @@ export interface DesktopUserAuthBridge {
     message?: string;
     error?: string;
   }>;
+  verifyAdminPassword: (payload: {
+    sessionToken?: string | null;
+    password: string;
+  }) => Promise<{
+    ok: boolean;
+    error?: string;
+  }>;
 }
 
 export interface DesktopAuthBridge {

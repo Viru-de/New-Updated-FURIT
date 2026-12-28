@@ -613,4 +613,19 @@ export const userAuthClient = {
       return { ok: false, error: 'Unable to reach server to update password.' };
     }
   },
+
+  async verifyAdminPassword(password: string): Promise<{ ok: boolean; error?: string }> {
+    const desktopAuth = getDesktopUserAuth();
+    if (!desktopAuth) {
+      return { ok: false, error: 'Desktop authentication service is unavailable.' };
+    }
+    try {
+      return await desktopAuth.verifyAdminPassword({
+        sessionToken: getStoredUserToken(),
+        password,
+      });
+    } catch {
+      return { ok: false, error: 'Unable to verify administrator password.' };
+    }
+  },
 };

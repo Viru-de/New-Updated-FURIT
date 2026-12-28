@@ -37,6 +37,7 @@ export const IPC_CHANNELS = {
   AUTH_LIST_USERS: 'hk:auth:listUsers',
   AUTH_CREATE_STAFF_USER: 'hk:auth:createStaffUser',
   AUTH_ADMIN_RESET_PASSWORD: 'hk:auth:adminResetUserPassword',
+  AUTH_VERIFY_ADMIN_PASSWORD: 'hk:auth:verifyAdminPassword',
 
   // Backup & restore (SQLite .db only with integrity verification)
   BACKUP_CREATE: 'hk:backup:create',
