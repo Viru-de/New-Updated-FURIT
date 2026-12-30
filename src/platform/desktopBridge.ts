@@ -275,8 +275,23 @@ export interface DesktopAuthBridge {
 }
 
 export interface DesktopPrintBridge {
-  printCurrentView?: (options?: { silent?: boolean; pageSize?: string }) => Promise<boolean>;
-  exportCurrentPdf?: (options?: { filename: string; pageSize?: string }) => Promise<Uint8Array | null>;
+  printCurrentView?: (options?: {
+    silent?: boolean;
+    pageSize?: string;
+    widthMm?: number;
+    heightMm?: number;
+    title?: string;
+    html?: string;
+  }) => Promise<boolean>;
+  exportCurrentPdf?: (options?: {
+    filename: string;
+    pageSize?: string;
+    widthMm?: number;
+    heightMm?: number;
+    title?: string;
+    html?: string;
+    saveWithDialog?: boolean;
+  }) => Promise<Uint8Array | null>;
 }
 
 export interface DesktopBackupEntry {

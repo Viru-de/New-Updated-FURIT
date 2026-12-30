@@ -179,48 +179,266 @@ export function resolveAppProtocolAsset(
   return { ok: true, filePath: candidatePath, contentType };
 }
 
+export const DESKTOP_PRINT_CONTENT_SECURITY_POLICY = [
+  `default-src 'self' ${APP_PROTOCOL_ORIGIN}`,
+  `script-src 'none'`,
+  `style-src 'self' ${APP_PROTOCOL_ORIGIN} 'unsafe-inline'`,
+  `font-src 'self' ${APP_PROTOCOL_ORIGIN} data:`,
+  `img-src 'self' ${APP_PROTOCOL_ORIGIN} data: blob:`,
+  `connect-src 'none'`,
+  `object-src 'none'`,
+  `base-uri 'self' ${APP_PROTOCOL_ORIGIN}`,
+  `frame-ancestors 'none'`,
+].join('; ');
+
+export const PRINT_JOB_PATH_PREFIX = '/__print_job__/';
+const MAX_PRINT_HTML_BYTES = 25 * 1024 * 1024; // 25 MB safety limit
+
 export interface ElectronPrintSizeOption {
   /** Standard Electron paper name or exact width/height in microns. */
   pageSize: 'A4' | 'A5' | { width: number; height: number };
   label: string;
+  widthMm: number;
+  heightMm: number;
+  /** Margins object for webContents.print() (uses Electron PrintMargins schema). */
   margins: { marginType: 'default' | 'none' | 'printableArea' };
+  /** Margins object in inches for webContents.printToPDF() (Electron 22+ schema). */
+  pdfMargins: { top: number; bottom: number; left: number; right: number };
 }
 
 /**
  * Maps HariKripa ERP bill/ledger layout names to native Electron print/PDF page dimensions.
- * Preserves existing print CSS, margins, page numbering, and footers untouched.
+ * Supports explicit mm overrides (e.g., B7 compat 105 x 148.5 mm for Cash/Credit Sale bills)
+ * while preserving standard PAPER_SIZE_SPECS defaults untouched.
  */
-export function resolvePrintPageSize(rawSize?: string): ElectronPrintSizeOption {
+export function resolvePrintPageSize(
+  rawSize?: string,
+  overrideMm?: { widthMm?: unknown; heightMm?: unknown }
+): ElectronPrintSizeOption {
+  const customWidth =
+    overrideMm && typeof overrideMm.widthMm === 'number' && Number.isFinite(overrideMm.widthMm)
+      ? overrideMm.widthMm
+      : undefined;
+  const customHeight =
+    overrideMm && typeof overrideMm.heightMm === 'number' && Number.isFinite(overrideMm.heightMm)
+      ? overrideMm.heightMm
+      : undefined;
+
+  const hasValidOverride =
+    customWidth !== undefined &&
+    customHeight !== undefined &&
+    customWidth >= 40 &&
+    customWidth <= 600 &&
+    customHeight >= 40 &&
+    customHeight <= 600;
+
   const key = String(rawSize || 'A4').trim().toUpperCase();
-  switch (key) {
-    case 'A5':
-      return { pageSize: 'A5', label: 'A5', margins: { marginType: 'default' } };
-    case 'B6':
-      // ISO B6: 125mm x 176mm -> microns
-      return {
-        pageSize: { width: 125000, height: 176000 },
-        label: 'B6',
-        margins: { marginType: 'default' },
-      };
-    case 'B7':
-      // ISO B7: 88mm x 125mm -> microns
-      return {
-        pageSize: { width: 88000, height: 125000 },
-        label: 'B7',
-        margins: { marginType: 'none' },
-      };
-    case 'COMPACT':
-    case 'THERMAL':
-      // Compact (Mandi) format from PAPER_SIZE_SPECS: 140mm x 210mm -> microns
-      return {
-        pageSize: { width: 140000, height: 210000 },
-        label: 'Compact',
-        margins: { marginType: 'none' },
-      };
-    case 'A4':
-    default:
-      return { pageSize: 'A4', label: 'A4', margins: { marginType: 'default' } };
+  const zeroPdfMargins = { top: 0, bottom: 0, left: 0, right: 0 };
+
+  if (key === 'B7') {
+    const widthMm = hasValidOverride ? customWidth : 88;
+    const heightMm = hasValidOverride ? customHeight : 125;
+    return {
+      pageSize: {
+        width: Math.round(widthMm * 1000),
+        height: Math.round(heightMm * 1000),
+      },
+      label: widthMm === 105 ? 'B7 (105x148.5mm)' : 'B7',
+      widthMm,
+      heightMm,
+      margins: { marginType: 'none' },
+      pdfMargins: zeroPdfMargins,
+    };
   }
+
+  if (key === 'A5') {
+    return {
+      pageSize: 'A5',
+      label: 'A5',
+      widthMm: 148,
+      heightMm: 210,
+      margins: { marginType: 'none' },
+      pdfMargins: zeroPdfMargins,
+    };
+  }
+
+  if (key === 'B6') {
+    return {
+      pageSize: { width: 125000, height: 176000 },
+      label: 'B6',
+      widthMm: 125,
+      heightMm: 176,
+      margins: { marginType: 'none' },
+      pdfMargins: zeroPdfMargins,
+    };
+  }
+
+  if (key === 'COMPACT' || key === 'THERMAL') {
+    return {
+      pageSize: { width: 140000, height: 210000 },
+      label: 'Compact',
+      widthMm: 140,
+      heightMm: 210,
+      margins: { marginType: 'none' },
+      pdfMargins: zeroPdfMargins,
+    };
+  }
+
+  return {
+    pageSize: 'A4',
+    label: 'A4',
+    widthMm: 210,
+    heightMm: 297,
+    margins: { marginType: 'none' },
+    pdfMargins: zeroPdfMargins,
+  };
+}
+
+/**
+ * Sanitizes standalone print HTML before serving it inside Electron's isolated print window.
+ * Strips script tags, inline event handlers, and meta refresh tags, and rejects empty documents.
+ */
+export function sanitizePrintHtmlDocument(
+  rawHtml: unknown
+): { ok: true; html: string } | { ok: false; error: string } {
+  if (typeof rawHtml !== 'string' || rawHtml.trim().length === 0) {
+    return { ok: false, error: 'Print document HTML is empty.' };
+  }
+  const byteLength = Buffer.byteLength(rawHtml, 'utf8');
+  if (byteLength > MAX_PRINT_HTML_BYTES) {
+    return { ok: false, error: 'Print document exceeds maximum allowed size (25 MB).' };
+  }
+  if (rawHtml.includes('\0')) {
+    return { ok: false, error: 'Print document contains invalid null characters.' };
+  }
+
+  let sanitized = rawHtml
+    // Strip any <script> blocks (print window is strictly static HTML/CSS).
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<script\b[^>]*\/?>/gi, '')
+    // Strip <meta http-equiv="refresh"> and <iframe>/<object>/<embed>.
+    .replace(/<meta\b[^>]*http-equiv\s*=\s*(['"]?)refresh\1[^>]*>/gi, '')
+    .replace(/<(iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<(iframe|object|embed)\b[^>]*\/?>/gi, '')
+    // Strip inline event handler attributes (onload=, onerror=, onclick=, etc.).
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+
+  // Ensure the body has real content (not empty tags / whitespace).
+  const bodyMatch = sanitized.match(/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i);
+  const bodyInner = bodyMatch ? bodyMatch[1] : sanitized;
+  const textOnly = bodyInner
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .trim();
+  const hasVisualElement = /<(img|svg|canvas|table)\b/i.test(bodyInner);
+  if (textOnly.length === 0 && !hasVisualElement) {
+    return { ok: false, error: 'Print document contains no printable content.' };
+  }
+
+  return { ok: true, html: sanitized };
+}
+
+/**
+ * Verifies a generated PDF buffer is non-empty and begins with the valid `%PDF-` header.
+ */
+export function isValidPdfBuffer(buffer: Uint8Array | Buffer | null | undefined): boolean {
+  if (!buffer || buffer.byteLength < 64) return false;
+  return (
+    buffer[0] === 0x25 && // %
+    buffer[1] === 0x50 && // P
+    buffer[2] === 0x44 && // D
+    buffer[3] === 0x46 && // F
+    buffer[4] === 0x2d // -
+  );
+}
+
+export function isPrintJobUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === `${APP_PROTOCOL_SCHEME}:` &&
+      parsed.hostname === APP_PROTOCOL_HOST &&
+      parsed.pathname.startsWith(PRINT_JOB_PATH_PREFIX)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export interface PrintJobStore {
+  register: (html: string) => { token: string; url: string };
+  resolveByUrl: (rawUrl: string) => string | null;
+  remove: (token: string) => void;
+  size: () => number;
+}
+
+/**
+ * Ephemeral in-memory HTML store served on `app://harikripa/__print_job__/<token>.html`.
+ * Keeps printed bills strictly same-origin with bundled offline fonts/CSS and avoids writing
+ * sensitive customer bill HTML files to `%TEMP%`.
+ */
+export function createPrintJobStore(ttlMs: number = 5 * 60 * 1000): PrintJobStore {
+  const jobs = new Map<string, { html: string; createdAt: number }>();
+
+  const pruneExpired = () => {
+    const now = Date.now();
+    for (const [token, entry] of jobs.entries()) {
+      if (now - entry.createdAt > ttlMs) {
+        jobs.delete(token);
+      }
+    }
+  };
+
+  const makeToken = (): string => {
+    const bytes = new Uint8Array(16);
+    if (typeof globalThis.crypto?.getRandomValues === 'function') {
+      globalThis.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  };
+
+  return {
+    register(html: string) {
+      pruneExpired();
+      const token = makeToken();
+      jobs.set(token, { html, createdAt: Date.now() });
+      return {
+        token,
+        url: `${APP_PROTOCOL_ORIGIN}${PRINT_JOB_PATH_PREFIX}${token}.html`,
+      };
+    },
+    resolveByUrl(rawUrl: string) {
+      pruneExpired();
+      try {
+        const parsed = new URL(rawUrl);
+        if (
+          parsed.protocol !== `${APP_PROTOCOL_SCHEME}:` ||
+          parsed.hostname !== APP_PROTOCOL_HOST ||
+          !parsed.pathname.startsWith(PRINT_JOB_PATH_PREFIX)
+        ) {
+          return null;
+        }
+        const file = parsed.pathname.slice(PRINT_JOB_PATH_PREFIX.length);
+        if (!/^[a-f0-9]{32}\.html$/.test(file)) return null;
+        const token = file.slice(0, -5);
+        return jobs.get(token)?.html ?? null;
+      } catch {
+        return null;
+      }
+    },
+    remove(token: string) {
+      jobs.delete(token);
+    },
+    size() {
+      pruneExpired();
+      return jobs.size;
+    },
+  };
 }
 
 export function validateBackupDbPath(rawPath: unknown): {

@@ -48,6 +48,7 @@ jobs:
           npx tsx scripts/test_desktop_electron_stage4.ts
           npx tsx scripts/test_desktop_stage5.ts
           npx tsx scripts/test_desktop_stage6.ts
+          npx tsx scripts/test_desktop_printing.ts
 
       - name: Rebuild native SQLite module (better-sqlite3) for Electron ABI
         run: npx electron-rebuild -f -w better-sqlite3

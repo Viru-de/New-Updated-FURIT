@@ -721,7 +721,10 @@ async function runTests(): Promise<void> {
         });
         assert.ok(pdfBytes && pdfBytes.byteLength > 10);
         const lastPdf = harnessA.pdfCalls[harnessA.pdfCalls.length - 1];
-        assert.deepEqual(lastPdf.pageSize, f.expected);
+        assert.equal(lastPdf.preferCSSPageSize, true);
+        assert.equal(lastPdf.printBackground, true);
+        assert.deepEqual(lastPdf.margins, { top: 0, bottom: 0, left: 0, right: 0 });
+        assert.equal('pageSize' in lastPdf, false);
       }
     });
 

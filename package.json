@@ -17,7 +17,7 @@
     "rebuild:electron": "electron-rebuild -f -w better-sqlite3",
     "desktop:pack:win": "npm run build:icon && npm run build && npm run build:electron && electron-builder --win dir --x64 --publish never",
     "desktop:dist:win": "npm run build:icon && npm run build && npm run build:electron && electron-builder --win nsis --x64 --publish never",
-    "test:desktop": "tsx scripts/test_desktop_sqlite.ts && tsx scripts/test_desktop_auth.ts && tsx scripts/test_desktop_electron_stage4.ts && tsx scripts/test_desktop_stage5.ts && tsx scripts/test_desktop_stage6.ts"
+    "test:desktop": "tsx scripts/test_desktop_sqlite.ts && tsx scripts/test_desktop_auth.ts && tsx scripts/test_desktop_electron_stage4.ts && tsx scripts/test_desktop_stage5.ts && tsx scripts/test_desktop_stage6.ts && tsx scripts/test_desktop_printing.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans-devanagari": "^6.0.0",

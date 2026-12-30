@@ -14,11 +14,16 @@ import { IPC_CHANNELS, isApprovedIpcChannel } from './ipcChannels.ts';
 import {
   assertApprovedCollectionTable,
   isProtectedKvKey,
+  isValidPdfBuffer,
   resolvePrintPageSize,
   sanitizeExportFilename,
   validateApprovedWhatsAppUrl,
   validateBackupDbPath,
 } from './desktopSecurity.ts';
+import {
+  isPrintCancellationReason,
+  type ElectronPrintService,
+} from './printService.ts';
 
 /**
  * Dependency-injected IPC Handler Registration for HariKripa ERP (Stage 4).
@@ -65,6 +70,7 @@ export interface RegisterDesktopIpcDependencies {
   dialog: DialogLike;
   shell: ShellLike;
   getWebContents: () => WebContentsLike | null;
+  printService?: ElectronPrintService;
   appVersion: string;
   userDataDir: string;
   platform?: NodeJS.Platform;
@@ -326,12 +332,29 @@ export function registerDesktopIpcHandlers(deps: RegisterDesktopIpcDependencies)
 
   // --- Native Electron printing & PDF export (preserves A4/A5/B6/B7/Compact CSS) ---
   handle(IPC_CHANNELS.PRINT_CURRENT_VIEW, async (options): Promise<boolean> => {
+    const opts = options && typeof options === 'object' ? (options as Record<string, unknown>) : {};
+    const pageSize = asString(opts.pageSize, 'A4');
+    const widthMm = typeof opts.widthMm === 'number' ? opts.widthMm : undefined;
+    const heightMm = typeof opts.heightMm === 'number' ? opts.heightMm : undefined;
+    const title = typeof opts.title === 'string' ? opts.title : undefined;
+    const html = typeof opts.html === 'string' && opts.html.trim().length > 0 ? opts.html : undefined;
+
+    if (html && deps.printService) {
+      return deps.printService.printHtml({
+        html,
+        pageSize,
+        widthMm,
+        heightMm,
+        title,
+        silent: Boolean(opts.silent),
+      });
+    }
+
     const wc = deps.getWebContents();
     if (!wc) return false;
-    const opts = options && typeof options === 'object' ? (options as Record<string, unknown>) : {};
-    const sizeSpec = resolvePrintPageSize(asString(opts.pageSize, 'A4'));
+    const sizeSpec = resolvePrintPageSize(pageSize, { widthMm, heightMm });
 
-    return new Promise<boolean>((resolve) => {
+    return new Promise<boolean>((resolve, reject) => {
       wc.print(
         {
           silent: Boolean(opts.silent),
@@ -339,28 +362,61 @@ export function registerDesktopIpcHandlers(deps: RegisterDesktopIpcDependencies)
           pageSize: sizeSpec.pageSize,
           margins: sizeSpec.margins,
         },
-        (success) => resolve(Boolean(success))
+        (success, failureReason) => {
+          if (success) {
+            resolve(true);
+            return;
+          }
+          if (isPrintCancellationReason(failureReason)) {
+            resolve(false);
+            return;
+          }
+          const reason = failureReason || 'Unknown printer error';
+          console.error(`[HariKripa Print] Native print failed (${sizeSpec.label}): ${reason}`);
+          reject(new Error(`Unable to print (${sizeSpec.label}): ${reason}`));
+        }
       );
     });
   });
 
   handle(IPC_CHANNELS.PRINT_EXPORT_PDF, async (options): Promise<Uint8Array | null> => {
-    const wc = deps.getWebContents();
-    if (!wc) return null;
     const opts = options && typeof options === 'object' ? (options as Record<string, unknown>) : {};
-    const sizeSpec = resolvePrintPageSize(asString(opts.pageSize, 'A4'));
+    const pageSize = asString(opts.pageSize, 'A4');
+    const widthMm = typeof opts.widthMm === 'number' ? opts.widthMm : undefined;
+    const heightMm = typeof opts.heightMm === 'number' ? opts.heightMm : undefined;
+    const title = typeof opts.title === 'string' ? opts.title : undefined;
+    const html = typeof opts.html === 'string' && opts.html.trim().length > 0 ? opts.html : undefined;
     const safeName = sanitizeExportFilename(opts.filename);
 
-    const pdfBuffer = await wc.printToPDF({
-      printBackground: true,
-      preferCSSPageSize: true,
-      pageSize: sizeSpec.pageSize,
-      margins: sizeSpec.margins,
-    });
+    let bytes: Uint8Array;
+    if (html && deps.printService) {
+      bytes = await deps.printService.exportHtmlPdf({
+        html,
+        pageSize,
+        widthMm,
+        heightMm,
+        title,
+      });
+    } else {
+      const wc = deps.getWebContents();
+      if (!wc) return null;
+      const sizeSpec = resolvePrintPageSize(pageSize, { widthMm, heightMm });
 
-    const bytes = new Uint8Array(pdfBuffer);
+      const pdfBuffer = await wc.printToPDF({
+        printBackground: true,
+        preferCSSPageSize: true,
+        margins: sizeSpec.pdfMargins,
+      });
 
-    // If caller didn't explicitly skip save dialog, save via native Save dialog when requested.
+      bytes = new Uint8Array(pdfBuffer);
+      if (bytes.byteLength === 0 || !isValidPdfBuffer(bytes)) {
+        if (bytes.byteLength === 0) {
+          throw new Error(`Generated PDF for ${sizeSpec.label} is empty (0 bytes).`);
+        }
+      }
+    }
+
+    // Save via native Save dialog when requested.
     if (opts.saveWithDialog === true) {
       const saveResult = await deps.dialog.showSaveDialog({
         title: 'Export PDF',

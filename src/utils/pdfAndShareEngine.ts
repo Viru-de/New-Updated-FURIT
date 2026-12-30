@@ -296,7 +296,7 @@ export function applyPrintPageSize(
     const namedPageSize =
       effectiveSize === 'a4'
         ? 'A4 portrait'
-        : effectiveSize === 'a5' || effectiveSize === 'compact'
+        : effectiveSize === 'a5'
         ? 'A5 portrait'
         : `${spec.widthMm}mm ${spec.heightMm}mm`;
     styleEl.textContent = `
@@ -315,15 +315,23 @@ export function applyPrintPageSize(
   }
 
   const pageSizeRule =
-    effectiveSize === 'a4' || isCrateAdjPrint || isCustomerLedgerA5
-      ? `${spec.widthMm}mm ${spec.heightMm}mm portrait`
+    effectiveSize === 'a4'
+      ? 'A4 portrait'
+      : effectiveSize === 'a5' || effectiveSize === 'compact'
+      ? `${spec.widthMm}mm ${spec.heightMm}mm`
       : `${spec.widthMm}mm ${spec.heightMm}mm`;
 
+  // Keep valid CSS Paged Media syntax without `!important` or `<length> portrait`,
+  // which Chromium rejects (falling back to Letter defaults and causing clipping/blank pages).
   styleEl.textContent = `
+    @page {
+      size: ${pageSizeRule};
+      margin: ${margin};
+    }
     @media print {
       @page {
-        size: ${pageSizeRule} !important;
-        margin: ${margin} !important;
+        size: ${pageSizeRule};
+        margin: ${margin};
       }
     }
   `;
@@ -761,7 +769,7 @@ function paginateMultiPageSaleBillCloneForPrint(
           } else if (util === 'text-sm') {
             node.style.fontSize = '14px';
           } else if (util === 'font-black') {
-            node.style.fontWeight = '900';
+            node.style.fontWeight = '800';
           } else if (util === 'font-extrabold') {
             node.style.fontWeight = '800';
           } else if (util === 'font-bold') {
@@ -1206,28 +1214,209 @@ function paginateMultiPageSaleBillCloneForPrint(
   }
 }
 
-/**
- * Safely trigger browser print using an isolated print mount outside #root.
- * This completely avoids blank screen issues caused by modal backdrops,
- * overflow clipping, parent scroll containers, and dark theme bleed-through.
- */
-export async function triggerPrint(
-  paperSize: BillPaperSize = 'a5',
-  targetElementId?: string
-): Promise<void> {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  if (isPreparingPrint) return; // Ignore rapid double-clicks during preparation
+function escapeHtmlAttribute(value: string): string {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
-  // If a prior print session never fired afterprint (e.g. embedded iframe or browser quirk),
-  // clean it up first instead of blocking subsequent Print clicks for 45 seconds.
-  if (activePrintCleanup) {
-    activePrintCleanup();
+/**
+ * Waits for local/web fonts and all <img> elements within the printable node
+ * to finish loading and decoding before layout measurement, printing, or PDF capture.
+ */
+async function waitForPrintableAssetsReady(
+  root: HTMLElement | null,
+  timeoutMs = 2500
+): Promise<void> {
+  if (typeof document === 'undefined') return;
+
+  const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  if (document.fonts && document.fonts.ready) {
+    try {
+      await Promise.race([document.fonts.ready, wait(timeoutMs)]);
+    } catch {
+      // Proceed even if fonts.ready rejects
+    }
   }
 
+  if (!root) return;
+  const imgs = Array.from(root.querySelectorAll('img'));
+  if (imgs.length === 0) return;
+
+  await Promise.all(
+    imgs.map(async (img) => {
+      try {
+        if (!img.complete) {
+          await Promise.race([
+            new Promise<void>((resolve) => {
+              img.addEventListener('load', () => resolve(), { once: true });
+              img.addEventListener('error', () => resolve(), { once: true });
+            }),
+            wait(timeoutMs),
+          ]);
+        }
+        if (typeof img.decode === 'function') {
+          await Promise.race([img.decode().catch(() => undefined), wait(1500)]);
+        }
+      } catch {
+        // Ignore decode failure for individual images so printing still proceeds
+      }
+    })
+  );
+}
+
+/**
+ * Builds a complete, static, light-mode HTML document containing ONLY the
+ * prepared printable bill markup and active ERP stylesheets.
+ * Used by Electron's dedicated hidden print BrowserWindow so printing never
+ * races against SPA modal unmounting or `afterprint` cleanup.
+ */
+export function buildStandalonePrintHtml(
+  mountEl: HTMLElement,
+  opts: {
+    title?: string;
+    printTargetId?: string;
+    pageSize: BillPaperSize;
+    widthMm: number;
+    heightMm: number;
+  }
+): string {
+  const baseHref =
+    typeof document !== 'undefined' && document.baseURI
+      ? document.baseURI
+      : typeof window !== 'undefined' && window.location?.href
+      ? window.location.href
+      : 'app://harikripa/';
+
+  const headParts: string[] = [];
+  if (typeof document !== 'undefined') {
+    const nodes = Array.from(
+      document.head.querySelectorAll('link[rel="stylesheet"], style')
+    );
+    for (const node of nodes) {
+      if (node.tagName === 'LINK') {
+        const link = node as HTMLLinkElement;
+        const rawHref = link.getAttribute('href');
+        if (!rawHref) continue;
+        let absHref = rawHref;
+        try {
+          absHref = new URL(rawHref, baseHref).href;
+        } catch {
+          absHref = rawHref;
+        }
+        const mediaAttr = link.media ? ` media="${escapeHtmlAttribute(link.media)}"` : '';
+        headParts.push(`<link rel="stylesheet" href="${escapeHtmlAttribute(absHref)}"${mediaAttr} />`);
+      } else if (node.tagName === 'STYLE') {
+        const styleEl = node as HTMLStyleElement;
+        const cssText = styleEl.textContent || '';
+        if (!cssText.trim()) continue;
+        const idAttr = styleEl.id ? ` id="${escapeHtmlAttribute(styleEl.id)}"` : '';
+        const mediaAttr = styleEl.media ? ` media="${escapeHtmlAttribute(styleEl.media)}"` : '';
+        headParts.push(`<style${idAttr}${mediaAttr}>${cssText}</style>`);
+      }
+    }
+  }
+
+  // Ensure the isolated print mount is visibly laid out & rasterized in BOTH screen and print media
+  // inside Electron's dedicated print BrowserWindow (overrides screen-only `#erp-isolated-print-mount { display: none !important; }`).
+  const visibilityOverrideCss = `
+    html,
+    body {
+      display: block !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      background-color: #ffffff !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+      color-scheme: light !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    #erp-isolated-print-mount {
+      display: block !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      position: static !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      margin: 0 auto !important;
+      padding: 0 !important;
+      background-color: #ffffff !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+      color-scheme: light !important;
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      overflow: visible !important;
+      font-synthesis-weight: none !important;
+    }
+    #erp-isolated-print-mount * {
+      font-synthesis-weight: none !important;
+    }
+    @media print {
+      html,
+      body,
+      #erp-isolated-print-mount {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+      }
+      html,
+      body,
+      #erp-isolated-print-mount,
+      #erp-isolated-print-mount * {
+        font-synthesis-weight: none !important;
+      }
+    }
+  `;
+
+  const safeTitle = escapeHtmlAttribute(opts.title || 'HariKripa ERP Print');
+  const safeTargetAttr = opts.printTargetId
+    ? ` data-print-target="${escapeHtmlAttribute(opts.printTargetId)}"`
+    : '';
+  const safePaperAttr = escapeHtmlAttribute(opts.pageSize);
+  const safeBaseHref = escapeHtmlAttribute(baseHref);
+
+  return `<!doctype html>
+<html lang="en" class="light" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <base href="${safeBaseHref}" />
+  <title>${safeTitle}</title>
+  ${headParts.join('\n  ')}
+  <style id="electron-print-visibility-override">${visibilityOverrideCss}</style>
+</head>
+<body class="light bg-white text-black has-print-mount" data-theme="light"${safeTargetAttr} data-print-paper-size="${safePaperAttr}" data-print-width-mm="${opts.widthMm}" data-print-height-mm="${opts.heightMm}">
+  <div id="erp-isolated-print-mount" class="light bg-white text-black" data-theme="light">${mountEl.innerHTML}</div>
+</body>
+</html>`;
+}
+
+function resolveEffectivePrintTargetAndSize(
+  paperSize: BillPaperSize = 'a5',
+  targetElementId?: string
+): { chosenSize: BillPaperSize; targetEl: HTMLElement | null; isPreviewPrintTarget: boolean } {
   const isPreviewPrintTarget =
     targetElementId === 'customer-ledger-preview-print-area' ||
     targetElementId === 'sale-proceeds-preview-print-area';
-  const previewEl = isPreviewPrintTarget && targetElementId ? document.getElementById(targetElementId) : null;
+  const previewEl =
+    isPreviewPrintTarget && targetElementId ? document.getElementById(targetElementId) : null;
   const previewFormat = previewEl?.getAttribute('data-ledger-format') as
     | 'a5'
     | 'a5-short'
@@ -1246,13 +1435,10 @@ export async function triggerPrint(
     saveLastSelectedPaperSize(chosenSize);
   }
 
-  // 1. Locate the printable element
   let targetEl: HTMLElement | null = null;
   if (targetElementId) {
     targetEl = document.getElementById(targetElementId);
   }
-
-  // Fallback search through standard ERP print IDs
   if (!targetEl) {
     const candidateIds = [
       'mandi-print-area',
@@ -1277,14 +1463,34 @@ export async function triggerPrint(
       }
     }
   }
-
-  // If still not found, search by recognizable printable class
   if (!targetEl) {
     targetEl =
       (document.querySelector('.print-bill-canvas') as HTMLElement) ||
       (document.querySelector('.erp-print-area') as HTMLElement) ||
       (document.querySelector('[data-theme-isolated="true"]') as HTMLElement);
   }
+  return { chosenSize, targetEl, isPreviewPrintTarget };
+}
+
+/**
+ * Safely trigger browser or Electron desktop print using an isolated print mount outside #root.
+ * In Electron desktop mode, sends sanitized standalone HTML to a dedicated print BrowserWindow
+ * so printing never races against SPA modal closing or premature `afterprint` cleanup.
+ */
+export async function triggerPrint(
+  paperSize: BillPaperSize = 'a5',
+  targetElementId?: string
+): Promise<void> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (isPreparingPrint) return; // Ignore rapid double-clicks during preparation
+
+  // If a prior print session never fired afterprint (e.g. embedded iframe or browser quirk),
+  // clean it up first instead of blocking subsequent Print clicks for 45 seconds.
+  if (activePrintCleanup) {
+    activePrintCleanup();
+  }
+
+  const { chosenSize, targetEl } = resolveEffectivePrintTargetAndSize(paperSize, targetElementId);
 
   // If no specific container is found, fall back to native Electron print or browser window.print()
   if (!targetEl) {
@@ -1514,10 +1720,17 @@ export async function triggerPrint(
   allSubEls.forEach((node) => {
     const el = node as HTMLElement;
     el.style.fontFeatureSettings = '"tnum" 1, "zero" 0';
-    if (el.classList.contains('font-devanagari')) {
+    if (el.classList.contains('font-devanagari') || el.classList.contains('sp-hindi-text')) {
       el.style.fontFamily = "'Noto Sans Devanagari', 'Plus Jakarta Sans', Arial, sans-serif";
-    }
-    if (
+      if (
+        el.classList.contains('font-mono') ||
+        el.classList.contains('font-mono-numbers') ||
+        el.tagName === 'TD' ||
+        el.tagName === 'TH'
+      ) {
+        el.style.fontVariantNumeric = 'tabular-nums';
+      }
+    } else if (
       el.classList.contains('font-mono') ||
       el.classList.contains('font-mono-numbers') ||
       el.tagName === 'TD' ||
@@ -1530,31 +1743,16 @@ export async function triggerPrint(
 
   mountEl.appendChild(clone);
 
-  // On A4 and A5 sale bills, wait briefly for web fonts before measuring heights for pagination
-  // so font metrics match what the browser actually prints.
-  if (isA4OrA5SaleBillClone && document.fonts && document.fonts.status !== 'loaded') {
-    try {
-      await Promise.race([
-        document.fonts.ready,
-        new Promise((resolve) => setTimeout(resolve, 40)),
-      ]);
-    } catch {
-      // Proceed even if fonts.ready fails
-    }
-  }
+  const spec = resolvePaperSizeSpec(chosenSize, targetEl);
+
+  // Wait for local English/Hindi webfonts and any embedded/logo images before measuring heights
+  // so pagination matches exactly what Chromium prints.
+  await waitForPrintableAssetsReady(clone, 2500);
 
   if (clone.getAttribute('data-dynamic-page-numbers') === 'true') {
-    const spec = resolvePaperSizeSpec(chosenSize, targetEl);
     paginateDynamicLedgerCloneForPrint(clone, mountEl, spec);
   } else if (isA4OrA5SaleBillClone) {
-    const spec = resolvePaperSizeSpec(chosenSize, targetEl);
     paginateMultiPageSaleBillCloneForPrint(clone, mountEl, spec, chosenSize);
-  }
-
-  // Set print state on body
-  document.body.classList.add('has-print-mount');
-  if (targetElementId || targetEl.id) {
-    document.body.setAttribute('data-print-target', targetElementId || targetEl.id);
   }
 
   let cleanedUp = false;
@@ -1602,19 +1800,46 @@ export async function triggerPrint(
 
   activePrintCleanup = cleanup;
 
-  try {
-    // 6. Ensure web fonts loaded without blocking if already ready (preserves Safari/Firefox user gesture)
-    if (document.fonts && document.fonts.status !== 'loaded') {
-      try {
-        await Promise.race([
-          document.fonts.ready,
-          new Promise((resolve) => setTimeout(resolve, 40)),
-        ]);
-      } catch {
-        // Proceed even if fonts.ready fails
-      }
-    }
+  const desktopPrint = getDesktopBridge()?.print?.printCurrentView;
+  if (desktopPrint) {
+    // Electron desktop path: build a self-contained static HTML document from the already-paginated
+    // clone, clean up the live SPA immediately, and print inside Electron's dedicated hidden window.
+    // This eliminates ALL blank-page races caused by `#root { display: none }`, modal closing,
+    // `display: none` screen mounts, or premature `afterprint`/`cleanup()` firing.
+    try {
+      const standaloneHtml = buildStandalonePrintHtml(mountEl, {
+        title: document.title || 'HariKripa ERP Print',
+        printTargetId: targetElementId || targetEl.id,
+        pageSize: chosenSize,
+        widthMm: spec.widthMm,
+        heightMm: spec.heightMm,
+      });
 
+      // Clean up temporary SPA mount & restore theme immediately so main ERP stays interactive.
+      cleanup();
+
+      await desktopPrint({
+        silent: false,
+        pageSize: chosenSize,
+        widthMm: spec.widthMm,
+        heightMm: spec.heightMm,
+        title: document.title || 'HariKripa ERP Print',
+        html: standaloneHtml,
+      });
+    } catch (err) {
+      cleanup();
+      throw err;
+    }
+    return;
+  }
+
+  // Web browser print path (unchanged): isolate clone in #erp-isolated-print-mount and invoke window.print().
+  document.body.classList.add('has-print-mount');
+  if (targetElementId || targetEl.id) {
+    document.body.setAttribute('data-print-target', targetElementId || targetEl.id);
+  }
+
+  try {
     // Allow browser layout engine one animation frame to paint DOM changes before opening print dialog
     await new Promise<void>((resolve) => {
       if (typeof window.requestAnimationFrame === 'function') {
@@ -1632,15 +1857,9 @@ export async function triggerPrint(
       mql.addEventListener('change', mqlListener);
     }
 
-    const desktopPrint = getDesktopBridge()?.print?.printCurrentView;
-    if (desktopPrint) {
-      await desktopPrint({ silent: false, pageSize: chosenSize });
-      cleanup();
-    } else {
-      window.print();
-      // Safety fallback in case afterprint does not fire in an embedded iframe
-      fallbackTimer = setTimeout(cleanup, 15000);
-    }
+    window.print();
+    // Safety fallback in case afterprint does not fire in an embedded iframe
+    fallbackTimer = setTimeout(cleanup, 15000);
   } catch (err) {
     cleanup();
     throw err;
@@ -1696,13 +1915,7 @@ async function generateExactLedgerPreviewPdfDoc(
   const printableHeightMm = spec.heightMm - margin.top - margin.bottom;
   const windowWidthPx = Math.ceil(printableWidthMm * 3.7795);
 
-  if (typeof document !== 'undefined' && document.fonts) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // Proceed even if fonts.ready fails
-    }
-  }
+  await waitForPrintableAssetsReady(element, 2500);
 
   const MOUNT_ID = 'erp-ledger-pdf-exact-mount';
   const existingMount = document.getElementById(MOUNT_ID);
@@ -1762,8 +1975,15 @@ async function generateExactLedgerPreviewPdfDoc(
       node.style.fontFeatureSettings = '"tnum" 1, "zero" 0';
       if (node.classList.contains('font-devanagari') || node.classList.contains('sp-hindi-text')) {
         node.style.fontFamily = "'Noto Sans Devanagari', 'Plus Jakarta Sans', Arial, sans-serif";
-      }
-      if (
+        if (
+          node.classList.contains('font-mono') ||
+          node.classList.contains('font-mono-numbers') ||
+          node.tagName === 'TD' ||
+          node.tagName === 'TH'
+        ) {
+          node.style.fontVariantNumeric = 'tabular-nums';
+        }
+      } else if (
         node.classList.contains('font-mono') ||
         node.classList.contains('font-mono-numbers') ||
         node.tagName === 'TD' ||
@@ -1825,6 +2045,9 @@ async function generateExactLedgerPreviewPdfDoc(
           clonedDoc.body.style.colorScheme = 'light';
         },
       });
+      if (pageCanvas.width <= 0 || pageCanvas.height <= 0) {
+        throw new Error(`Failed to render PDF page ${i + 1}: canvas dimensions are 0×0.`);
+      }
       if (!firstCanvas) firstCanvas = pageCanvas;
 
       const innerSidePadMm = resolvedPaperSize === 'a5' ? 1 : 1.5;
@@ -1877,14 +2100,9 @@ export async function generatePdfDoc(
   const spec = resolvePaperSizeSpec(paperSize, element);
   const targetPxWidth = Math.round(spec.widthMm * 3.7795);
 
-  // CRITICAL: Ensure all web fonts (especially Noto Sans Devanagari & Plus Jakarta Sans) are fully loaded
-  if (typeof document !== 'undefined' && document.fonts) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // Proceed even if fonts.ready fails
-    }
-  }
+  // CRITICAL: Ensure all web fonts (especially Noto Sans Devanagari & Plus Jakarta Sans)
+  // and embedded/logo images are fully loaded and decoded before capturing canvas.
+  await waitForPrintableAssetsReady(element, 2500);
 
   // If the target element is hidden in on-screen DOM (e.g. print-only summaries like #group-sale-print-summary),
   // temporarily position it offscreen with display block so html2canvas can measure and capture its layout.
@@ -2087,7 +2305,7 @@ export async function generatePdfDoc(
         });
 
         // 1. Unhide any print-only headers and inline/table-row print replacements so they appear in PDFs
-        const printBlocks = clonedElement.querySelectorAll('.print\\:block, [class*="print:block"], [class*="print:flex"], [class*="print:inline"], [class*="print:table-row"], .hidden');
+        const printBlocks = clonedElement.querySelectorAll('.print\\:block, [class*="print:block"], [class*="print:flex"], [class*="print:inline"], [class*="print:inline-block"], [class*="print:table-row"]');
         printBlocks.forEach((el) => {
           const htmlEl = el as HTMLElement;
           if (htmlEl.classList.contains('print:hidden') || htmlEl.className.includes('print:hidden')) {
@@ -2133,10 +2351,17 @@ export async function generatePdfDoc(
         allElements.forEach((node) => {
           const el = node as HTMLElement;
           el.style.fontFeatureSettings = '"tnum" 1, "zero" 0';
-          if (el.classList.contains('font-devanagari')) {
+          if (el.classList.contains('font-devanagari') || el.classList.contains('sp-hindi-text')) {
             el.style.fontFamily = "'Noto Sans Devanagari', 'Plus Jakarta Sans', Arial, sans-serif";
-          }
-          if (
+            if (
+              el.classList.contains('font-mono') ||
+              el.classList.contains('font-mono-numbers') ||
+              el.tagName === 'TD' ||
+              el.tagName === 'TH'
+            ) {
+              el.style.fontVariantNumeric = 'tabular-nums';
+            }
+          } else if (
             el.classList.contains('font-mono') ||
             el.classList.contains('font-mono-numbers') ||
             el.tagName === 'TD' ||
@@ -2209,6 +2434,10 @@ export async function generatePdfDoc(
           .filter((b) => b.bottom > b.top);
       },
     });
+
+    if (canvas.width <= 0 || canvas.height <= 0) {
+      throw new Error(`Failed to render PDF for #${elementId}: canvas dimensions are 0×0.`);
+    }
 
     // Determine target page dimensions
     const pageWidthMm = spec.widthMm;
@@ -2554,8 +2783,301 @@ export async function generatePdfDoc(
   }
 }
 
+function estimatePdfPageCount(bytes: Uint8Array): number {
+  try {
+    const latin1 = new TextDecoder('latin1').decode(bytes);
+    const matches = latin1.match(/\/Type\s*\/Page\b(?!\s*s)/g);
+    return matches && matches.length > 0 ? matches.length : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/**
+ * Generates exact vector PDF bytes via Electron's Chromium printToPDF engine using the
+ * IDENTICAL cloned markup, pagination, @page rules, and bundled fonts as triggerPrint().
+ * Returns null when not running in Electron desktop mode so web html2canvas PDF export stays untouched.
+ */
+async function exportDesktopVectorPdfBytes(
+  elementId: string,
+  filename: string,
+  paperSize: BillPaperSize = 'a5'
+): Promise<{ bytes: Uint8Array; pageCount: number } | null> {
+  const desktopExportPdf = getDesktopBridge()?.print?.exportCurrentPdf;
+  if (!desktopExportPdf || typeof document === 'undefined' || typeof window === 'undefined') {
+    return null;
+  }
+
+  const { chosenSize, targetEl } = resolveEffectivePrintTargetAndSize(paperSize, elementId);
+  if (!targetEl) {
+    throw new Error(`Printable element #${elementId} not found in the DOM`);
+  }
+
+  const wasDark =
+    document.documentElement.classList.contains('dark') ||
+    document.body.classList.contains('dark') ||
+    document.documentElement.getAttribute('data-theme') === 'dark';
+  const prevHtmlClass = document.documentElement.className;
+  const prevBodyClass = document.body.className;
+  const prevDataTheme = document.documentElement.getAttribute('data-theme');
+  const prevHtmlColorScheme = document.documentElement.style.colorScheme;
+  const prevBodyColorScheme = document.body.style.colorScheme;
+
+  if (wasDark) {
+    document.documentElement.classList.remove('dark');
+    document.body.classList.remove('dark');
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.documentElement.style.colorScheme = 'light';
+    document.body.style.colorScheme = 'light';
+  }
+
+  const MOUNT_ID = 'erp-isolated-print-mount';
+  let mountEl = document.getElementById(MOUNT_ID) as HTMLElement | null;
+  if (!mountEl) {
+    mountEl = document.createElement('div');
+    mountEl.id = MOUNT_ID;
+    document.body.appendChild(mountEl);
+  }
+  mountEl.innerHTML = '';
+  mountEl.className = 'light bg-white text-black';
+  mountEl.setAttribute('data-theme', 'light');
+  mountEl.style.colorScheme = 'light';
+
+  try {
+    const clone = targetEl.cloneNode(true) as HTMLElement;
+    clone.setAttribute('data-paper-size', chosenSize);
+
+    const isCompat105 = clone.getAttribute('data-compat-105') === 'true';
+    const compatB7Pages = isCompat105
+      ? (Array.from(clone.querySelectorAll('.b7-bill-page')) as HTMLElement[])
+      : [];
+    const hasPrepaginatedB7Pages = compatB7Pages.length > 0;
+
+    clone.classList.remove('hidden');
+    clone.style.display = 'block';
+    clone.style.visibility = 'visible';
+    clone.style.position = 'static';
+    clone.style.boxSizing = 'border-box';
+    clone.style.width = '100%';
+    clone.style.maxWidth = '100%';
+    clone.style.height = 'auto';
+    clone.style.minHeight = '0';
+    clone.style.maxHeight = 'none';
+    clone.style.margin = '0 auto';
+
+    const isReceiptClone = clone.id === 'receipt-print-area';
+    const isCrateReceiptClone = clone.id === 'crate-receipt-print-area';
+    const isCrateStatementClone = clone.id === 'crate-statement-print-area';
+    const isCrateAdjClone = clone.id === 'crate-adjustment-print-area';
+    const isCustomerLedgerA5Clone = clone.id === 'customer-ledger-a5-print-area';
+    const isLedgerPreviewClone =
+      clone.id === 'customer-ledger-preview-print-area' ||
+      clone.id === 'sale-proceeds-preview-print-area';
+    const isA4OrA5SaleBillClone =
+      (chosenSize === 'a4' || chosenSize === 'a5') &&
+      clone.id === 'mandi-print-area' &&
+      (clone.getAttribute('data-bill-kind') === 'sale-bill' ||
+        clone.classList.contains('sale-proceed-print-canvas'));
+    const isA5SaleBillClone = chosenSize === 'a5' && isA4OrA5SaleBillClone;
+    const isA4SaleBillClone = chosenSize === 'a4' && isA4OrA5SaleBillClone;
+    const isReceiptOrCratePrint = isReceiptClone || isCrateReceiptClone || isCrateAdjClone;
+    const isSmallBillReceiptOrCrate = isReceiptOrCratePrint && chosenSize === 'b7';
+    const receiptOrCrateTopPad =
+      chosenSize === 'b7'
+        ? '1.5mm'
+        : chosenSize === 'b6'
+        ? '2.5mm'
+        : chosenSize === 'a5' || chosenSize === 'compact'
+        ? '3mm'
+        : '3.5mm';
+    const safePad = isLedgerPreviewClone || isCrateStatementClone
+      ? chosenSize === 'a5'
+        ? '0 1mm'
+        : '0 1.5mm'
+      : hasPrepaginatedB7Pages || isCustomerLedgerA5Clone
+      ? '0'
+      : isSmallBillReceiptOrCrate
+      ? '1.5mm 2.5mm 1.5mm 2.5mm'
+      : isCrateAdjClone
+      ? chosenSize === 'b6'
+        ? '2.5mm 3mm 2.5mm 3mm'
+        : chosenSize === 'a5'
+        ? '3mm 3mm 2.5mm 3mm'
+        : chosenSize === 'compact'
+        ? '3mm 3.5mm 2.5mm 3.5mm'
+        : '3.5mm 4mm 3mm 4mm'
+      : isReceiptClone || isCrateReceiptClone
+      ? chosenSize === 'b6'
+        ? '2.5mm 2.5mm 2mm 2.5mm'
+        : chosenSize === 'a5' || chosenSize === 'compact'
+        ? '3mm 3.5mm 3mm 3.5mm'
+        : '3.5mm 4.5mm 3.5mm 4.5mm'
+      : isA5SaleBillClone
+      ? '2mm 3mm 2mm 3mm'
+      : isA4SaleBillClone
+      ? '2.5mm 3mm 2mm 3mm'
+      : chosenSize === 'b7'
+      ? '0.5mm 1mm 0.5mm 1mm'
+      : chosenSize === 'b6'
+      ? '0.5mm 1.5mm 1mm 1.5mm'
+      : chosenSize === 'compact'
+      ? '1mm 2.5mm 1.5mm 2.5mm'
+      : '1mm 2.5mm 2mm 2.5mm';
+    clone.style.padding = safePad;
+    clone.style.paddingTop = isReceiptOrCratePrint
+      ? receiptOrCrateTopPad
+      : isA5SaleBillClone
+      ? '2mm'
+      : isA4SaleBillClone
+      ? '2.5mm'
+      : clone.id === 'report-print-area'
+      ? '1.5mm'
+      : '0mm';
+    clone.style.marginTop = '0';
+
+    if (hasPrepaginatedB7Pages) {
+      compatB7Pages.forEach((pageEl, idx) => {
+        pageEl.style.display = 'flex';
+        pageEl.style.flexDirection = 'column';
+        pageEl.style.justifyContent = 'space-between';
+        pageEl.style.alignItems = 'stretch';
+        pageEl.style.minHeight = '132mm';
+        pageEl.style.padding = '1mm 2.5mm 1.5mm 2.5mm';
+        pageEl.style.boxSizing = 'border-box';
+        pageEl.style.borderBottom = 'none';
+        pageEl.style.marginBottom = '0';
+        const isLast = idx === compatB7Pages.length - 1;
+        pageEl.style.pageBreakAfter = isLast ? 'auto' : 'always';
+        (pageEl.style as any).breakAfter = isLast ? 'auto' : 'page';
+      });
+    }
+    clone.style.overflow = 'visible';
+    clone.style.backgroundColor = '#ffffff';
+    clone.style.color = '#000000';
+    clone.style.boxShadow = 'none';
+    clone.style.border = 'none';
+    clone.style.pageBreakAfter = 'auto';
+    (clone.style as any).breakAfter = 'auto';
+
+    clone.querySelectorAll('.no-print, [class*="no-print"], button:not(.keep-in-print)').forEach((el) => el.remove());
+    clone.querySelectorAll('.print\\:hidden, [class*="print:hidden"]').forEach((el) => {
+      (el as HTMLElement).style.display = 'none';
+    });
+    clone
+      .querySelectorAll(
+        '.print\\:block, [class*="print:block"], [class*="print:flex"], [class*="print:inline"], [class*="print:inline-block"], [class*="print:table-row"]'
+      )
+      .forEach((el) => {
+        const htmlEl = el as HTMLElement;
+        if (htmlEl.classList.contains('print:hidden') || htmlEl.className.includes('print:hidden')) return;
+        htmlEl.classList.remove('hidden');
+        if (htmlEl.classList.contains('print:flex') || htmlEl.className.includes('print:flex')) {
+          htmlEl.style.display = 'flex';
+        } else if (htmlEl.classList.contains('print:inline-block') || htmlEl.className.includes('print:inline-block')) {
+          htmlEl.style.display = 'inline-block';
+        } else if (htmlEl.classList.contains('print:inline') || htmlEl.className.includes('print:inline')) {
+          htmlEl.style.display = 'inline';
+        } else if (htmlEl.classList.contains('print:table-row') || htmlEl.className.includes('print:table-row')) {
+          htmlEl.style.display = 'table-row';
+        } else {
+          htmlEl.style.display = 'block';
+        }
+        htmlEl.style.visibility = 'visible';
+      });
+
+    [clone, ...Array.from(clone.querySelectorAll('*'))].forEach((node) => {
+      if (node instanceof HTMLElement) {
+        const classesToRemove: string[] = [];
+        for (let i = 0; i < node.classList.length; i++) {
+          const cls = node.classList.item(i);
+          if (cls && (cls === 'dark' || cls.startsWith('dark:'))) {
+            classesToRemove.push(cls);
+          }
+        }
+        classesToRemove.forEach((cls) => node.classList.remove(cls));
+      }
+    });
+
+    clone.querySelectorAll('*').forEach((node) => {
+      const el = node as HTMLElement;
+      el.style.fontFeatureSettings = '"tnum" 1, "zero" 0';
+      if (el.classList.contains('font-devanagari') || el.classList.contains('sp-hindi-text')) {
+        el.style.fontFamily = "'Noto Sans Devanagari', 'Plus Jakarta Sans', Arial, sans-serif";
+        if (
+          el.classList.contains('font-mono') ||
+          el.classList.contains('font-mono-numbers') ||
+          el.tagName === 'TD' ||
+          el.tagName === 'TH'
+        ) {
+          el.style.fontVariantNumeric = 'tabular-nums';
+        }
+      } else if (
+        el.classList.contains('font-mono') ||
+        el.classList.contains('font-mono-numbers') ||
+        el.tagName === 'TD' ||
+        el.tagName === 'TH'
+      ) {
+        el.style.fontFamily = "'Plus Jakarta Sans', 'Noto Sans Devanagari', Arial, sans-serif";
+        el.style.fontVariantNumeric = 'tabular-nums';
+      }
+    });
+
+    mountEl.appendChild(clone);
+    const spec = resolvePaperSizeSpec(chosenSize, targetEl);
+
+    await waitForPrintableAssetsReady(clone, 2500);
+
+    if (clone.getAttribute('data-dynamic-page-numbers') === 'true') {
+      paginateDynamicLedgerCloneForPrint(clone, mountEl, spec);
+    } else if (isA4OrA5SaleBillClone) {
+      paginateMultiPageSaleBillCloneForPrint(clone, mountEl, spec, chosenSize);
+    }
+
+    const standaloneHtml = buildStandalonePrintHtml(mountEl, {
+      title: filename.replace(/\.pdf$/i, '') || document.title || 'HariKripa ERP PDF',
+      printTargetId: elementId || targetEl.id,
+      pageSize: chosenSize,
+      widthMm: spec.widthMm,
+      heightMm: spec.heightMm,
+    });
+
+    const bytes = await desktopExportPdf({
+      filename,
+      pageSize: chosenSize,
+      widthMm: spec.widthMm,
+      heightMm: spec.heightMm,
+      title: filename.replace(/\.pdf$/i, '') || document.title || 'HariKripa ERP PDF',
+      html: standaloneHtml,
+      saveWithDialog: false,
+    });
+
+    if (!bytes || bytes.byteLength === 0) {
+      throw new Error('Desktop PDF export returned empty data.');
+    }
+
+    return { bytes, pageCount: estimatePdfPageCount(bytes) };
+  } finally {
+    if (mountEl) {
+      mountEl.innerHTML = '';
+    }
+    if (wasDark) {
+      document.documentElement.className = prevHtmlClass;
+      document.body.className = prevBodyClass;
+      if (prevDataTheme) {
+        document.documentElement.setAttribute('data-theme', prevDataTheme);
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      document.documentElement.style.colorScheme = prevHtmlColorScheme || 'dark';
+      document.body.style.colorScheme = prevBodyColorScheme || 'dark';
+    }
+  }
+}
+
 /**
  * Generate and download formatted PDF file using reliable Blob URL triggering.
+ * In Electron desktop mode, uses Chromium's native vector printToPDF engine so downloaded
+ * PDFs match Print Preview and physical printing 1:1. Web browser mode uses html2canvas unchanged.
  */
 export async function downloadPdfFromElement(
   elementId: string,
@@ -2563,11 +3085,23 @@ export async function downloadPdfFromElement(
   paperSize: BillPaperSize = 'a5'
 ): Promise<{ success: boolean; pageCount: number }> {
   const cleanFilename = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
-  const { doc, pageCount } = await generatePdfDoc(elementId, paperSize);
+
+  const desktopPdf = await exportDesktopVectorPdfBytes(elementId, cleanFilename, paperSize);
+  let finalBlob: Blob;
+  let finalPageCount: number;
+  if (desktopPdf) {
+    finalBlob = new Blob([desktopPdf.bytes.slice().buffer as ArrayBuffer], {
+      type: 'application/pdf',
+    });
+    finalPageCount = desktopPdf.pageCount;
+  } else {
+    const webPdf = await generatePdfDoc(elementId, paperSize);
+    finalBlob = webPdf.doc.output('blob');
+    finalPageCount = webPdf.pageCount;
+  }
 
   // Directly construct Blob and download via anchor for reliable iframe/browser compatibility
-  const blob = doc.output('blob');
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(finalBlob);
   const link = document.createElement('a');
   link.style.display = 'none';
   link.href = url;
@@ -2582,7 +3116,7 @@ export async function downloadPdfFromElement(
     URL.revokeObjectURL(url);
   }, 2500);
 
-  return { success: true, pageCount };
+  return { success: true, pageCount: finalPageCount };
 }
 
 /**
@@ -2594,6 +3128,14 @@ export async function generatePdfFile(
   paperSize: BillPaperSize = 'a5'
 ): Promise<File> {
   const cleanFilename = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
+  const desktopPdf = await exportDesktopVectorPdfBytes(elementId, cleanFilename, paperSize);
+  if (desktopPdf) {
+    return new File(
+      [new Blob([desktopPdf.bytes.slice().buffer as ArrayBuffer], { type: 'application/pdf' })],
+      cleanFilename,
+      { type: 'application/pdf' }
+    );
+  }
   const { doc } = await generatePdfDoc(elementId, paperSize);
   const blob = doc.output('blob');
   return new File([blob], cleanFilename, { type: 'application/pdf' });

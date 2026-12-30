@@ -778,9 +778,9 @@ input.no-spinners {
 .print-bill-canvas table.b7-bill-table.b7-single-line-table > tbody > tr > td,
 [data-pdf-export="true"] table.b7-bill-table.b7-single-line-table > thead > tr > th,
 [data-pdf-export="true"] table.b7-bill-table.b7-single-line-table > tbody > tr > td {
-  padding-top: 1px !important;
-  padding-bottom: 1px !important;
-  line-height: 1.1 !important;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  line-height: 1.22 !important;
 }
 .print-bill-canvas table.b7-bill-table.b7-single-line-table > thead > tr > th:nth-child(2),
 .print-bill-canvas table.b7-bill-table.b7-single-line-table > tbody > tr > td:nth-child(2),
@@ -792,7 +792,7 @@ input.no-spinners {
   text-overflow: clip !important;
   padding-left: 3px !important;
   padding-right: 2px !important;
-  line-height: 1.1 !important;
+  line-height: 1.22 !important;
 }
 [data-compat-105="true"] table.b7-bill-table.b7-single-line-table > thead > tr > th,
 [data-compat-105="true"] table.b7-bill-table.b7-single-line-table > tbody > tr > td,
@@ -975,7 +975,7 @@ input.no-spinners {
 .print-bill-canvas .print-business-header--ledger-centered .print-business-short-name,
 [data-pdf-export="true"] .print-business-header--ledger-centered .print-business-short-name {
   display: block !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   color: #000000 !important;
   line-height: 1.25 !important;
   padding-top: 2px !important;
@@ -1006,7 +1006,7 @@ input.no-spinners {
 }
 [data-pdf-export="true"]#report-print-area .print-business-header--ledger-centered .print-business-short-name {
   font-size: 20px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   letter-spacing: 0.14em !important;
   line-height: 1.25 !important;
   padding-top: 2px !important;
@@ -1016,7 +1016,7 @@ input.no-spinners {
 }
 [data-pdf-export="true"]#report-print-area .print-business-header--ledger-centered h1 {
   font-size: 20px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   line-height: 1.15 !important;
   padding-top: 1px !important;
   color: #000000 !important;
@@ -1449,7 +1449,7 @@ input.no-spinners {
 #customer-ledger-detailed-print-area .sp-closing-value,
 #customer-ledger-preview-print-area[data-ledger-format="a4"] .sp-closing-value,
 #customer-ledger-short-print-area .sp-closing-value {
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   font-size: 16px !important;
   color: #000000 !important;
 }
@@ -1589,7 +1589,7 @@ input.no-spinners {
 }
 #customer-ledger-short-print-area .sp-ledger-account-heading {
   font-size: 14.5px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   line-height: 1.18 !important;
 }
 #customer-ledger-short-print-area .sp-ledger-date-range {
@@ -1638,7 +1638,7 @@ input.no-spinners {
 }
 #customer-ledger-short-print-area .sp-closing-value {
   font-size: 14.5px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
 }
 #customer-ledger-short-print-area .sp-page-footer {
   font-size: 10px !important;
@@ -1672,7 +1672,7 @@ input.no-spinners {
 }
 #customer-ledger-a5-print-area .print-business-header--ledger-centered h1 {
   font-size: 16.5px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   line-height: 1.15 !important;
   margin-top: 1px !important;
 }
@@ -1702,7 +1702,7 @@ input.no-spinners {
 }
 #customer-ledger-a5-print-area .cl-a5-account-heading {
   font-size: 13px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   line-height: 1.18 !important;
   color: #000000 !important;
 }
@@ -1823,7 +1823,7 @@ input.no-spinners {
 }
 #customer-ledger-a5-print-area .cl-a5-closing-value {
   font-size: 12px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   color: #000000 !important;
 }
 #customer-ledger-a5-print-area .sp-page-footer {
@@ -2209,7 +2209,7 @@ input.no-spinners {
 }
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-ledger-account-heading {
   font-size: 14.5px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   line-height: 1.18 !important;
 }
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-ledger-date-range {
@@ -2293,7 +2293,7 @@ input.no-spinners {
 }
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-closing-value {
   font-size: 14.5px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
 }
 #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-page-footer,
 #customer-ledger-preview-print-area[data-ledger-format="a5-short"] .sp-page-footer {
@@ -2384,7 +2384,7 @@ input.no-spinners {
 }
 #customer-ledger-preview-print-area[data-ledger-format="a5"] .print-business-header--ledger-centered h1 {
   font-size: 16.5px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   line-height: 1.15 !important;
   margin-top: 1px !important;
 }
@@ -2414,7 +2414,7 @@ input.no-spinners {
 }
 #customer-ledger-preview-print-area[data-ledger-format="a5"] .cl-a5-account-heading {
   font-size: 13px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   line-height: 1.18 !important;
   color: #000000 !important;
 }
@@ -2537,7 +2537,7 @@ input.no-spinners {
 }
 #customer-ledger-preview-print-area[data-ledger-format="a5"] .cl-a5-closing-value {
   font-size: 12px !important;
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   color: #000000 !important;
 }
 #customer-ledger-preview-print-area[data-ledger-format="a5"] .sp-page-footer {
@@ -2706,7 +2706,7 @@ input.no-spinners {
 }
 #sale-proceeds-preview-print-area[data-ledger-format="a4"] .sp-closing-value,
 #sale-proceeds-preview-print-area[data-ledger-format="a4-short"] .sp-closing-value {
-  font-weight: 900 !important;
+  font-weight: 800 !important;
   font-size: 16px !important;
   color: #000000 !important;
 }
@@ -4019,6 +4019,7 @@ input.no-spinners {
   body.has-print-mount #erp-isolated-print-mount * {
     box-shadow: none !important;
     text-shadow: none !important;
+    font-synthesis-weight: none !important;
   }
 
   body.has-print-mount #erp-isolated-print-mount * {
@@ -4958,7 +4959,7 @@ input.no-spinners {
   #report-print-area .print-business-header--ledger-centered .print-business-short-name,
   #erp-isolated-print-mount #report-print-area .print-business-header--ledger-centered .print-business-short-name {
     font-size: 20px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     letter-spacing: 0.14em !important;
     line-height: 1.25 !important;
     padding-top: 2px !important;
@@ -4969,7 +4970,7 @@ input.no-spinners {
   #report-print-area .print-business-header--ledger-centered h1,
   #erp-isolated-print-mount #report-print-area .print-business-header--ledger-centered h1 {
     font-size: 20px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.15 !important;
     padding-top: 1px !important;
     color: #000000 !important;
@@ -5237,9 +5238,9 @@ input.no-spinners {
   #mandi-print-area table.b7-bill-table.b7-single-line-table > tbody > tr > td,
   #erp-isolated-print-mount table.b7-bill-table.b7-single-line-table > thead > tr > th,
   #erp-isolated-print-mount table.b7-bill-table.b7-single-line-table > tbody > tr > td {
-    padding-top: 1px !important;
-    padding-bottom: 1px !important;
-    line-height: 1.1 !important;
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    line-height: 1.22 !important;
   }
   table.b7-bill-table.b7-single-line-table > thead > tr > th:nth-child(2),
   table.b7-bill-table.b7-single-line-table > tbody > tr > td:nth-child(2),
@@ -5253,7 +5254,7 @@ input.no-spinners {
     text-overflow: clip !important;
     padding-left: 3px !important;
     padding-right: 2px !important;
-    line-height: 1.1 !important;
+    line-height: 1.22 !important;
   }
   #mandi-print-area[data-compat-105="true"] table.b7-bill-table.b7-single-line-table > thead > tr > th,
   #mandi-print-area[data-compat-105="true"] table.b7-bill-table.b7-single-line-table > tbody > tr > td,
@@ -5885,7 +5886,7 @@ input.no-spinners {
   .print-business-header--ledger-centered .print-business-short-name,
   #erp-isolated-print-mount .print-business-header--ledger-centered .print-business-short-name {
     display: block !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     color: #000000 !important;
     line-height: 1.25 !important;
     padding-top: 2px !important;
@@ -6125,7 +6126,7 @@ input.no-spinners {
   #customer-ledger-short-print-area .sp-closing-value,
   #ledger-print-area .sp-closing-value,
   #erp-isolated-print-mount .sp-closing-value {
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     font-size: 16px !important;
     color: #000000 !important;
   }
@@ -6179,7 +6180,7 @@ input.no-spinners {
   #customer-ledger-short-print-area .sp-ledger-account-heading,
   #erp-isolated-print-mount #customer-ledger-short-print-area .sp-ledger-account-heading {
     font-size: 14.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.18 !important;
     color: #000000 !important;
   }
@@ -6323,7 +6324,7 @@ input.no-spinners {
   #customer-ledger-short-print-area .sp-closing-value,
   #erp-isolated-print-mount #customer-ledger-short-print-area .sp-closing-value {
     font-size: 14.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     color: #000000 !important;
   }
   #customer-ledger-short-print-area table.sp-short-table tfoot tr.ledger-closing-meta-row,
@@ -6403,7 +6404,7 @@ input.no-spinners {
   #customer-ledger-a5-print-area .print-business-header--ledger-centered h1,
   #erp-isolated-print-mount #customer-ledger-a5-print-area .print-business-header--ledger-centered h1 {
     font-size: 16.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.15 !important;
     margin-top: 1px !important;
   }
@@ -6439,7 +6440,7 @@ input.no-spinners {
   #customer-ledger-a5-print-area .cl-a5-account-heading,
   #erp-isolated-print-mount #customer-ledger-a5-print-area .cl-a5-account-heading {
     font-size: 13px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.18 !important;
     color: #000000 !important;
   }
@@ -6589,7 +6590,7 @@ input.no-spinners {
   #customer-ledger-a5-print-area .cl-a5-closing-value,
   #erp-isolated-print-mount #customer-ledger-a5-print-area .cl-a5-closing-value {
     font-size: 12px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     color: #000000 !important;
   }
   #customer-ledger-a5-print-area .sp-page-footer,
@@ -7035,7 +7036,7 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a4"] .sp-closing-value,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4"] .sp-closing-value {
     font-size: 16px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     color: #000000 !important;
   }
 
@@ -7057,7 +7058,7 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-ledger-account-heading,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-ledger-account-heading {
     font-size: 14.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.18 !important;
     color: #000000 !important;
   }
@@ -7238,7 +7239,7 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-closing-value,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a4-short"] .sp-closing-value {
     font-size: 14.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     color: #000000 !important;
   }
   #customer-ledger-preview-print-area[data-ledger-format="a4-short"] table.sp-short-table tfoot td.ledger-closing-meta-cell,
@@ -7281,7 +7282,7 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a5-short"] .print-business-header--ledger-centered h1,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] .print-business-header--ledger-centered h1 {
     font-size: 16.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.15 !important;
     margin-top: 1px !important;
   }
@@ -7416,7 +7417,7 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a5-short"] .sp-closing-value,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5-short"] .sp-closing-value {
     font-size: 13.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     color: #000000 !important;
   }
   #customer-ledger-preview-print-area[data-ledger-format="a5-short"] .sp-ledger-party-name,
@@ -7468,7 +7469,7 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a5"] .print-business-header--ledger-centered h1,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5"] .print-business-header--ledger-centered h1 {
     font-size: 16.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.15 !important;
     margin-top: 1px !important;
   }
@@ -7504,7 +7505,7 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a5"] .cl-a5-account-heading,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5"] .cl-a5-account-heading {
     font-size: 13px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.18 !important;
     color: #000000 !important;
   }
@@ -7659,7 +7660,7 @@ input.no-spinners {
   #customer-ledger-preview-print-area[data-ledger-format="a5"] .cl-a5-closing-value,
   #erp-isolated-print-mount #customer-ledger-preview-print-area[data-ledger-format="a5"] .cl-a5-closing-value {
     font-size: 12px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     color: #000000 !important;
   }
   #customer-ledger-preview-print-area[data-ledger-format="a5"] .sp-page-footer,
@@ -7986,7 +7987,7 @@ input.no-spinners {
   #erp-isolated-print-mount #sale-proceeds-preview-print-area[data-ledger-format="a4"] .sp-closing-value,
   #sale-proceeds-preview-print-area[data-ledger-format="a4-short"] .sp-closing-value,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area[data-ledger-format="a4-short"] .sp-closing-value {
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     font-size: 16px !important;
     color: #000000 !important;
   }
@@ -8017,7 +8018,7 @@ input.no-spinners {
   #sale-proceeds-preview-print-area[data-ledger-format="a5-short"] .print-business-header--ledger-centered h1,
   #erp-isolated-print-mount #sale-proceeds-preview-print-area[data-ledger-format="a5-short"] .print-business-header--ledger-centered h1 {
     font-size: 16.5px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     line-height: 1.15 !important;
     margin-top: 1px !important;
   }

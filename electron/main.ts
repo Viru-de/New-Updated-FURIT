@@ -7,11 +7,18 @@ import { OfflineAuthService } from './authService.ts';
 import {
   APP_PROTOCOL_ORIGIN,
   APP_PROTOCOL_SCHEME,
+  createPrintJobStore,
   DESKTOP_CONTENT_SECURITY_POLICY,
+  DESKTOP_PRINT_CONTENT_SECURITY_POLICY,
   isAllowedInternalNavigationUrl,
+  isPrintJobUrl,
   resolveAppProtocolAsset,
   validateApprovedWhatsAppUrl,
 } from './desktopSecurity.ts';
+import {
+  ElectronPrintService,
+  type PrintBrowserWindowLike,
+} from './printService.ts';
 import {
   registerDesktopIpcHandlers,
   type DialogLike,
@@ -34,8 +41,7 @@ import {
  * 6. Closes SQLite cleanly on shutdown.
  */
 
-interface ElectronBrowserWindow {
-  loadURL: (url: string) => Promise<void>;
+interface ElectronBrowserWindow extends PrintBrowserWindowLike {
   isMinimized: () => boolean;
   restore: () => void;
   focus: () => void;
@@ -72,7 +78,7 @@ interface ElectronModule {
       webRequest: {
         onHeadersReceived: (
           listener: (
-            details: { responseHeaders?: Record<string, string[]> },
+            details: { url?: string; responseHeaders?: Record<string, string[]> },
             callback: (res: { responseHeaders?: Record<string, string[]> }) => void
           ) => void
         ) => void;
@@ -91,6 +97,7 @@ const __dirname = path.dirname(__filename);
 let mainWindow: ElectronBrowserWindow | null = null;
 let database: HariKripaSqliteDatabase | null = null;
 let authService: OfflineAuthService | null = null;
+const printJobStore = createPrintJobStore();
 
 function resolveAppIconPath(appRootDir: string): string | undefined {
   const rawResourcesPath =
@@ -276,6 +283,20 @@ async function runPackagedSmokeTest(electron: ElectronModule): Promise<void> {
         throw new Error('Restored customer missing');
       }
 
+      // Dedicated print-to-PDF check inside the actual packaged Electron Chromium runtime
+      const smokePrintService = new ElectronPrintService({
+        jobStore: printJobStore,
+        createWindow: (options) => new electron.BrowserWindow(options),
+      });
+      const smokePdfBytes = await smokePrintService.exportHtmlPdf({
+        pageSize: 'A5',
+        title: 'Smoke Test Bill',
+        html: `<!doctype html><html><head><meta charset="utf-8"><style>@page { size: A5 portrait; margin: 4mm; } html,body { margin:0; padding:0; background:#fff; color:#000; font-family: Arial, sans-serif; }</style></head><body><div id="erp-isolated-print-mount" style="display:block;padding:8px;"><h1>HARIKRIPA FRUIT COMPANY</h1><p>Smoke Test Printable Bill</p></div></body></html>`,
+      });
+      if (!smokePdfBytes || smokePdfBytes.byteLength < 500) {
+        throw new Error(`Packaged printToPDF produced unexpectedly small output (${smokePdfBytes?.byteLength ?? 0} bytes)`);
+      }
+
       const report = {
         ok: true,
         platform: process.platform,
@@ -290,6 +311,7 @@ async function runPackagedSmokeTest(electron: ElectronModule): Promise<void> {
         seededProfiles: profileNames,
         backupRestored: true,
         recoveryVerified: true,
+        printToPdfBytes: smokePdfBytes.byteLength,
         appVersion: app.getVersion(),
       };
       fs.writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
@@ -317,22 +339,7 @@ export function startElectronDesktopApp(): void {
   const electron = require('electron') as ElectronModule;
   const { app, protocol, session, dialog, shell, ipcMain, Menu } = electron;
 
-  // Isolated CI/release verification hook for the actual packaged Electron executable.
-  if (process.argv.includes('--smoke-test')) {
-    void app.whenReady().then(() => runPackagedSmokeTest(electron));
-    return;
-  }
-
-  // 1. Single-instance lock prevents two processes corrupting or splitting local state.
-  const gotLock = app.requestSingleInstanceLock();
-  if (!gotLock) {
-    app.quit();
-    return;
-  }
-
-  app.setAppUserModelId(APP_USER_MODEL_ID);
-
-  // 2. Register privileged `app://` scheme before app is ready.
+  // 1. Register privileged `app://` scheme before app is ready (required for smoke test print URL too).
   protocol.registerSchemesAsPrivileged([
     {
       scheme: APP_PROTOCOL_SCHEME,
@@ -345,6 +352,43 @@ export function startElectronDesktopApp(): void {
       },
     },
   ]);
+
+  // Isolated CI/release verification hook for the actual packaged Electron executable.
+  if (process.argv.includes('--smoke-test')) {
+    void app.whenReady().then(() => {
+      protocol.handle(APP_PROTOCOL_SCHEME, (request) => {
+        if (isPrintJobUrl(request.url)) {
+          const html = printJobStore.resolveByUrl(request.url);
+          if (html === null) {
+            return new Response('Print job not found.', { status: 404 });
+          }
+          return new Response(html, {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Content-Security-Policy': DESKTOP_PRINT_CONTENT_SECURITY_POLICY,
+              'Cache-Control': 'no-store',
+              'X-Content-Type-Options': 'nosniff',
+            },
+          });
+        }
+        return new Response('Not found', { status: 404 });
+      });
+      return runPackagedSmokeTest(electron);
+    });
+    return;
+  }
+
+  // 1. Single-instance lock prevents two processes corrupting or splitting local state.
+  const gotLock = app.requestSingleInstanceLock();
+  if (!gotLock) {
+    app.quit();
+    return;
+  }
+
+  app.setAppUserModelId(APP_USER_MODEL_ID);
+
+  // 2. Single-instance lock verified above; privileged `app://` scheme registered before ready.
 
   app.on('second-instance', () => {
     if (mainWindow) {
@@ -385,15 +429,38 @@ export function startElectronDesktopApp(): void {
     });
     authService = new OfflineAuthService(database);
 
-    // 4. Enforce offline CSP headers for app:// renderer responses.
+    // 4. Enforce offline CSP headers (strict `script-src 'none'` on ephemeral print job pages).
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
       const headers = { ...(details.responseHeaders ?? {}) };
-      headers['Content-Security-Policy'] = [DESKTOP_CONTENT_SECURITY_POLICY];
+      const csp =
+        details.url && isPrintJobUrl(details.url)
+          ? DESKTOP_PRINT_CONTENT_SECURITY_POLICY
+          : DESKTOP_CONTENT_SECURITY_POLICY;
+      headers['Content-Security-Policy'] = [csp];
       callback({ responseHeaders: headers });
     });
 
-    // 5. Serve bundled React app & offline fonts via `app://harikripa/...`.
+    // 5. Serve ephemeral print job HTML & bundled React app / offline fonts via `app://harikripa/...`.
     protocol.handle(APP_PROTOCOL_SCHEME, (request) => {
+      if (isPrintJobUrl(request.url)) {
+        const html = printJobStore.resolveByUrl(request.url);
+        if (html === null) {
+          return new Response('Print job not found or expired.', {
+            status: 404,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          });
+        }
+        return new Response(html, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Security-Policy': DESKTOP_PRINT_CONTENT_SECURITY_POLICY,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      }
+
       const resolved = resolveAppProtocolAsset(request.url, distRootDir);
       if (!resolved.ok) {
         return new Response(resolved.error, {
@@ -412,7 +479,14 @@ export function startElectronDesktopApp(): void {
       });
     });
 
-    // 6. Register strict allowlisted IPC handlers before loading UI.
+    // 6. Initialize dedicated print service (renders sanitized bill HTML offscreen before printing/PDF).
+    const printService = new ElectronPrintService({
+      jobStore: printJobStore,
+      createWindow: (options) => new electron.BrowserWindow(options),
+      getParentWindow: () => mainWindow,
+    });
+
+    // 7. Register strict allowlisted IPC handlers before loading UI.
     registerDesktopIpcHandlers({
       ipcMain,
       db: database,
@@ -420,6 +494,7 @@ export function startElectronDesktopApp(): void {
       dialog,
       shell,
       getWebContents: () => mainWindow?.webContents ?? null,
+      printService,
       appVersion: app.getVersion() || '1.0.0',
       userDataDir: dbPaths.appDir,
       platform: process.platform,
