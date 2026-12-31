@@ -554,6 +554,8 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
             <div
               id="mandi-print-area"
               data-paper-size={pageSize}
+              data-bill-kind="sale-proceed"
+              data-sale-type="sale-proceed"
               data-compat-105="true"
               data-theme-isolated="true"
               className="mx-auto bg-white text-slate-900 font-sans leading-tight border border-slate-200 print:border-none print:p-0 print:m-0 box-border shadow-md print-bill-canvas sale-proceed-print-canvas overflow-visible max-w-[397px] w-full text-[9px] p-0"
@@ -570,7 +572,7 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
                     key={pageIdx}
                     data-b7-page={pageIdx + 1}
                     data-b7-total-pages={totalPages}
-                    className={`b7-bill-page flex flex-col justify-between box-border bg-white text-slate-900 pt-1.5 px-2.5 pb-1.5 min-h-[534px] print:min-h-[139mm] ${
+                    className={`b7-bill-page flex flex-col justify-between box-border bg-white text-slate-900 pt-1.5 px-2.5 pb-1.5 print:p-0 min-h-[484px] print:min-h-0 ${
                       !isLastPage ? 'b7-bill-page-break border-b-2 border-dashed border-slate-300 mb-3 print:border-none print:mb-0' : ''
                     }`}
                   >
@@ -653,6 +655,8 @@ export const SaleProceedPrintModal: React.FC<SaleProceedPrintModalProps> = ({
             <div
               id="mandi-print-area"
               data-paper-size={pageSize}
+              data-bill-kind="sale-proceed"
+              data-sale-type="sale-proceed"
               data-theme-isolated="true"
               className={`mx-auto bg-white text-slate-900 font-sans leading-tight border border-slate-200 print:border-none print:p-0 print:m-0 box-border shadow-md print-bill-canvas sale-proceed-print-canvas overflow-visible ${
                 pageSize === 'a4'

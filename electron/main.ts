@@ -155,9 +155,9 @@ function createMainWindow(electron: ElectronModule, appRootDir: string): Electro
     },
   });
 
-  // Prevent arbitrary websites from navigating inside the ERP window.
+  // Prevent arbitrary websites or ephemeral print-job URLs from navigating inside the main ERP window.
   win.webContents.on('will-navigate', (event, targetUrl) => {
-    if (!isAllowedInternalNavigationUrl(targetUrl)) {
+    if (!isAllowedInternalNavigationUrl(targetUrl) || isPrintJobUrl(targetUrl)) {
       event.preventDefault();
       handleExternalOrBlockedUrl(electron.shell, targetUrl);
     }

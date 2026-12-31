@@ -294,6 +294,623 @@ export function resolvePrintPageSize(
   };
 }
 
+export const A4_CARRIER_SAFE_MARGIN_MM = 5;
+export const HP_LASER_MIN_WIDTH_MM = 76;
+export const HP_LASER_MIN_HEIGHT_MM = 127;
+export const HP_LASER_MAX_WIDTH_MM = 216;
+export const HP_LASER_MAX_HEIGHT_MM = 356;
+
+/**
+ * Returns true only for standard metric paper sizes natively supported by
+ * office laser drivers such as HP Laser 108 (A4 / A5).
+ */
+export function isDriverSafeStandardPaperSize(sizeSpec: ElectronPrintSizeOption): boolean {
+  return typeof sizeSpec.pageSize === 'string';
+}
+
+/**
+ * Returns true only when a paper format falls physically outside standard A4 office
+ * laser hardware media limits (HP Laser 108 supports 76×127 mm to 216×356 mm).
+ *
+ * - Small Bill 88×125 mm -> true (125 mm < 127 mm minimum length -> needs A4 carrier)
+ * - Small Bill 105×148.5 mm, B6 (125×176 mm), Compact (140×210 mm), A5, A4 -> false
+ *   (prints natively first to match the working web app; only falls back to A4 carrier
+ *   if the Windows printer driver rejects the job with 0x80040004 / 0x800705b4).
+ */
+export function requiresA4CarrierForLaserPrinter(sizeSpec: ElectronPrintSizeOption): boolean {
+  if (isDriverSafeStandardPaperSize(sizeSpec)) return false;
+  return (
+    sizeSpec.widthMm < HP_LASER_MIN_WIDTH_MM ||
+    sizeSpec.heightMm < HP_LASER_MIN_HEIGHT_MM ||
+    sizeSpec.widthMm > HP_LASER_MAX_WIDTH_MM ||
+    sizeSpec.heightMm > HP_LASER_MAX_HEIGHT_MM
+  );
+}
+
+/**
+ * Detects thermal/receipt/POS/label printers that natively accept narrow custom media
+ * so they are never forced onto an A4 carrier sheet.
+ */
+export function isThermalOrLabelPrinter(printerName?: string | null): boolean {
+  if (typeof printerName !== 'string' || printerName.trim().length === 0) return false;
+  return /(thermal|receipt|pos[-\s]*\d|label|ticket|zebra|tsc\b|xprinter|bixolon|star\s+tsp|epson\s+tm|rollo|godex|argox|rongta)/i.test(
+    printerName.trim()
+  );
+}
+
+/**
+ * Detects standard A4/A5 office laser printers (e.g. HP Laser 108a/108w, HP LaserJet)
+ * that cannot physically accept sub-A5 custom media like 88×125 mm.
+ * Explicitly excludes thermal/receipt/POS/label printers.
+ */
+export function isKnownA4LaserPrinter(printerName?: string | null): boolean {
+  if (typeof printerName !== 'string' || printerName.trim().length === 0) return false;
+  const trimmed = printerName.trim();
+  if (isThermalOrLabelPrinter(trimmed)) {
+    return false;
+  }
+  return /(hp\s*laser\s*10[78]|hp\s*10[78][aw]?\b|laser\s*10[78]|laserjet|laser\s*pro|hp\s*neverstop|canon\s*lbp|brother\s*hl-|pantum|samsung\s*m\d|kyocera|ricoh\s*sp)/i.test(
+    trimmed
+  );
+}
+
+/**
+ * Identifies Windows/Chromium native print errors caused by unsupported paper size,
+ * marginType rejection, PrintTicket translation failure, or driver DEVMODE errors
+ * (including 0x80040004 and 0x800705b4).
+ */
+export function isUnsupportedPaperOrPrintError(rawReason?: string | null): boolean {
+  if (typeof rawReason !== 'string' || rawReason.trim().length === 0) return false;
+  const lower = rawReason.trim().toLowerCase();
+  if (lower.includes('cancel')) return false;
+  return (
+    lower.includes('0x80040004') ||
+    lower.includes('0x800705b4') ||
+    lower.includes('timeout') ||
+    lower.includes('timed out') ||
+    lower.includes('unsupported') ||
+    lower.includes('not supported') ||
+    lower.includes('devmode') ||
+    lower.includes('printticket') ||
+    lower.includes('unexpected configuration') ||
+    lower.includes('configuration problem') ||
+    lower.includes('startdoc') ||
+    (lower.includes('invalid') &&
+      (lower.includes('page') ||
+        lower.includes('paper') ||
+        lower.includes('size') ||
+        lower.includes('margin') ||
+        lower.includes('print'))) ||
+    lower.includes('print failed')
+  );
+}
+
+/**
+ * Resolves the exact inner printable content width (mm) used when laying out the bill,
+ * reading `data-printable-width-mm` from standalone HTML when present so A4-carrier
+ * physical printing matches Download PDF width to the exact tenth of a millimeter.
+ */
+export function resolvePrintableWidthMmForSpec(
+  sizeSpec: ElectronPrintSizeOption,
+  html?: string
+): number {
+  if (typeof html === 'string') {
+    const m = html.match(/data-printable-width-mm\s*=\s*"([0-9]+(?:\.[0-9]+)?)"/i);
+    if (m) {
+      const parsed = Number.parseFloat(m[1]);
+      if (Number.isFinite(parsed) && parsed >= 40 && parsed <= 210) {
+        return parsed;
+      }
+    }
+  }
+  const key = sizeSpec.label.toUpperCase();
+  if (key.includes('105X148.5') || sizeSpec.widthMm === 105) return 100;
+  if (key.startsWith('B7') || sizeSpec.widthMm === 88) return 84;
+  if (key.startsWith('B6') || sizeSpec.widthMm === 125) return 119;
+  if (key.includes('COMPACT') || sizeSpec.widthMm === 140) return 133;
+  if (key.startsWith('A5') || sizeSpec.widthMm === 148) return 141;
+  return 202;
+}
+
+export type DesktopPrintBillKind = 'cash-sale' | 'credit-sale' | 'sale-proceed' | 'other';
+
+/**
+ * Identifies the specific bill type from standalone print HTML so Cash Sale,
+ * Credit Sale, and Sale Proceed receive strictly independent alignment rules
+ * instead of one common global override.
+ */
+export function detectBillKindFromPrintHtml(html: string): DesktopPrintBillKind {
+  if (typeof html !== 'string' || html.length === 0) return 'other';
+  const bodyKindMatch = html.match(/data-print-bill-kind\s*=\s*"([^"]+)"/i);
+  if (bodyKindMatch) {
+    const val = bodyKindMatch[1].trim().toLowerCase();
+    if (val === 'cash-sale' || val === 'credit-sale' || val === 'sale-proceed') {
+      return val;
+    }
+  }
+  if (/data-sale-type\s*=\s*"cash"/i.test(html)) return 'cash-sale';
+  if (/data-sale-type\s*=\s*"credit"/i.test(html)) return 'credit-sale';
+  if (
+    /data-bill-kind\s*=\s*"sale-proceed"/i.test(html) ||
+    /data-sale-type\s*=\s*"sale-proceed"/i.test(html) ||
+    /class\s*=\s*"[^"]*\bsale-proceed-print-canvas\b/i.test(html)
+  ) {
+    return 'sale-proceed';
+  }
+  return 'other';
+}
+
+/**
+ * Independent Cash Sale alignment CSS:
+ * Fixes left-side clipping by cancelling inherited `left: 0` positioning and enforcing
+ * symmetrical horizontal centering + safe left/right border inset within the actual
+ * printable area, while leaving vertical top position untouched.
+ */
+export function buildCashSaleLaserCss(): string {
+  return `
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"],
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .sale-bill-print-page {
+      position: static !important;
+      left: auto !important;
+      right: auto !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      box-sizing: border-box !important;
+      transform: none !important;
+      transform-origin: top center !important;
+    }
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"]:not([data-paper-size="b7"]):not([data-sale-bill-paginated="true"]),
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .sale-bill-print-page {
+      padding-left: 1.5mm !important;
+      padding-right: 1.5mm !important;
+    }
+  `;
+}
+
+/**
+ * Independent Credit Sale alignment CSS:
+ * Fixes left-side clipping by cancelling inherited `left: 0` positioning and enforcing
+ * symmetrical horizontal centering + safe left/right border inset within the actual
+ * printable area, while leaving vertical top position untouched.
+ */
+export function buildCreditSaleLaserCss(): string {
+  return `
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"],
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .sale-bill-print-page {
+      position: static !important;
+      left: auto !important;
+      right: auto !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      box-sizing: border-box !important;
+      transform: none !important;
+      transform-origin: top center !important;
+    }
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"]:not([data-paper-size="b7"]):not([data-sale-bill-paginated="true"]),
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .sale-bill-print-page {
+      padding-left: 1.5mm !important;
+      padding-right: 1.5mm !important;
+    }
+  `;
+}
+
+/**
+ * Independent Sale Proceed alignment CSS:
+ * Preserves existing horizontal centering (`margin-left: auto; margin-right: auto;`)
+ * untouched and eliminates unnecessary vertical top blank space across B7, B6, Compact,
+ * A5, and A4 Sale Proceed layouts.
+ */
+export function buildSaleProceedLaserCss(): string {
+  return `
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"],
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .b7-bill-frame,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-frame,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .b7-bill-header,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-header,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas > div:first-child,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] > div:first-child,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .print-business-header--bill,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .print-business-header--bill,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .print-business-header--bill > :first-child,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .print-business-header--bill > :first-child {
+      display: block !important;
+      position: static !important;
+      top: 0 !important;
+      bottom: auto !important;
+      margin-top: 0 !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      padding-top: 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      vertical-align: top !important;
+      transform: none !important;
+      transform-origin: top center !important;
+      break-before: avoid !important;
+      page-break-before: avoid !important;
+    }
+  `;
+}
+
+function buildBillKindLaserCss(billKind: DesktopPrintBillKind): string {
+  if (billKind === 'cash-sale') return buildCashSaleLaserCss();
+  if (billKind === 'credit-sale') return buildCreditSaleLaserCss();
+  if (billKind === 'sale-proceed') return buildSaleProceedLaserCss();
+  return '';
+}
+
+const A4_CARRIER_CONTAINER_SELECTORS = [
+  '#erp-isolated-print-mount #mandi-print-area',
+  '#erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"]',
+  '#erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"]',
+  '#erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page',
+  '#erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"] .b7-bill-page',
+  '#erp-isolated-print-mount #mandi-print-area .b7-bill-page',
+  '#erp-isolated-print-mount .b7-bill-page',
+  '#erp-isolated-print-mount #receipt-print-area',
+  '#erp-isolated-print-mount #receipt-print-area.receipt-framed-print',
+  '#erp-isolated-print-mount #crate-receipt-print-area',
+  '#erp-isolated-print-mount #crate-adjustment-print-area',
+  '#erp-isolated-print-mount #crate-statement-print-area',
+  '#erp-isolated-print-mount #ledger-print-area',
+  '#erp-isolated-print-mount #customer-ledger-detailed-print-area',
+  '#erp-isolated-print-mount #customer-ledger-preview-print-area',
+  '#erp-isolated-print-mount #customer-ledger-a5-print-area',
+  '#erp-isolated-print-mount #customer-ledger-short-print-area',
+  '#erp-isolated-print-mount #sale-proceeds-print-area',
+  '#erp-isolated-print-mount #sale-proceeds-preview-print-area',
+  '#erp-isolated-print-mount #sale-proceeds-short-print-area',
+  '#erp-isolated-print-mount #group-sale-print-summary',
+  '#erp-isolated-print-mount #report-print-area',
+].join(',\n    ');
+
+/**
+ * Wraps an already-rendered bill HTML document inside a driver-safe A4 portrait
+ * carrier sheet while locking the bill itself to its exact physical printable width
+ * at 100% scale, flush to the TOP-LEFT printable corner (never centered, never resized,
+ * zero unintended vertical offset).
+ *
+ * Used strictly for physical printing on A4 laser printers (such as HP Laser 108)
+ * that cannot accept custom sub-A5 paper dimensions like 88×125 mm.
+ * Download PDF NEVER passes through this function and keeps exact native PDF dimensions.
+ */
+export function buildA4CarrierHtml(
+  html: string,
+  sizeSpec: ElectronPrintSizeOption,
+  explicitPrintableWidthMm?: number
+): string {
+  const printableWidthMm =
+    typeof explicitPrintableWidthMm === 'number' &&
+    Number.isFinite(explicitPrintableWidthMm) &&
+    explicitPrintableWidthMm >= 40 &&
+    explicitPrintableWidthMm <= 210
+      ? explicitPrintableWidthMm
+      : resolvePrintableWidthMmForSpec(sizeSpec, html);
+  const billKind = detectBillKindFromPrintHtml(html);
+  const billKindCss = buildBillKindLaserCss(billKind);
+
+  const carrierCssBlock = `
+    html,
+    body {
+      display: block !important;
+      position: static !important;
+      top: 0 !important;
+      bottom: auto !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      margin: 0 !important;
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      padding: 0 !important;
+      padding-top: 0 !important;
+      padding-right: 0 !important;
+      padding-bottom: 0 !important;
+      padding-left: 0 !important;
+      vertical-align: top !important;
+      zoom: 1 !important;
+      transform: none !important;
+      transform-origin: top center !important;
+      background-color: #ffffff !important;
+      background: #ffffff !important;
+      break-before: auto !important;
+      page-break-before: auto !important;
+      overflow: visible !important;
+    }
+    #erp-isolated-print-mount {
+      display: block !important;
+      position: static !important;
+      top: 0 !important;
+      bottom: auto !important;
+      box-sizing: border-box !important;
+      width: ${printableWidthMm}mm !important;
+      max-width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      margin: 0 auto !important;
+      margin-top: 0 !important;
+      margin-right: auto !important;
+      margin-bottom: 0 !important;
+      margin-left: auto !important;
+      padding: 0 !important;
+      padding-top: 0 !important;
+      padding-right: 0 !important;
+      padding-bottom: 0 !important;
+      padding-left: 0 !important;
+      vertical-align: top !important;
+      zoom: 1 !important;
+      transform: none !important;
+      transform-origin: top center !important;
+      break-before: avoid !important;
+      page-break-before: avoid !important;
+      overflow: visible !important;
+    }
+    ${A4_CARRIER_CONTAINER_SELECTORS} {
+      box-sizing: border-box !important;
+      position: static !important;
+      top: 0 !important;
+      bottom: auto !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      margin: 0 auto !important;
+      margin-top: 0 !important;
+      margin-right: auto !important;
+      margin-bottom: 0 !important;
+      margin-left: auto !important;
+      vertical-align: top !important;
+      transform: none !important;
+      transform-origin: top center !important;
+      break-before: avoid !important;
+      page-break-before: avoid !important;
+      overflow: visible !important;
+    }
+    #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"],
+    #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"],
+    #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"] .b7-bill-page,
+    #erp-isolated-print-mount .b7-bill-page {
+      display: block !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      padding: 0 !important;
+      padding-top: 0 !important;
+      overflow: visible !important;
+    }
+    #erp-isolated-print-mount .b7-bill-page:not(:first-child) {
+      break-before: auto !important;
+      page-break-before: auto !important;
+    }
+    #erp-isolated-print-mount .b7-bill-page:first-child {
+      break-before: avoid !important;
+      page-break-before: avoid !important;
+    }
+    ${billKindCss}
+  `;
+
+  // Use a real symmetrical hardware-safe margin (5 mm) on A4 portrait so laser drivers like
+  // HP Laser 108 (physical unprintable border ~4.2 mm on all four sides) preserve exact
+  // horizontal centering while starting cleanly at the top with zero edge clipping.
+  const carrierCss = `
+    @page {
+      size: A4 portrait;
+      margin: ${A4_CARRIER_SAFE_MARGIN_MM}mm;
+    }
+    ${carrierCssBlock}
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: ${A4_CARRIER_SAFE_MARGIN_MM}mm;
+      }
+      ${carrierCssBlock}
+    }
+  `;
+
+  let out = html;
+  // Annotate <body> for diagnostics, preview clarity, and automated regression checks.
+  if (/<body\b/i.test(out)) {
+    out = out.replace(
+      /<body\b([^>]*)>/i,
+      `<body$1 data-print-carrier="a4-top-center" data-carrier-align="top-center" data-carrier-bill-kind="${billKind}" data-carrier-margin-mm="${A4_CARRIER_SAFE_MARGIN_MM}" data-requested-paper-mm="${sizeSpec.widthMm}x${sizeSpec.heightMm}" data-carrier-printable-width-mm="${printableWidthMm}">`
+    );
+  }
+  const styleTag = `<style id="electron-a4-carrier-override">${carrierCss}</style>`;
+  if (/<\/head\s*>/i.test(out)) {
+    out = out.replace(/<\/head\s*>/i, `${styleTag}\n</head>`);
+  } else {
+    out = `${styleTag}\n${out}`;
+  }
+  return out;
+}
+
+function clampMarginMmValue(value: number, minMm: number): number {
+  return Number.isFinite(value) ? Math.max(minMm, value) : minMm;
+}
+
+function parsePageMarginShorthandMm(raw: string, minMm: number): string {
+  const tokens = raw
+    .trim()
+    .split(/\s+/)
+    .map((t) => Number.parseFloat(t.replace(/mm$/i, '')));
+  if (tokens.length === 0 || tokens.some((n) => !Number.isFinite(n))) {
+    return `${minMm}mm`;
+  }
+  const [t, r = t, b = t, l = r] = tokens;
+  // Preserve exact horizontal symmetry so bills remain horizontally centered.
+  const horizMm = Math.max(clampMarginMmValue(r, minMm), clampMarginMmValue(l, minMm));
+  return `${clampMarginMmValue(t, minMm)}mm ${horizMm}mm ${clampMarginMmValue(b, minMm)}mm ${horizMm}mm`;
+}
+
+/**
+ * Ensures native direct-print HTML (for B7 105×148.5, B6, Compact, A5, A4, and all
+ * 4 statement formats) maintains at least `minMarginMm` (default 5 mm) on every side
+ * when printing to an office laser printer like HP Laser 108 whose physical unprintable
+ * border is ~4.2 mm.
+ *
+ * Preserves exact horizontal centering (`margin: 0 auto`) and larger statement margins
+ * (e.g. A4 Long/Short ST 7mm/6mm/9mm) verbatim while keeping the bill anchored cleanly
+ * at the top printable origin with zero horizontal or vertical clipping.
+ * Download PDF NEVER calls this helper.
+ */
+export function buildSafeLaserNativeHtml(
+  html: string,
+  sizeSpec: ElectronPrintSizeOption,
+  minMarginMm: number = A4_CARRIER_SAFE_MARGIN_MM
+): string {
+  const sizeRule =
+    typeof sizeSpec.pageSize === 'string'
+      ? `${sizeSpec.pageSize} portrait`
+      : `${sizeSpec.widthMm}mm ${sizeSpec.heightMm}mm`;
+
+  // Extract the effective margin from the last @page block in the document so larger margins
+  // (like A4 Long/Short ST 7mm 6mm 9mm 6mm) are preserved verbatim.
+  let baseMarginCss = `${minMarginMm}mm`;
+  const pageMatches = html.match(/@page\s*\{[^}]*margin\s*:\s*([^;}\n]+)/gi);
+  if (pageMatches && pageMatches.length > 0) {
+    const lastMatch = pageMatches[pageMatches.length - 1];
+    const m = lastMatch.match(/margin\s*:\s*([^;}\n]+)/i);
+    if (m && m[1]) {
+      baseMarginCss = parsePageMarginShorthandMm(m[1], minMarginMm);
+    }
+  }
+
+  const billKind = detectBillKindFromPrintHtml(html);
+  const billKindCss = buildBillKindLaserCss(billKind);
+
+  const safeCss = `
+    @page {
+      size: ${sizeRule};
+      margin: ${baseMarginCss};
+    }
+    @media print {
+      @page {
+        size: ${sizeRule};
+        margin: ${baseMarginCss};
+      }
+      html,
+      body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        vertical-align: top !important;
+        overflow: visible !important;
+        zoom: 1 !important;
+        transform: none !important;
+        transform-origin: top center !important;
+      }
+      #erp-isolated-print-mount {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        margin: 0 auto !important;
+        margin-top: 0 !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        padding: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        vertical-align: top !important;
+        overflow: visible !important;
+        zoom: 1 !important;
+        transform: none !important;
+        transform-origin: top center !important;
+      }
+      #erp-isolated-print-mount > * {
+        box-sizing: border-box !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        margin-top: 0 !important;
+      }
+      ${billKindCss}
+    }
+  `;
+
+  let out = html;
+  if (/<body\b/i.test(out)) {
+    out = out.replace(
+      /<body\b([^>]*)>/i,
+      `<body$1 data-laser-safe-native="true" data-laser-bill-kind="${billKind}" data-laser-safe-min-margin-mm="${minMarginMm}">`
+    );
+  }
+  const styleTag = `<style id="electron-laser-safe-native-override">${safeCss}</style>`;
+  if (/<\/head\s*>/i.test(out)) {
+    out = out.replace(/<\/head\s*>/i, `${styleTag}\n</head>`);
+  } else {
+    out = `${styleTag}\n${out}`;
+  }
+  return out;
+}
+
+/**
+ * Builds native options for Electron's `webContents.print()`.
+ *
+ * Why omit `pageSize` for non-standard formats (B7 88×125, B7 105×148.5, B6, Compact)?
+ * On Windows, passing custom micron `pageSize` objects into Win32 `DEVMODE` forces
+ * custom paper-form matching on the printer driver, which can trigger `0x800705b4`
+ * (`ERROR_TIMEOUT`) or `0x80040004` on drivers like HP Laser 108 (whose minimum
+ * supported custom length is 127 mm).
+ *
+ * When `opts.useA4Carrier` is explicitly true (for printing sub-A5 bills top-left
+ * at 100% scale on an A4-only laser driver), we pass `pageSize: 'A4'` and
+ * `margins: { marginType: 'printableArea' }` so the bill prints at exact 1:1 physical
+ * dimensions flush to the top-left printable corner with zero clipping or driver error.
+ *
+ * If a Windows driver still rejects explicit `PrintTicket`/`DEVMODE` fields with
+ * `0x80040004`, fallback attempts may pass `omitScaleFactor: true` and `omitPageSize: true`
+ * with `marginType: 'default'` so Windows uses the driver's own A4 DEVMODE cleanly.
+ */
+export function buildNativePrintOptions(
+  sizeSpec: ElectronPrintSizeOption,
+  opts?: {
+    silent?: boolean;
+    deviceName?: string;
+    useA4Carrier?: boolean;
+    marginType?: 'default' | 'none' | 'printableArea';
+    omitScaleFactor?: boolean;
+    omitPageSize?: boolean;
+  }
+): Record<string, unknown> {
+  const useA4Carrier = Boolean(opts?.useA4Carrier);
+  const resolvedMarginType =
+    opts?.marginType ?? (useA4Carrier ? 'printableArea' : sizeSpec.margins.marginType);
+  const options: Record<string, unknown> = {
+    silent: Boolean(opts?.silent),
+    printBackground: true,
+    landscape: false,
+    margins: { marginType: resolvedMarginType },
+  };
+  if (!opts?.omitScaleFactor) {
+    options.scaleFactor = 100;
+  }
+  if (!opts?.omitPageSize) {
+    if (useA4Carrier) {
+      options.pageSize = 'A4';
+    } else if (typeof sizeSpec.pageSize === 'string') {
+      options.pageSize = sizeSpec.pageSize;
+    }
+  }
+  if (typeof opts?.deviceName === 'string' && opts.deviceName.trim().length > 0) {
+    options.deviceName = opts.deviceName.trim();
+  }
+  return options;
+}
+
 /**
  * Sanitizes standalone print HTML before serving it inside Electron's isolated print window.
  * Strips script tags, inline event handlers, and meta refresh tags, and rejects empty documents.
@@ -353,14 +970,23 @@ export function isValidPdfBuffer(buffer: Uint8Array | Buffer | null | undefined)
   );
 }
 
+const PRINT_JOB_TOKEN_FILE_RE = /^[a-f0-9]{32}\.html$/;
+
 export function isPrintJobUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
-    return (
-      parsed.protocol === `${APP_PROTOCOL_SCHEME}:` &&
-      parsed.hostname === APP_PROTOCOL_HOST &&
-      parsed.pathname.startsWith(PRINT_JOB_PATH_PREFIX)
-    );
+    if (
+      parsed.protocol !== `${APP_PROTOCOL_SCHEME}:` ||
+      parsed.hostname !== APP_PROTOCOL_HOST ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port ||
+      !parsed.pathname.startsWith(PRINT_JOB_PATH_PREFIX)
+    ) {
+      return false;
+    }
+    const file = parsed.pathname.slice(PRINT_JOB_PATH_PREFIX.length);
+    return PRINT_JOB_TOKEN_FILE_RE.test(file);
   } catch {
     return false;
   }

@@ -274,24 +274,28 @@ export interface DesktopAuthBridge {
   }>;
 }
 
+export interface DesktopPrintOptions {
+  silent?: boolean;
+  pageSize?: string;
+  widthMm?: number;
+  heightMm?: number;
+  title?: string;
+  html?: string;
+}
+
+export interface DesktopPdfExportOptions {
+  filename: string;
+  pageSize?: string;
+  widthMm?: number;
+  heightMm?: number;
+  title?: string;
+  html?: string;
+  saveWithDialog?: boolean;
+}
+
 export interface DesktopPrintBridge {
-  printCurrentView?: (options?: {
-    silent?: boolean;
-    pageSize?: string;
-    widthMm?: number;
-    heightMm?: number;
-    title?: string;
-    html?: string;
-  }) => Promise<boolean>;
-  exportCurrentPdf?: (options?: {
-    filename: string;
-    pageSize?: string;
-    widthMm?: number;
-    heightMm?: number;
-    title?: string;
-    html?: string;
-    saveWithDialog?: boolean;
-  }) => Promise<Uint8Array | null>;
+  printCurrentView?: (options?: DesktopPrintOptions) => Promise<boolean>;
+  exportCurrentPdf?: (options?: DesktopPdfExportOptions) => Promise<Uint8Array | null>;
 }
 
 export interface DesktopBackupEntry {

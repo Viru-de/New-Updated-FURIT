@@ -696,13 +696,13 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                           <span className="sp-closing-label text-[14.5px] font-extrabold uppercase tracking-wide text-black whitespace-nowrap">
                             CLOSING BALANCE :
                           </span>
-                          <span className="sp-closing-value text-[16px] font-black text-black whitespace-nowrap ml-auto tabular-nums">
-                            {Math.abs(ledger.closingBalance).toFixed(2)}{' '}
-                            {ledger.closingBalance < 0
-                              ? 'Dr'
-                              : ledger.closingBalance > 0
-                              ? 'Cr'
-                              : ''}
+                          <span className="sp-closing-value inline-flex items-baseline text-[16px] font-black text-black whitespace-nowrap ml-auto tabular-nums">
+                            <span>{Math.abs(ledger.closingBalance).toFixed(2)}</span>
+                            {ledger.closingBalance !== 0 && (
+                              <span className="sp-closing-drcr ml-[0.38em]">
+                                {ledger.closingBalance < 0 ? 'Dr' : 'Cr'}
+                              </span>
+                            )}
                           </span>
                         </div>
                       </td>
@@ -1084,13 +1084,13 @@ export const SaleProceedsLedgerPrintModal: React.FC<SaleProceedsLedgerPrintModal
                           <span className="sp-closing-label text-[14.5px] font-extrabold uppercase tracking-wide text-black whitespace-nowrap">
                             CLOSING BALANCE :
                           </span>
-                          <span className="sp-closing-value text-[16px] font-black text-black whitespace-nowrap tabular-nums">
-                            {Math.abs(ledger.closingBalance).toFixed(2)}{' '}
-                            {ledger.closingBalance < 0
-                              ? 'Dr'
-                              : ledger.closingBalance > 0
-                              ? 'Cr'
-                              : ''}
+                          <span className="sp-closing-value inline-flex items-baseline text-[16px] font-black text-black whitespace-nowrap tabular-nums">
+                            <span>{Math.abs(ledger.closingBalance).toFixed(2)}</span>
+                            {ledger.closingBalance !== 0 && (
+                              <span className="sp-closing-drcr ml-[0.38em]">
+                                {ledger.closingBalance < 0 ? 'Dr' : 'Cr'}
+                              </span>
+                            )}
                           </span>
                         </div>
                         <div className="px-2 pt-5 pb-2 flex justify-end items-end text-[10.5px] bg-white text-black">

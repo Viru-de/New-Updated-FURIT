@@ -768,8 +768,8 @@ export const BillTableCanvas: React.FC<BillTableCanvasProps> = ({
               key={pageIdx}
               data-b7-page={pageIdx + 1}
               data-b7-total-pages={totalPages}
-              className={`b7-bill-page flex flex-col justify-between box-border bg-white text-slate-900 pt-2.5 px-2.5 pb-1.5 ${
-                !isLivePreview ? 'min-h-[510px] print:min-h-[132mm]' : ''
+              className={`b7-bill-page flex flex-col justify-between box-border bg-white text-slate-900 pt-2.5 px-2.5 pb-1.5 print:p-0 ${
+                !isLivePreview ? 'min-h-[484px] print:min-h-0' : ''
               } ${!isLastPage ? 'b7-bill-page-break border-b-2 border-dashed border-slate-300 mb-3 print:border-none print:mb-0' : ''}`}
             >
               {/* 1. Fixed Header (First Page Only) */}

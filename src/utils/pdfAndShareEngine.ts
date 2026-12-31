@@ -129,27 +129,239 @@ export function resolvePaperSizeSpec(
   return base;
 }
 
-let lastAppliedPageTargetId: string | undefined;
+/**
+ * Single source of truth for Small Bill (B7) @page margins across both
+ * 105 × 148.5 mm (compat) and 88 × 125 mm (standard) paper sizes.
+ * Keeping inner container padding at 0 prevents double-margin overflow.
+ */
+export function getB7PrintPageMargin(spec: { widthMm: number; heightMm: number }): {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+  css: string;
+} {
+  if (spec.widthMm >= 100 && spec.heightMm >= 145) {
+    return { top: 2, right: 2.5, bottom: 2, left: 2.5, css: '2mm 2.5mm 2mm 2.5mm' };
+  }
+  return { top: 1.5, right: 2, bottom: 1.5, left: 2, css: '1.5mm 2mm 1.5mm 2mm' };
+}
+
+function setImportantStyle(el: HTMLElement, prop: string, value: string): void {
+  if (typeof el.style?.setProperty === 'function') {
+    el.style.setProperty(prop, value, 'important');
+  } else if (el.style) {
+    const camel = prop.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
+    (el.style as unknown as Record<string, string>)[camel] = value;
+  }
+}
 
 /**
- * Dynamically injects an @page stylesheet rule before browser printing so that
- * the printer dialogue respects the selected paper dimensions and margins.
+ * Prepares pre-paginated Small Bill (.b7-bill-page) nodes for reliable Chromium printing
+ * and PDF export on both 88 × 125 mm and 105 × 148.5 mm paper sizes.
+ *
+ * - Removes flex-column + table `height: 100%` fragmentation triggers.
+ * - Eliminates double padding so @page margins remain the single source of truth.
+ * - Measures real natural content height after fonts/images settle:
+ *   - Fits on 1 page -> keeps `break-inside: avoid` and optionally sizes the vertical
+ *     column-border bridge to an exact pixel height safely below the printable page box.
+ *   - Exceeds 1 page -> sets `data-b7-overflow="true"`, `break-inside: auto`, hides the
+ *     spacer bridge, and never clips content.
  */
-export function applyPrintPageSize(
+function prepareB7PagesForPrint(
+  compatB7Pages: HTMLElement[],
+  spec: { widthMm: number; heightMm: number },
+  measureAfterMount: boolean,
+  mountEl?: HTMLElement | null
+): void {
+  const b7Margin = getB7PrintPageMargin(spec);
+  const pxPerMm = 96 / 25.4;
+  const printableWidthMm = Math.max(60, spec.widthMm - b7Margin.left - b7Margin.right);
+  // Reserve 2mm rounding slack below physical @page printable height so Chromium never spills a 1-page bill.
+  const printableHeightMm = Math.max(80, spec.heightMm - b7Margin.top - b7Margin.bottom - 2);
+  const printableHeightPx = printableHeightMm * pxPerMm;
+  const targetBridgeHeightMm = spec.heightMm >= 145 ? 126 : 112;
+  const targetBridgeHeightPx = Math.min(
+    Math.round(targetBridgeHeightMm * pxPerMm),
+    Math.floor(printableHeightPx - 8)
+  );
+
+  const prevMountCssText = measureAfterMount && mountEl ? mountEl.style?.cssText ?? '' : '';
+  if (measureAfterMount && mountEl && mountEl.style) {
+    mountEl.style.cssText =
+      `display: block !important; position: fixed !important; left: -99999px !important; top: 0 !important; width: ${printableWidthMm}mm !important; visibility: hidden !important; background-color: #ffffff !important; color: #000000 !important; color-scheme: light !important; margin: 0 !important; padding: 0 !important; box-sizing: border-box !important;`;
+  }
+
+  try {
+    compatB7Pages.forEach((pageEl, idx) => {
+      setImportantStyle(pageEl, 'display', 'block');
+      setImportantStyle(pageEl, 'height', 'auto');
+      setImportantStyle(pageEl, 'min-height', '0');
+      setImportantStyle(pageEl, 'max-height', 'none');
+      setImportantStyle(pageEl, 'padding', '0');
+      setImportantStyle(pageEl, 'margin', '0 auto');
+      setImportantStyle(pageEl, 'width', '100%');
+      setImportantStyle(pageEl, 'max-width', '100%');
+      setImportantStyle(pageEl, 'box-sizing', 'border-box');
+      setImportantStyle(pageEl, 'border-bottom', 'none');
+      setImportantStyle(pageEl, 'overflow', 'visible');
+
+      const isLast = idx === compatB7Pages.length - 1;
+      setImportantStyle(pageEl, 'page-break-after', isLast ? 'auto' : 'always');
+      setImportantStyle(pageEl, 'break-after', isLast ? 'auto' : 'page');
+
+      const frameEl = (typeof pageEl.querySelector === 'function'
+        ? pageEl.querySelector('.b7-bill-frame')
+        : null) as HTMLElement | null;
+      const bridgeEl = (typeof pageEl.querySelector === 'function'
+        ? pageEl.querySelector('.b7-columns-fill')
+        : null) as HTMLElement | null;
+      const bridgeTable = (bridgeEl && typeof bridgeEl.querySelector === 'function'
+        ? bridgeEl.querySelector('table')
+        : null) as HTMLElement | null;
+
+      if (bridgeEl) {
+        if (typeof bridgeEl.removeAttribute === 'function') {
+          bridgeEl.removeAttribute('data-b7-bridge');
+        }
+        setImportantStyle(bridgeEl, 'display', 'none');
+        setImportantStyle(bridgeEl, 'height', '0');
+        setImportantStyle(bridgeEl, 'min-height', '0');
+        setImportantStyle(bridgeEl, 'flex', 'none');
+      }
+
+      if (frameEl) {
+        setImportantStyle(frameEl, 'display', 'block');
+        setImportantStyle(frameEl, 'height', 'auto');
+        setImportantStyle(frameEl, 'min-height', '0');
+        setImportantStyle(frameEl, 'max-height', 'none');
+        setImportantStyle(frameEl, 'overflow', 'visible');
+      }
+
+      let naturalHeightPx = 0;
+      if (measureAfterMount) {
+        const rectH =
+          typeof pageEl.getBoundingClientRect === 'function'
+            ? pageEl.getBoundingClientRect()?.height || 0
+            : 0;
+        const scrollH = pageEl.scrollHeight || 0;
+        naturalHeightPx = Math.max(rectH, scrollH);
+      }
+
+      if (measureAfterMount && naturalHeightPx > printableHeightPx) {
+        // Dynamic overflow: allow natural pagination without clipping a single line.
+        pageEl.setAttribute('data-b7-overflow', 'true');
+        setImportantStyle(pageEl, 'break-inside', 'auto');
+        setImportantStyle(pageEl, 'page-break-inside', 'auto');
+        if (frameEl) {
+          setImportantStyle(frameEl, 'break-inside', 'auto');
+          setImportantStyle(frameEl, 'page-break-inside', 'auto');
+        }
+      } else {
+        if (typeof pageEl.removeAttribute === 'function') {
+          pageEl.removeAttribute('data-b7-overflow');
+        }
+        setImportantStyle(pageEl, 'break-inside', 'avoid');
+        setImportantStyle(pageEl, 'page-break-inside', 'avoid');
+        if (frameEl) {
+          setImportantStyle(frameEl, 'break-inside', 'avoid');
+          setImportantStyle(frameEl, 'page-break-inside', 'avoid');
+        }
+
+        if (measureAfterMount && naturalHeightPx > 40 && bridgeEl) {
+          const bridgePx = Math.floor(targetBridgeHeightPx - naturalHeightPx);
+          if (bridgePx >= 6) {
+            bridgeEl.setAttribute('data-b7-bridge', 'active');
+            setImportantStyle(bridgeEl, 'display', 'block');
+            setImportantStyle(bridgeEl, 'height', `${bridgePx}px`);
+            setImportantStyle(bridgeEl, 'min-height', '0');
+            setImportantStyle(bridgeEl, 'max-height', `${bridgePx}px`);
+            setImportantStyle(bridgeEl, 'flex', 'none');
+            setImportantStyle(bridgeEl, 'overflow', 'hidden');
+            if (bridgeTable) {
+              setImportantStyle(bridgeTable, 'height', `${bridgePx}px`);
+              setImportantStyle(bridgeTable, 'max-height', `${bridgePx}px`);
+              const bridgeRow = (typeof bridgeTable.querySelector === 'function'
+                ? bridgeTable.querySelector('tr')
+                : null) as HTMLElement | null;
+              if (bridgeRow) {
+                setImportantStyle(bridgeRow, 'height', `${bridgePx}px`);
+              }
+            }
+          }
+        }
+      }
+    });
+  } finally {
+    if (measureAfterMount && mountEl && mountEl.style) {
+      mountEl.style.cssText = prevMountCssText;
+      mountEl.style.colorScheme = 'light';
+    }
+  }
+}
+
+let lastAppliedPageTargetId: string | undefined;
+
+export interface ResolvedPrintPageConfig {
+  effectiveSize: BillPaperSize;
+  spec: PaperSizeSpec;
+  pageSizeRule: string;
+  marginCss: string;
+  marginTopMm: number;
+  marginRightMm: number;
+  marginBottomMm: number;
+  marginLeftMm: number;
+  printableWidthMm: number;
+}
+
+function parseMarginCssMm(marginCss: string): {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+} {
+  const parts = String(marginCss || '')
+    .trim()
+    .split(/\s+/)
+    .map((token) => parseFloat(token.replace(/mm$/i, '')))
+    .filter((n) => Number.isFinite(n));
+  if (parts.length === 1) {
+    return { top: parts[0], right: parts[0], bottom: parts[0], left: parts[0] };
+  }
+  if (parts.length === 2) {
+    return { top: parts[0], right: parts[1], bottom: parts[0], left: parts[1] };
+  }
+  if (parts.length === 3) {
+    return { top: parts[0], right: parts[1], bottom: parts[2], left: parts[1] };
+  }
+  if (parts.length >= 4) {
+    return { top: parts[0], right: parts[1], bottom: parts[2], left: parts[3] };
+  }
+  return { top: 0, right: 0, bottom: 0, left: 0 };
+}
+
+/**
+ * Single source of truth for `@page` size, margins, and printable width across
+ * ALL 10 HariKripa ERP formats (Small Bill 88×125, Small Bill 105×148.5, B6, A5,
+ * Medium Bill Compact, A4, A5 Long ST, A5 Short ST, A4 Long ST, A4 Short ST).
+ * Shared identically by browser printing, Electron desktop printing, and vector PDF export.
+ */
+export function resolvePrintPageConfig(
   size: BillPaperSize = 'a5',
   targetElementId?: string,
   ledgerFormatOverride?: 'a5' | 'a5-short' | 'a4' | 'a4-short'
-): void {
-  if (typeof document === 'undefined') return;
-
+): ResolvedPrintPageConfig {
+  const hasDoc = typeof document !== 'undefined';
   const isLedgerPreview =
     targetElementId === 'customer-ledger-preview-print-area' ||
     targetElementId === 'sale-proceeds-preview-print-area';
   const previewLedgerFormat = isLedgerPreview
     ? ledgerFormatOverride ||
-      document
-        .getElementById(targetElementId!)
-        ?.getAttribute('data-ledger-format') ||
+      (hasDoc
+        ? document
+            .getElementById(targetElementId!)
+            ?.getAttribute('data-ledger-format')
+        : null) ||
       null
     : null;
 
@@ -161,13 +373,6 @@ export function applyPrintPageSize(
       : size;
 
   const spec = resolvePaperSizeSpec(effectiveSize, targetElementId);
-  let styleEl = document.getElementById('dynamic-print-page-style') as HTMLStyleElement | null;
-  if (!styleEl) {
-    styleEl = document.createElement('style');
-    styleEl.id = 'dynamic-print-page-style';
-  }
-  lastAppliedPageTargetId = targetElementId;
-  document.head.appendChild(styleEl);
 
   const isMultiPageLedgerOrReport = Boolean(
     targetElementId &&
@@ -192,14 +397,13 @@ export function applyPrintPageSize(
   const isCustomerLedgerA5 = targetElementId === 'customer-ledger-a5-print-area';
   const isCustomerLedgerShort = targetElementId === 'customer-ledger-short-print-area';
   const saleBillEl =
-    targetElementId === 'mandi-print-area' || !targetElementId
+    hasDoc && (targetElementId === 'mandi-print-area' || !targetElementId)
       ? document.getElementById(targetElementId || 'mandi-print-area')
       : null;
   const isSaleBill =
     saleBillEl?.getAttribute('data-bill-kind') === 'sale-bill' ||
     Boolean(saleBillEl?.classList.contains('sale-proceed-print-canvas'));
   const isA5SaleBill = effectiveSize === 'a5' && isSaleBill;
-  const isA4SaleBill = effectiveSize === 'a4' && isSaleBill;
 
   const LEDGER_PREVIEW_MARGINS: Record<
     'a5' | 'a5-short' | 'a4' | 'a4-short',
@@ -269,12 +473,7 @@ export function applyPrintPageSize(
         a4: '2mm 5mm 3.5mm 5mm',
       }
     : {
-        b7:
-          spec.widthMm === 105
-            ? isSaleBill
-              ? '2.5mm 2.5mm 2mm 2.5mm'
-              : '2mm 2.5mm 2mm 2.5mm'
-            : '1.5mm 2.5mm 1.5mm 2.5mm',
+        b7: getB7PrintPageMargin(spec).css,
         b6: isSaleBill ? '2.5mm 3mm 2mm 3mm' : '2mm 3mm 2mm 3mm',
         a5: isA5SaleBill ? '2.5mm 3.5mm 2.5mm 3.5mm' : '1mm 4mm 2mm 4mm',
         compact: isSaleBill ? '2.5mm 3.5mm 2mm 3.5mm' : '2mm 4mm 2.5mm 4mm',
@@ -286,52 +485,68 @@ export function applyPrintPageSize(
           ? '2.5mm 4mm 3mm 4mm'
           : '1.5mm 5mm 3.5mm 5mm',
       };
-  const margin = margins[effectiveSize] || margins.a5;
+  const marginCss = margins[effectiveSize] || margins.a5;
+  const parsed = parseMarginCssMm(marginCss);
 
-  if (isLedgerPreview || isCrateStatementPrint || isSaleBill) {
-    // Use standard CSS Paged Media without `!important` because combining explicit mm lengths
-    // with `portrait` or using `!important` inside `@page` is invalid CSS and causes browsers
-    // to reject the rule and fall back to default paper margins (wasting vertical space and
-    // triggering unnecessary page breaks across B7, B6, Compact, A5, and A4 sale bills).
-    const namedPageSize =
-      effectiveSize === 'a4'
-        ? 'A4 portrait'
-        : effectiveSize === 'a5'
-        ? 'A5 portrait'
-        : `${spec.widthMm}mm ${spec.heightMm}mm`;
-    styleEl.textContent = `
-      @page {
-        size: ${namedPageSize};
-        margin: ${margin};
-      }
-      @media print {
-        @page {
-          size: ${namedPageSize};
-          margin: ${margin};
-        }
-      }
-    `;
-    return;
-  }
-
+  // Use standard CSS Paged Media without `!important` or `<length> portrait`
+  // so Chromium/Electron accepts every rule natively.
   const pageSizeRule =
     effectiveSize === 'a4'
       ? 'A4 portrait'
-      : effectiveSize === 'a5' || effectiveSize === 'compact'
-      ? `${spec.widthMm}mm ${spec.heightMm}mm`
+      : effectiveSize === 'a5'
+      ? 'A5 portrait'
       : `${spec.widthMm}mm ${spec.heightMm}mm`;
+
+  const printableWidthMm = Math.max(40, spec.widthMm - parsed.left - parsed.right);
+
+  return {
+    effectiveSize,
+    spec,
+    pageSizeRule,
+    marginCss,
+    marginTopMm: parsed.top,
+    marginRightMm: parsed.right,
+    marginBottomMm: parsed.bottom,
+    marginLeftMm: parsed.left,
+    printableWidthMm,
+  };
+}
+
+/**
+ * Dynamically injects an @page stylesheet rule before browser printing so that
+ * the printer dialogue respects the selected paper dimensions and margins.
+ */
+export function applyPrintPageSize(
+  size: BillPaperSize = 'a5',
+  targetElementId?: string,
+  ledgerFormatOverride?: 'a5' | 'a5-short' | 'a4' | 'a4-short'
+): void {
+  if (typeof document === 'undefined') return;
+
+  const { pageSizeRule, marginCss } = resolvePrintPageConfig(
+    size,
+    targetElementId,
+    ledgerFormatOverride
+  );
+  let styleEl = document.getElementById('dynamic-print-page-style') as HTMLStyleElement | null;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'dynamic-print-page-style';
+  }
+  lastAppliedPageTargetId = targetElementId;
+  document.head.appendChild(styleEl);
 
   // Keep valid CSS Paged Media syntax without `!important` or `<length> portrait`,
   // which Chromium rejects (falling back to Letter defaults and causing clipping/blank pages).
   styleEl.textContent = `
     @page {
       size: ${pageSizeRule};
-      margin: ${margin};
+      margin: ${marginCss};
     }
     @media print {
       @page {
         size: ${pageSizeRule};
-        margin: ${margin};
+        margin: ${marginCss};
       }
     }
   `;
@@ -469,12 +684,12 @@ function paginateDynamicLedgerCloneForPrint(
   const previewLedgerFormat = isLedgerPreview
     ? clone.getAttribute('data-ledger-format')
     : null;
-  const measureWidthMm = spec.widthMm >= 200 ? 198 : Math.max(76, spec.widthMm - 6);
+  const measureWidthMm = spec.widthMm >= 200 ? 193 : Math.max(76, spec.widthMm - 6);
   const effectiveMeasureWidthMm =
     isLedgerPreview && (previewLedgerFormat === 'a5' || previewLedgerFormat === 'a5-short')
-      ? 138
+      ? 136
       : isLedgerPreview && spec.widthMm >= 200
-      ? 196
+      ? 193
       : isCustomerLedgerA5
       ? 139
       : isCrateStatement && spec.widthMm >= 200
@@ -506,21 +721,21 @@ function paginateDynamicLedgerCloneForPrint(
 
     const safetyMarginMm =
       isCustomerLedgerA5 || previewLedgerFormat === 'a5'
-        ? 10
+        ? 12
         : previewLedgerFormat === 'a5-short'
-        ? 11
+        ? 11.5
         : previewLedgerFormat === 'a4-short'
-        ? 16
+        ? 18
         : isLedgerPreview
         ? 20
         : isCustomerLedgerShort && spec.heightMm >= 250
-        ? 16
+        ? 20
         : isCrateStatement && spec.heightMm >= 250
         ? 16
         : isCrateStatement
         ? 12
         : spec.heightMm >= 250
-        ? 20
+        ? 22
         : 18;
     const pageUsableHeightPx = Math.floor((spec.heightMm - safetyMarginMm) * 3.7795);
     const footerReservePx =
@@ -577,37 +792,32 @@ function paginateDynamicLedgerCloneForPrint(
       const isLastPage = pIdx === totalPages - 1;
       const pageDiv = document.createElement('div');
       pageDiv.className = 'sp-print-page';
-      if ((isCustomerLedgerA5 || isLedgerPreview) && isLastPage) {
+      if (isLastPage) {
         pageDiv.style.display = 'block';
       } else {
         pageDiv.style.display = 'flex';
         pageDiv.style.flexDirection = 'column';
         pageDiv.style.justifyContent = 'space-between';
       }
-      const minPageHeightMm =
-        isCustomerLedgerA5 || previewLedgerFormat === 'a5' || previewLedgerFormat === 'a5-short'
-          ? isLastPage
-            ? 0
-            : 180
-          : previewLedgerFormat === 'a4-short'
-          ? isLastPage
-            ? 0
-            : 262
-          : isLedgerPreview
-          ? isLastPage
-            ? 0
-            : spec.heightMm - 24
-          : isCustomerLedgerShort && spec.heightMm >= 250
-          ? isLastPage
-            ? 256
-            : 262
-          : isCrateStatement && spec.heightMm >= 250
-          ? 270
-          : isCrateStatement
-          ? 186
-          : spec.heightMm >= 250
-          ? spec.heightMm - 22
-          : Math.max(90, spec.heightMm - 14);
+      // Never force a tall min-height on single-page or final pages; it creates trailing blank pages.
+      const maxSafeNonLastHeightMm = Math.max(90, spec.heightMm - safetyMarginMm - 4);
+      const minPageHeightMm = isLastPage
+        ? 0
+        : isCustomerLedgerA5 || previewLedgerFormat === 'a5' || previewLedgerFormat === 'a5-short'
+        ? Math.min(180, maxSafeNonLastHeightMm)
+        : previewLedgerFormat === 'a4-short'
+        ? Math.min(262, maxSafeNonLastHeightMm)
+        : isLedgerPreview
+        ? Math.min(spec.heightMm - 24, maxSafeNonLastHeightMm)
+        : isCustomerLedgerShort && spec.heightMm >= 250
+        ? Math.min(262, maxSafeNonLastHeightMm)
+        : isCrateStatement && spec.heightMm >= 250
+        ? Math.min(268, maxSafeNonLastHeightMm)
+        : isCrateStatement
+        ? Math.min(184, maxSafeNonLastHeightMm)
+        : spec.heightMm >= 250
+        ? Math.min(spec.heightMm - 26, maxSafeNonLastHeightMm)
+        : Math.min(Math.max(90, spec.heightMm - 18), maxSafeNonLastHeightMm);
       pageDiv.style.minHeight = minPageHeightMm > 0 ? `${minPageHeightMm}mm` : '0';
       pageDiv.style.height = 'auto';
       pageDiv.style.maxHeight = 'none';
@@ -713,7 +923,7 @@ function paginateMultiPageSaleBillCloneForPrint(
   const p1BottomPadMm = isA4 ? 2 : 2.5;
   const contTopPadMm = isA4 ? 4.5 : 4.5;
   const contBottomPadMm = isA4 ? 1.5 : 2;
-  const safetyMm = 1.5;
+  const safetyMm = 3;
 
   const sheetInnerHeightMm = spec.heightMm - pageMarginVertMm;
   const sheetMaxOuterPx = Math.floor((sheetInnerHeightMm - safetyMm) * 3.7795);
@@ -1268,6 +1478,112 @@ async function waitForPrintableAssetsReady(
   );
 }
 
+export type DesktopPrintBillKind = 'cash-sale' | 'credit-sale' | 'sale-proceed' | 'other';
+
+/**
+ * Identifies the exact bill type from the printable DOM node so Cash Sale,
+ * Credit Sale, and Sale Proceed follow strictly independent desktop alignment rules.
+ */
+export function resolveDesktopPrintBillKind(
+  el: HTMLElement | null | undefined
+): DesktopPrintBillKind {
+  if (!el || typeof el.getAttribute !== 'function') return 'other';
+  const saleType = (el.getAttribute('data-sale-type') || '').trim().toLowerCase();
+  const billKind = (el.getAttribute('data-bill-kind') || '').trim().toLowerCase();
+  if (saleType === 'cash') return 'cash-sale';
+  if (saleType === 'credit') return 'credit-sale';
+  if (
+    billKind === 'sale-proceed' ||
+    saleType === 'sale-proceed' ||
+    Boolean(el.classList?.contains('sale-proceed-print-canvas'))
+  ) {
+    return 'sale-proceed';
+  }
+  return 'other';
+}
+
+function buildCashSalePrintAlignmentCss(): string {
+  return `
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"],
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .sale-bill-print-page {
+      position: static !important;
+      left: auto !important;
+      right: auto !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      box-sizing: border-box !important;
+      transform: none !important;
+      transform-origin: top center !important;
+    }
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"]:not([data-paper-size="b7"]):not([data-sale-bill-paginated="true"]),
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .sale-bill-print-page {
+      padding-left: 1.5mm !important;
+      padding-right: 1.5mm !important;
+    }
+  `;
+}
+
+function buildCreditSalePrintAlignmentCss(): string {
+  return `
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"],
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .sale-bill-print-page {
+      position: static !important;
+      left: auto !important;
+      right: auto !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      box-sizing: border-box !important;
+      transform: none !important;
+      transform-origin: top center !important;
+    }
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"]:not([data-paper-size="b7"]):not([data-sale-bill-paginated="true"]),
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .sale-bill-print-page {
+      padding-left: 1.5mm !important;
+      padding-right: 1.5mm !important;
+    }
+  `;
+}
+
+function buildSaleProceedPrintAlignmentCss(): string {
+  return `
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"],
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-page,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .b7-bill-frame,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-frame,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .b7-bill-header,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-header,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas > div:first-child,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] > div:first-child,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .print-business-header--bill,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .print-business-header--bill,
+    #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .print-business-header--bill > :first-child,
+    #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .print-business-header--bill > :first-child {
+      display: block !important;
+      position: static !important;
+      top: 0 !important;
+      bottom: auto !important;
+      margin-top: 0 !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      padding-top: 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      vertical-align: top !important;
+      transform: none !important;
+      transform-origin: top center !important;
+      break-before: avoid !important;
+      page-break-before: avoid !important;
+    }
+  `;
+}
+
 /**
  * Builds a complete, static, light-mode HTML document containing ONLY the
  * prepared printable bill markup and active ERP stylesheets.
@@ -1282,6 +1598,11 @@ export function buildStandalonePrintHtml(
     pageSize: BillPaperSize;
     widthMm: number;
     heightMm: number;
+    pageSizeRule?: string;
+    marginCss?: string;
+    printableWidthMm?: number;
+    alignTopCenter?: boolean;
+    billKind?: DesktopPrintBillKind;
   }
 ): string {
   const baseHref =
@@ -1320,14 +1641,137 @@ export function buildStandalonePrintHtml(
     }
   }
 
+  // Emit exact @page size & margin for ALL 10 formats so Electron's dedicated print window
+  // preserves exact 1:1 physical dimensions even when a Windows driver defaults to A4/Letter.
+  const resolvedPageSizeRule =
+    opts.pageSizeRule && opts.pageSizeRule.trim().length > 0
+      ? opts.pageSizeRule.trim()
+      : opts.pageSize === 'a4'
+      ? 'A4 portrait'
+      : opts.pageSize === 'a5'
+      ? 'A5 portrait'
+      : `${opts.widthMm}mm ${opts.heightMm}mm`;
+  const resolvedMarginCss =
+    opts.marginCss && opts.marginCss.trim().length > 0
+      ? opts.marginCss.trim()
+      : opts.pageSize === 'b7'
+      ? getB7PrintPageMargin({ widthMm: opts.widthMm, heightMm: opts.heightMm }).css
+      : opts.pageSize === 'b6'
+      ? '2.5mm 3mm 2mm 3mm'
+      : opts.pageSize === 'compact'
+      ? '2.5mm 3.5mm 2mm 3.5mm'
+      : opts.pageSize === 'a5'
+      ? '2.5mm 3.5mm 2.5mm 3.5mm'
+      : '2.5mm 4mm 3mm 4mm';
+  const parsedMargins = parseMarginCssMm(resolvedMarginCss);
+  const resolvedPrintableWidthMm =
+    typeof opts.printableWidthMm === 'number' &&
+    Number.isFinite(opts.printableWidthMm) &&
+    opts.printableWidthMm > 0
+      ? opts.printableWidthMm
+      : Math.max(40, opts.widthMm - parsedMargins.left - parsedMargins.right);
+
+  // Preserve exact horizontal centering (margin: 0 auto) from the first working version.
+  // alignTopCenter fixes ONLY vertical top positioning (zero blank top gap, zero left/right shift).
+  const mountMarginCss = '0 auto';
+  const topCenterRules = opts.alignTopCenter
+    ? `
+      position: static !important;
+      top: 0 !important;
+      bottom: auto !important;
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      vertical-align: top !important;
+      transform-origin: top center !important;
+      break-before: avoid !important;
+      page-break-before: avoid !important;`
+    : '';
+
+  const b7InnerOverrideCss =
+    opts.pageSize === 'b7'
+      ? `
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"] {
+        padding: 0 !important;
+        margin: ${mountMarginCss} !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }`
+      : '';
+
+  const activeBillKind: DesktopPrintBillKind = opts.billKind ?? 'other';
+  const isCashOrCredit =
+    activeBillKind === 'cash-sale' || activeBillKind === 'credit-sale';
+  const independentBillAlignmentCss =
+    activeBillKind === 'cash-sale'
+      ? buildCashSalePrintAlignmentCss()
+      : activeBillKind === 'credit-sale'
+      ? buildCreditSalePrintAlignmentCss()
+      : activeBillKind === 'sale-proceed'
+      ? buildSaleProceedPrintAlignmentCss()
+      : '';
+
+  const b7PageAlignOverrideCss =
+    opts.alignTopCenter && opts.pageSize === 'b7'
+      ? `
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"],
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"],
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page,
+      #erp-isolated-print-mount #mandi-print-area .b7-bill-page,
+      #erp-isolated-print-mount .b7-bill-page {
+        display: block !important;
+        position: static !important;
+        left: auto !important;
+        right: auto !important;
+        top: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        margin: 0 auto !important;
+        margin-top: 0 !important;
+        margin-right: auto !important;
+        margin-bottom: 0 !important;
+        margin-left: auto !important;${isCashOrCredit ? '' : '\n        padding-top: 0 !important;'}
+        vertical-align: top !important;
+        transform: none !important;
+        transform-origin: top center !important;
+      }
+      #erp-isolated-print-mount .b7-bill-page:first-child {
+        break-before: avoid !important;
+        page-break-before: avoid !important;
+      }`
+      : '';
+
+  const htmlBodyTopCenterRules = opts.alignTopCenter
+    ? `
+      position: static !important;
+      top: 0 !important;
+      vertical-align: top !important;
+      transform-origin: top center !important;
+      break-before: auto !important;
+      page-break-before: auto !important;`
+    : '';
+
   // Ensure the isolated print mount is visibly laid out & rasterized in BOTH screen and print media
   // inside Electron's dedicated print BrowserWindow (overrides screen-only `#erp-isolated-print-mount { display: none !important; }`).
+  // Preserve exact original bill width, horizontal centering (margin: 0 auto), and 1:1 scale (zoom: 1).
   const visibilityOverrideCss = `
+    @page {
+      size: ${resolvedPageSizeRule};
+      margin: ${resolvedMarginCss};
+    }
     html,
     body {
       display: block !important;
       visibility: visible !important;
       opacity: 1 !important;
+      zoom: 1 !important;
+      transform: none !important;
       background-color: #ffffff !important;
       background: #ffffff !important;
       color: #000000 !important;
@@ -1340,21 +1784,23 @@ export function buildStandalonePrintHtml(
       height: auto !important;
       min-height: 0 !important;
       max-height: none !important;
-      overflow: visible !important;
+      overflow: visible !important;${htmlBodyTopCenterRules}
     }
     #erp-isolated-print-mount {
       display: block !important;
       visibility: visible !important;
       opacity: 1 !important;
+      zoom: 1 !important;
+      transform: none !important;
       position: static !important;
-      left: 0 !important;
       top: 0 !important;
+      box-sizing: border-box !important;
       width: 100% !important;
-      max-width: 100% !important;
+      max-width: ${resolvedPrintableWidthMm}mm !important;
       height: auto !important;
       min-height: 0 !important;
       max-height: none !important;
-      margin: 0 auto !important;
+      margin: ${mountMarginCss} !important;
       padding: 0 !important;
       background-color: #ffffff !important;
       background: #ffffff !important;
@@ -1364,25 +1810,42 @@ export function buildStandalonePrintHtml(
       outline: none !important;
       box-shadow: none !important;
       overflow: visible !important;
-      font-synthesis-weight: none !important;
+      font-synthesis-weight: none !important;${topCenterRules}
     }
+    ${opts.alignTopCenter ? '#erp-isolated-print-mount > * { box-sizing: border-box !important; margin-left: auto !important; margin-right: auto !important; margin-top: 0 !important; }' : ''}
     #erp-isolated-print-mount * {
       font-synthesis-weight: none !important;
     }
     @media print {
+      @page {
+        size: ${resolvedPageSizeRule};
+        margin: ${resolvedMarginCss};
+      }
       html,
       body,
       #erp-isolated-print-mount {
         display: block !important;
         visibility: visible !important;
         opacity: 1 !important;
+        zoom: 1 !important;
+        transform: none !important;
       }
+      #erp-isolated-print-mount {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        max-width: ${resolvedPrintableWidthMm}mm !important;
+        margin: ${mountMarginCss} !important;${topCenterRules}
+      }
+      ${opts.alignTopCenter ? '#erp-isolated-print-mount > * { box-sizing: border-box !important; margin-left: auto !important; margin-right: auto !important; margin-top: 0 !important; }' : ''}
       html,
       body,
       #erp-isolated-print-mount,
       #erp-isolated-print-mount * {
         font-synthesis-weight: none !important;
       }
+      ${b7InnerOverrideCss}
+      ${b7PageAlignOverrideCss}
+      ${independentBillAlignmentCss}
     }
   `;
 
@@ -1390,6 +1853,10 @@ export function buildStandalonePrintHtml(
   const safeTargetAttr = opts.printTargetId
     ? ` data-print-target="${escapeHtmlAttribute(opts.printTargetId)}"`
     : '';
+  const safeBillKindAttr =
+    opts.billKind && opts.billKind !== 'other'
+      ? ` data-print-bill-kind="${escapeHtmlAttribute(opts.billKind)}"`
+      : '';
   const safePaperAttr = escapeHtmlAttribute(opts.pageSize);
   const safeBaseHref = escapeHtmlAttribute(baseHref);
 
@@ -1402,7 +1869,7 @@ export function buildStandalonePrintHtml(
   ${headParts.join('\n  ')}
   <style id="electron-print-visibility-override">${visibilityOverrideCss}</style>
 </head>
-<body class="light bg-white text-black has-print-mount" data-theme="light"${safeTargetAttr} data-print-paper-size="${safePaperAttr}" data-print-width-mm="${opts.widthMm}" data-print-height-mm="${opts.heightMm}">
+<body class="light bg-white text-black has-print-mount" data-theme="light"${safeTargetAttr}${safeBillKindAttr} data-print-paper-size="${safePaperAttr}" data-print-width-mm="${opts.widthMm}" data-print-height-mm="${opts.heightMm}" data-printable-width-mm="${resolvedPrintableWidthMm}">
   <div id="erp-isolated-print-mount" class="light bg-white text-black" data-theme="light">${mountEl.innerHTML}</div>
 </body>
 </html>`;
@@ -1496,13 +1963,20 @@ export async function triggerPrint(
   if (!targetEl) {
     const desktopPrint = getDesktopBridge()?.print?.printCurrentView;
     if (desktopPrint) {
-      await desktopPrint({ silent: false, pageSize: chosenSize });
+      const fallbackSpec = resolvePaperSizeSpec(chosenSize);
+      await desktopPrint({
+        silent: false,
+        pageSize: chosenSize,
+        widthMm: fallbackSpec.widthMm,
+        heightMm: fallbackSpec.heightMm,
+      });
     } else {
       window.print();
     }
     return;
   }
 
+  const spec = resolvePaperSizeSpec(chosenSize, targetEl);
   isPreparingPrint = true;
 
   // 2. Track existing dark mode state to ensure clean restoration after print dialog dismisses
@@ -1528,31 +2002,84 @@ export async function triggerPrint(
   // 3. Setup isolated print container attached directly to document.body (outside #root)
   const MOUNT_ID = 'erp-isolated-print-mount';
   let mountEl = document.getElementById(MOUNT_ID) as HTMLElement | null;
-  if (!mountEl) {
-    mountEl = document.createElement('div');
-    mountEl.id = MOUNT_ID;
-    document.body.appendChild(mountEl);
-  }
-  mountEl.innerHTML = '';
-  mountEl.className = 'light bg-white text-black';
-  mountEl.setAttribute('data-theme', 'light');
-  mountEl.style.colorScheme = 'light';
+  let cleanedUp = false;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('print') : null;
+  const mqlListener = (e: MediaQueryListEvent) => {
+    if (!e.matches) cleanup();
+  };
 
-  // 4. Deep-clone the target printable node and enforce active paper size
-  const clone = targetEl.cloneNode(true) as HTMLElement;
-  clone.setAttribute('data-paper-size', chosenSize);
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    isPreparingPrint = false;
+    if (activePrintCleanup === cleanup) {
+      activePrintCleanup = null;
+    }
+    if (fallbackTimer !== null) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+    document.body.classList.remove('has-print-mount');
+    document.body.removeAttribute('data-print-target');
+    if (mountEl) {
+      mountEl.innerHTML = '';
+    }
 
-  const isCompat105 = clone.getAttribute('data-compat-105') === 'true';
-  const compatB7Pages = isCompat105
-    ? (Array.from(clone.querySelectorAll('.b7-bill-page')) as HTMLElement[])
-    : [];
-  const hasPrepaginatedB7Pages = compatB7Pages.length > 0;
+    // Seamlessly restore dark mode state if it was active
+    if (wasDark) {
+      document.documentElement.className = prevHtmlClass;
+      document.body.className = prevBodyClass;
+      if (prevDataTheme) {
+        document.documentElement.setAttribute('data-theme', prevDataTheme);
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      document.documentElement.style.colorScheme = prevHtmlColorScheme || 'dark';
+      document.body.style.colorScheme = prevBodyColorScheme || 'dark';
+    }
+
+    window.removeEventListener('afterprint', cleanup);
+    if (mql && mql.removeEventListener) {
+      mql.removeEventListener('change', mqlListener);
+    }
+  };
+
+  activePrintCleanup = cleanup;
+
+  let clone: HTMLElement;
+  let hasPrepaginatedB7Pages = false;
+  let isA4OrA5SaleBillClone = false;
+
+  try {
+    if (!mountEl) {
+      mountEl = document.createElement('div');
+      mountEl.id = MOUNT_ID;
+      document.body.appendChild(mountEl);
+    }
+    mountEl.innerHTML = '';
+    mountEl.className = 'light bg-white text-black';
+    mountEl.setAttribute('data-theme', 'light');
+    mountEl.style.colorScheme = 'light';
+
+    // 4. Deep-clone the target printable node and enforce active paper size
+    clone = targetEl.cloneNode(true) as HTMLElement;
+    clone.setAttribute('data-paper-size', chosenSize);
+
+    const isCompat105 = clone.getAttribute('data-compat-105') === 'true';
+    const compatB7Pages = isCompat105
+      ? (Array.from(clone.querySelectorAll('.b7-bill-page')) as HTMLElement[])
+      : [];
+    hasPrepaginatedB7Pages = compatB7Pages.length > 0;
 
   // 5. Sanitize and prepare clone for pristine white-background print
   clone.classList.remove('hidden');
   clone.style.display = 'block';
   clone.style.visibility = 'visible';
   clone.style.position = 'static';
+  clone.style.top = '0';
+  clone.style.verticalAlign = 'top';
+  clone.style.transform = 'none';
   clone.style.boxSizing = 'border-box';
   clone.style.width = '100%';
   clone.style.maxWidth = '100%';
@@ -1568,7 +2095,7 @@ export async function triggerPrint(
   const isLedgerPreviewClone =
     clone.id === 'customer-ledger-preview-print-area' ||
     clone.id === 'sale-proceeds-preview-print-area';
-  const isA4OrA5SaleBillClone =
+  isA4OrA5SaleBillClone =
     (chosenSize === 'a4' || chosenSize === 'a5') &&
     clone.id === 'mandi-print-area' &&
     (clone.getAttribute('data-bill-kind') === 'sale-bill' ||
@@ -1624,7 +2151,7 @@ export async function triggerPrint(
     : isA4SaleBillClone
     ? '2.5mm 3mm 2mm 3mm'
     : chosenSize === 'b7'
-    ? '0.5mm 1mm 0.5mm 1mm'
+    ? '0'
     : chosenSize === 'b6'
     ? '0.5mm 1.5mm 1mm 1.5mm'
     : chosenSize === 'compact'
@@ -1643,20 +2170,7 @@ export async function triggerPrint(
   clone.style.marginTop = '0';
 
   if (hasPrepaginatedB7Pages) {
-    compatB7Pages.forEach((pageEl, idx) => {
-      pageEl.style.display = 'flex';
-      pageEl.style.flexDirection = 'column';
-      pageEl.style.justifyContent = 'space-between';
-      pageEl.style.alignItems = 'stretch';
-      pageEl.style.minHeight = '132mm';
-      pageEl.style.padding = '1mm 2.5mm 1.5mm 2.5mm';
-      pageEl.style.boxSizing = 'border-box';
-      pageEl.style.borderBottom = 'none';
-      pageEl.style.marginBottom = '0';
-      const isLast = idx === compatB7Pages.length - 1;
-      pageEl.style.pageBreakAfter = isLast ? 'auto' : 'always';
-      (pageEl.style as any).breakAfter = isLast ? 'auto' : 'page';
-    });
+    prepareB7PagesForPrint(compatB7Pages, spec, false);
   }
   clone.style.overflow = 'visible';
   clone.style.backgroundColor = '#ffffff';
@@ -1743,62 +2257,35 @@ export async function triggerPrint(
 
   mountEl.appendChild(clone);
 
-  const spec = resolvePaperSizeSpec(chosenSize, targetEl);
-
   // Wait for local English/Hindi webfonts and any embedded/logo images before measuring heights
   // so pagination matches exactly what Chromium prints.
   await waitForPrintableAssetsReady(clone, 2500);
 
-  if (clone.getAttribute('data-dynamic-page-numbers') === 'true') {
+  if (hasPrepaginatedB7Pages) {
+    const mountedB7Pages = Array.from(clone.querySelectorAll('.b7-bill-page')) as HTMLElement[];
+    if (mountedB7Pages.length > 0) {
+      prepareB7PagesForPrint(mountedB7Pages, spec, true, mountEl);
+      mountedB7Pages.forEach((p) => {
+        setImportantStyle(p, 'margin', '0 auto');
+        setImportantStyle(p, 'margin-top', '0');
+        setImportantStyle(p, 'margin-left', 'auto');
+        setImportantStyle(p, 'margin-right', 'auto');
+        setImportantStyle(p, 'padding-top', '0');
+        setImportantStyle(p, 'position', 'static');
+        setImportantStyle(p, 'top', '0');
+        setImportantStyle(p, 'vertical-align', 'top');
+        setImportantStyle(p, 'transform', 'none');
+      });
+    }
+  } else if (clone.getAttribute('data-dynamic-page-numbers') === 'true') {
     paginateDynamicLedgerCloneForPrint(clone, mountEl, spec);
   } else if (isA4OrA5SaleBillClone) {
     paginateMultiPageSaleBillCloneForPrint(clone, mountEl, spec, chosenSize);
   }
-
-  let cleanedUp = false;
-  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('print') : null;
-  const mqlListener = (e: MediaQueryListEvent) => {
-    if (!e.matches) cleanup();
-  };
-
-  const cleanup = () => {
-    if (cleanedUp) return;
-    cleanedUp = true;
-    isPreparingPrint = false;
-    if (activePrintCleanup === cleanup) {
-      activePrintCleanup = null;
-    }
-    if (fallbackTimer !== null) {
-      clearTimeout(fallbackTimer);
-      fallbackTimer = null;
-    }
-    document.body.classList.remove('has-print-mount');
-    document.body.removeAttribute('data-print-target');
-    if (mountEl) {
-      mountEl.innerHTML = '';
-    }
-
-    // Seamlessly restore dark mode state if it was active
-    if (wasDark) {
-      document.documentElement.className = prevHtmlClass;
-      document.body.className = prevBodyClass;
-      if (prevDataTheme) {
-        document.documentElement.setAttribute('data-theme', prevDataTheme);
-      } else {
-        document.documentElement.removeAttribute('data-theme');
-      }
-      document.documentElement.style.colorScheme = prevHtmlColorScheme || 'dark';
-      document.body.style.colorScheme = prevBodyColorScheme || 'dark';
-    }
-
-    window.removeEventListener('afterprint', cleanup);
-    if (mql && mql.removeEventListener) {
-      mql.removeEventListener('change', mqlListener);
-    }
-  };
-
-  activePrintCleanup = cleanup;
+  } catch (err) {
+    cleanup();
+    throw err;
+  }
 
   const desktopPrint = getDesktopBridge()?.print?.printCurrentView;
   if (desktopPrint) {
@@ -1807,12 +2294,22 @@ export async function triggerPrint(
     // This eliminates ALL blank-page races caused by `#root { display: none }`, modal closing,
     // `display: none` screen mounts, or premature `afterprint`/`cleanup()` firing.
     try {
+      const pageConfig = resolvePrintPageConfig(
+        chosenSize,
+        targetElementId || targetEl.id
+      );
+      const billKind = resolveDesktopPrintBillKind(targetEl);
       const standaloneHtml = buildStandalonePrintHtml(mountEl, {
         title: document.title || 'HariKripa ERP Print',
         printTargetId: targetElementId || targetEl.id,
         pageSize: chosenSize,
         widthMm: spec.widthMm,
         heightMm: spec.heightMm,
+        pageSizeRule: pageConfig.pageSizeRule,
+        marginCss: pageConfig.marginCss,
+        printableWidthMm: pageConfig.printableWidthMm,
+        alignTopCenter: true,
+        billKind,
       });
 
       // Clean up temporary SPA mount & restore theme immediately so main ERP stays interactive.
@@ -2190,7 +2687,7 @@ export async function generatePdfDoc(
             pageEl.style.flexDirection = 'column';
             pageEl.style.justifyContent = 'space-between';
             pageEl.style.alignItems = 'stretch';
-            pageEl.style.minHeight = '518px';
+            pageEl.style.minHeight = spec.heightMm >= 145 ? '484px' : '0';
             pageEl.style.padding = '10px 10px 6px 10px';
             pageEl.style.boxSizing = 'border-box';
             pageEl.style.borderBottom = 'none';
@@ -2812,6 +3309,7 @@ async function exportDesktopVectorPdfBytes(
   if (!targetEl) {
     throw new Error(`Printable element #${elementId} not found in the DOM`);
   }
+  const spec = resolvePaperSizeSpec(chosenSize, targetEl);
 
   const wasDark =
     document.documentElement.classList.contains('dark') ||
@@ -2917,7 +3415,7 @@ async function exportDesktopVectorPdfBytes(
       : isA4SaleBillClone
       ? '2.5mm 3mm 2mm 3mm'
       : chosenSize === 'b7'
-      ? '0.5mm 1mm 0.5mm 1mm'
+      ? '0'
       : chosenSize === 'b6'
       ? '0.5mm 1.5mm 1mm 1.5mm'
       : chosenSize === 'compact'
@@ -2936,20 +3434,7 @@ async function exportDesktopVectorPdfBytes(
     clone.style.marginTop = '0';
 
     if (hasPrepaginatedB7Pages) {
-      compatB7Pages.forEach((pageEl, idx) => {
-        pageEl.style.display = 'flex';
-        pageEl.style.flexDirection = 'column';
-        pageEl.style.justifyContent = 'space-between';
-        pageEl.style.alignItems = 'stretch';
-        pageEl.style.minHeight = '132mm';
-        pageEl.style.padding = '1mm 2.5mm 1.5mm 2.5mm';
-        pageEl.style.boxSizing = 'border-box';
-        pageEl.style.borderBottom = 'none';
-        pageEl.style.marginBottom = '0';
-        const isLast = idx === compatB7Pages.length - 1;
-        pageEl.style.pageBreakAfter = isLast ? 'auto' : 'always';
-        (pageEl.style as any).breakAfter = isLast ? 'auto' : 'page';
-      });
+      prepareB7PagesForPrint(compatB7Pages, spec, false);
     }
     clone.style.overflow = 'visible';
     clone.style.backgroundColor = '#ffffff';
@@ -3023,22 +3508,33 @@ async function exportDesktopVectorPdfBytes(
     });
 
     mountEl.appendChild(clone);
-    const spec = resolvePaperSizeSpec(chosenSize, targetEl);
 
     await waitForPrintableAssetsReady(clone, 2500);
 
-    if (clone.getAttribute('data-dynamic-page-numbers') === 'true') {
+    if (hasPrepaginatedB7Pages) {
+      const mountedB7Pages = Array.from(clone.querySelectorAll('.b7-bill-page')) as HTMLElement[];
+      if (mountedB7Pages.length > 0) {
+        prepareB7PagesForPrint(mountedB7Pages, spec, true, mountEl);
+      }
+    } else if (clone.getAttribute('data-dynamic-page-numbers') === 'true') {
       paginateDynamicLedgerCloneForPrint(clone, mountEl, spec);
     } else if (isA4OrA5SaleBillClone) {
       paginateMultiPageSaleBillCloneForPrint(clone, mountEl, spec, chosenSize);
     }
 
+    const pageConfig = resolvePrintPageConfig(
+      chosenSize,
+      elementId || targetEl.id
+    );
     const standaloneHtml = buildStandalonePrintHtml(mountEl, {
       title: filename.replace(/\.pdf$/i, '') || document.title || 'HariKripa ERP PDF',
       printTargetId: elementId || targetEl.id,
       pageSize: chosenSize,
       widthMm: spec.widthMm,
       heightMm: spec.heightMm,
+      pageSizeRule: pageConfig.pageSizeRule,
+      marginCss: pageConfig.marginCss,
+      printableWidthMm: pageConfig.printableWidthMm,
     });
 
     const bytes = await desktopExportPdf({

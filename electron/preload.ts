@@ -1,4 +1,8 @@
-import type { ElectronDesktopBridge } from '../src/platform/desktopBridge.ts';
+import type {
+  DesktopPdfExportOptions,
+  DesktopPrintOptions,
+  ElectronDesktopBridge,
+} from '../src/platform/desktopBridge.ts';
 import type { SqliteCollectionTable } from '../src/platform/sqliteSchema.ts';
 import { IPC_CHANNELS } from './ipcChannels.ts';
 
@@ -128,10 +132,45 @@ export function createPreloadDesktopBridge(
     },
 
     print: {
-      printCurrentView: (options) =>
-        invoke(IPC_CHANNELS.PRINT_CURRENT_VIEW, options ?? {}) as Promise<boolean>,
-      exportCurrentPdf: (options) =>
-        invoke(IPC_CHANNELS.PRINT_EXPORT_PDF, options ?? {}) as Promise<Uint8Array | null>,
+      printCurrentView: (options?: DesktopPrintOptions) => {
+        const payload: DesktopPrintOptions = {};
+        if (options && typeof options === 'object') {
+          if (typeof options.silent === 'boolean') payload.silent = options.silent;
+          if (typeof options.pageSize === 'string') payload.pageSize = options.pageSize;
+          if (typeof options.widthMm === 'number' && Number.isFinite(options.widthMm)) {
+            payload.widthMm = options.widthMm;
+          }
+          if (typeof options.heightMm === 'number' && Number.isFinite(options.heightMm)) {
+            payload.heightMm = options.heightMm;
+          }
+          if (typeof options.title === 'string') payload.title = options.title;
+          if (typeof options.html === 'string') payload.html = options.html;
+        }
+        return invoke(IPC_CHANNELS.PRINT_CURRENT_VIEW, payload) as Promise<boolean>;
+      },
+      exportCurrentPdf: (options?: DesktopPdfExportOptions) => {
+        const payload: DesktopPdfExportOptions = {
+          filename:
+            options && typeof options.filename === 'string' && options.filename.trim().length > 0
+              ? options.filename
+              : 'HariKripa_Document.pdf',
+        };
+        if (options && typeof options === 'object') {
+          if (typeof options.pageSize === 'string') payload.pageSize = options.pageSize;
+          if (typeof options.widthMm === 'number' && Number.isFinite(options.widthMm)) {
+            payload.widthMm = options.widthMm;
+          }
+          if (typeof options.heightMm === 'number' && Number.isFinite(options.heightMm)) {
+            payload.heightMm = options.heightMm;
+          }
+          if (typeof options.title === 'string') payload.title = options.title;
+          if (typeof options.html === 'string') payload.html = options.html;
+          if (typeof options.saveWithDialog === 'boolean') {
+            payload.saveWithDialog = options.saveWithDialog;
+          }
+        }
+        return invoke(IPC_CHANNELS.PRINT_EXPORT_PDF, payload) as Promise<Uint8Array | null>;
+      },
     },
 
     app: {

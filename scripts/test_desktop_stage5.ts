@@ -698,12 +698,12 @@ async function runTests(): Promise<void> {
     });
 
     await test('7. Native Print & PDF export support all 5 formats (A4, A5, B6, B7, Compact 140x210mm)', async () => {
-      const formats: Array<{ key: string; expected: string | { width: number; height: number } }> = [
-        { key: 'a4', expected: 'A4' },
-        { key: 'a5', expected: 'A5' },
-        { key: 'b6', expected: { width: 125000, height: 176000 } },
-        { key: 'b7', expected: { width: 88000, height: 125000 } },
-        { key: 'compact', expected: { width: 140000, height: 210000 } },
+      const formats: Array<{ key: string; expectedPageSize?: 'A4' | 'A5' }> = [
+        { key: 'a4', expectedPageSize: 'A4' },
+        { key: 'a5', expectedPageSize: 'A5' },
+        { key: 'b6' },
+        { key: 'b7' },
+        { key: 'compact' },
       ];
 
       for (const f of formats) {
@@ -713,7 +713,14 @@ async function runTests(): Promise<void> {
         });
         assert.equal(printed, true);
         const lastPrint = harnessA.printCalls[harnessA.printCalls.length - 1];
-        assert.deepEqual(lastPrint.pageSize, f.expected);
+        assert.equal(lastPrint.scaleFactor, 100);
+        assert.equal(lastPrint.landscape, false);
+        assert.deepEqual(lastPrint.margins, { marginType: 'none' });
+        if (f.expectedPageSize) {
+          assert.equal(lastPrint.pageSize, f.expectedPageSize);
+        } else {
+          assert.equal('pageSize' in lastPrint, false, `${f.key} must omit custom micron pageSize on Windows native print`);
+        }
 
         const pdfBytes = await harnessA.bridge.print!.exportCurrentPdf!({
           filename: `bill_${f.key}.pdf`,

@@ -815,14 +815,57 @@ input.no-spinners {
 [data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-bill-table,
 [data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table {
   border: none !important;
-  border-collapse: collapse !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  table-layout: fixed !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
+[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th,
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th {
+  border-top: none !important;
+  border-left: none !important;
+  border-bottom: 1px solid #000000 !important;
+  box-sizing: border-box !important;
+}
+[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th:not(:last-child),
+[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td:not(:last-child),
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th:not(:last-child),
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td:not(:last-child) {
+  border-right: 1px solid #000000 !important;
+  border-left: none !important;
+}
+[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th:last-child,
+[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td:last-child,
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th:last-child,
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td:last-child {
+  border-left: none !important;
+  border-right: none !important;
+}
+[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td,
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td {
+  border-top: none !important;
+  border-bottom: none !important;
+  box-sizing: border-box !important;
+}
+[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr:first-child > td,
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr:first-child > td {
+  border-top: 1px solid #000000 !important;
+  border-bottom: 1px solid #000000 !important;
+  border-left: none !important;
+  box-sizing: border-box !important;
+}
+[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:not(:last-child),
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:not(:last-child) {
+  border-right: 1px solid #000000 !important;
+  border-left: none !important;
+}
 [data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr:last-child > td,
 [data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr:last-child > td {
+  border-top: none !important;
   border-bottom: none !important;
+  box-sizing: border-box !important;
 }
 [data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:first-child,
 [data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:first-child {
@@ -830,12 +873,14 @@ input.no-spinners {
 }
 [data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:last-child,
 [data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:last-child {
+  border-left: none !important;
   border-right: none !important;
 }
 [data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table,
 [data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table {
   border: none !important;
-  border-collapse: collapse !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
   table-layout: fixed !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -846,11 +891,16 @@ input.no-spinners {
 [data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td {
   border-top: none !important;
   border-bottom: none !important;
+  border-left: none !important;
   border-color: #000000 !important;
   padding: 0 !important;
   font-size: 1px !important;
   line-height: 1 !important;
   box-sizing: border-box !important;
+}
+[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td:not(:last-child),
+[data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td:not(:last-child) {
+  border-right: 1px solid #000000 !important;
 }
 [data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td:first-child,
 [data-pdf-export="true"][data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td:first-child {
@@ -869,18 +919,18 @@ input.no-spinners {
   margin: 0 auto !important;
 }
 [data-pdf-export="true"]#mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page {
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: space-between !important;
-  align-items: stretch !important;
-  min-height: 518px !important;
-  padding: 10px 10px 6px 10px !important;
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 4px 6px 4px 6px !important;
   box-sizing: border-box !important;
   border-bottom: none !important;
   margin-bottom: 0 !important;
+  overflow: visible !important;
 }
 [data-pdf-export="true"]#mandi-print-area[data-paper-size="b7"][data-sale-type="credit"][data-compat-105="true"] .b7-bill-page {
-  padding-top: 10px !important;
+  padding-top: 4px !important;
 }
 
 /* B6 Bill Print Preview & PDF Export: lock fixed colgroup boundaries and prevent NO. / ITEM NAME border overlap */
@@ -1452,6 +1502,18 @@ input.no-spinners {
   font-weight: 800 !important;
   font-size: 16px !important;
   color: #000000 !important;
+}
+.sp-closing-value,
+.cl-a5-closing-value {
+  display: inline-flex !important;
+  align-items: baseline !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.sp-closing-drcr {
+  display: inline-block !important;
+  margin-left: 0.38em !important;
+  white-space: nowrap !important;
 }
 
 /* Customer Ledger Print & Short Print: enforce fixed column boundaries and prevent horizontal bleed in measurement and PDF export */
@@ -4370,7 +4432,12 @@ input.no-spinners {
 
   #mandi-print-area[data-paper-size="b7"],
   #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"] {
-    padding: 0.5mm 1mm 0.5mm 1mm !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   #receipt-print-area[data-paper-size="b7"],
@@ -4383,33 +4450,78 @@ input.no-spinners {
   #mandi-print-area[data-paper-size="b7"][data-compat-105="true"],
   #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] {
     display: block !important;
+    height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
     padding: 0 !important;
     margin: 0 auto !important;
     width: 100% !important;
     max-width: 100% !important;
+    overflow: visible !important;
   }
 
   #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page,
   #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    align-items: stretch !important;
-    min-height: 132mm !important;
-    padding: 3mm 2.5mm 1.5mm 2.5mm !important;
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0 !important;
     margin: 0 auto !important;
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
+    overflow: visible !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     border-bottom: none !important;
   }
 
+  #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page .b7-bill-frame,
+  #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page .b7-bill-frame {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page .b7-columns-fill,
+  #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page .b7-columns-fill {
+    display: none !important;
+  }
+
+  #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page .b7-columns-fill[data-b7-bridge="active"],
+  #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page .b7-columns-fill[data-b7-bridge="active"] {
+    display: block !important;
+    flex: none !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page[data-b7-overflow="true"],
+  #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page[data-b7-overflow="true"] {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page[data-b7-overflow="true"] .b7-bill-frame,
+  #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page[data-b7-overflow="true"] .b7-bill-frame {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page:last-child,
+  #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
   #mandi-print-area[data-paper-size="b7"][data-sale-type="credit"][data-compat-105="true"] .b7-bill-page,
   #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-sale-type="credit"][data-compat-105="true"] .b7-bill-page {
-    padding-top: 3mm !important;
+    padding-top: 0 !important;
   }
 
   #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page.b7-bill-page-break,
@@ -4472,6 +4584,26 @@ input.no-spinners {
   #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-paper-size="compact"] {
     padding: 2mm 2.5mm 1.5mm 2.5mm !important;
     overflow: visible !important;
+  }
+  /* Cash Sale: restore strict horizontal centering inside printable area without shifting vertical top */
+  #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"],
+  #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] {
+    position: static !important;
+    left: auto !important;
+    right: auto !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    box-sizing: border-box !important;
+  }
+  /* Credit Sale: restore strict horizontal centering inside printable area without shifting vertical top */
+  #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"],
+  #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] {
+    position: static !important;
+    left: auto !important;
+    right: auto !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    box-sizing: border-box !important;
   }
   #mandi-print-area[data-bill-kind="sale-bill"] table.bill-items-table,
   #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"] table.bill-items-table {
@@ -5002,13 +5134,42 @@ input.no-spinners {
     color: #000000 !important;
   }
 
-  /* Sale Proceed Bill Print Canvas: enforce 100% printable width, box-sizing, and continuous black borders */
+  /* Sale Proceed Bill Print Canvas: preserve existing horizontal centering, eliminate extra top offset */
   #mandi-print-area.sale-proceed-print-canvas,
+  #mandi-print-area[data-bill-kind="sale-proceed"],
   .sale-proceed-print-canvas {
+    display: block !important;
     box-sizing: border-box !important;
     width: 100% !important;
     max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin-top: 0 !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    padding-top: 0 !important;
+    vertical-align: top !important;
+    break-before: avoid !important;
+    page-break-before: avoid !important;
     overflow: visible !important;
+  }
+  #mandi-print-area.sale-proceed-print-canvas .b7-bill-page,
+  #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-page,
+  #mandi-print-area.sale-proceed-print-canvas .b7-bill-frame,
+  #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-frame,
+  #mandi-print-area.sale-proceed-print-canvas .b7-bill-header,
+  #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-header,
+  #mandi-print-area.sale-proceed-print-canvas > div:first-child,
+  #mandi-print-area[data-bill-kind="sale-proceed"] > div:first-child,
+  #mandi-print-area.sale-proceed-print-canvas .print-business-header--bill,
+  #mandi-print-area[data-bill-kind="sale-proceed"] .print-business-header--bill,
+  #mandi-print-area.sale-proceed-print-canvas .print-business-header--bill > :first-child,
+  #mandi-print-area[data-bill-kind="sale-proceed"] .print-business-header--bill > :first-child {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    min-height: 0 !important;
+    vertical-align: top !important;
   }
   .sale-proceed-print-canvas table {
     width: 100% !important;
@@ -5260,9 +5421,9 @@ input.no-spinners {
   #mandi-print-area[data-compat-105="true"] table.b7-bill-table.b7-single-line-table > tbody > tr > td,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] table.b7-bill-table.b7-single-line-table > thead > tr > th,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] table.b7-bill-table.b7-single-line-table > tbody > tr > td {
-    padding-top: 3px !important;
-    padding-bottom: 3px !important;
-    line-height: 1.2 !important;
+    padding-top: 2.5px !important;
+    padding-bottom: 2.5px !important;
+    line-height: 1.18 !important;
     font-weight: 700 !important;
   }
   #mandi-print-area[data-compat-105="true"] .b7-bill-frame,
@@ -5277,14 +5438,57 @@ input.no-spinners {
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table {
     border: none !important;
-    border-collapse: collapse !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    table-layout: fixed !important;
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
   }
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th,
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th {
+    border-top: none !important;
+    border-left: none !important;
+    border-bottom: 1px solid #000000 !important;
+    box-sizing: border-box !important;
+  }
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th:not(:last-child),
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td:not(:last-child),
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th:not(:last-child),
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td:not(:last-child) {
+    border-right: 1px solid #000000 !important;
+    border-left: none !important;
+  }
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th:last-child,
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td:last-child,
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > thead > tr > th:last-child,
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td:last-child {
+    border-left: none !important;
+    border-right: none !important;
+  }
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td,
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-bill-table > tbody > tr > td {
+    border-top: none !important;
+    border-bottom: none !important;
+    box-sizing: border-box !important;
+  }
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr:first-child > td,
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr:first-child > td {
+    border-top: 1px solid #000000 !important;
+    border-bottom: 1px solid #000000 !important;
+    border-left: none !important;
+    box-sizing: border-box !important;
+  }
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:not(:last-child),
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:not(:last-child) {
+    border-right: 1px solid #000000 !important;
+    border-left: none !important;
+  }
   #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr:last-child > td,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr:last-child > td {
+    border-top: none !important;
     border-bottom: none !important;
+    box-sizing: border-box !important;
   }
   #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:first-child,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:first-child {
@@ -5292,27 +5496,34 @@ input.no-spinners {
   }
   #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:last-child,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame > table.b7-footer-summary-table > tfoot > tr > td:last-child {
+    border-left: none !important;
     border-right: none !important;
   }
   #mandi-print-area[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table {
     border: none !important;
-    border-collapse: collapse !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
     table-layout: fixed !important;
     width: 100% !important;
     max-width: 100% !important;
-    height: 100% !important;
+    height: auto !important;
     box-sizing: border-box !important;
   }
   #mandi-print-area[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td {
     border-top: none !important;
     border-bottom: none !important;
+    border-left: none !important;
     border-color: #000000 !important;
     padding: 0 !important;
     font-size: 1px !important;
     line-height: 1 !important;
     box-sizing: border-box !important;
+  }
+  #mandi-print-area[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td:not(:last-child),
+  #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td:not(:last-child) {
+    border-right: 1px solid #000000 !important;
   }
   #mandi-print-area[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td:first-child,
   #erp-isolated-print-mount #mandi-print-area[data-compat-105="true"] .b7-bill-frame .b7-columns-fill > table > tbody > tr > td:first-child {
@@ -6129,6 +6340,21 @@ input.no-spinners {
     font-weight: 800 !important;
     font-size: 16px !important;
     color: #000000 !important;
+  }
+  .sp-closing-value,
+  .cl-a5-closing-value,
+  #erp-isolated-print-mount .sp-closing-value,
+  #erp-isolated-print-mount .cl-a5-closing-value {
+    display: inline-flex !important;
+    align-items: baseline !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+  .sp-closing-drcr,
+  #erp-isolated-print-mount .sp-closing-drcr {
+    display: inline-block !important;
+    margin-left: 0.38em !important;
+    white-space: nowrap !important;
   }
 
   /* Customer Ledger Restored Short Print (#customer-ledger-short-print-area) — Print Rules (Matches uploaded reference screenshot) */

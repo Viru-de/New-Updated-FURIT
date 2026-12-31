@@ -13,6 +13,7 @@ import type { OfflineAuthService } from './authService.ts';
 import { IPC_CHANNELS, isApprovedIpcChannel } from './ipcChannels.ts';
 import {
   assertApprovedCollectionTable,
+  buildNativePrintOptions,
   isProtectedKvKey,
   isValidPdfBuffer,
   resolvePrintPageSize,
@@ -21,6 +22,7 @@ import {
   validateBackupDbPath,
 } from './desktopSecurity.ts';
 import {
+  formatNativePrintError,
   isPrintCancellationReason,
   type ElectronPrintService,
 } from './printService.ts';
@@ -331,13 +333,17 @@ export function registerDesktopIpcHandlers(deps: RegisterDesktopIpcDependencies)
   handle(IPC_CHANNELS.BACKUP_LIST, () => deps.db.listBackups());
 
   // --- Native Electron printing & PDF export (preserves A4/A5/B6/B7/Compact CSS) ---
+  const asFiniteNumber = (value: unknown): number | undefined =>
+    typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
   handle(IPC_CHANNELS.PRINT_CURRENT_VIEW, async (options): Promise<boolean> => {
     const opts = options && typeof options === 'object' ? (options as Record<string, unknown>) : {};
     const pageSize = asString(opts.pageSize, 'A4');
-    const widthMm = typeof opts.widthMm === 'number' ? opts.widthMm : undefined;
-    const heightMm = typeof opts.heightMm === 'number' ? opts.heightMm : undefined;
-    const title = typeof opts.title === 'string' ? opts.title : undefined;
+    const widthMm = asFiniteNumber(opts.widthMm);
+    const heightMm = asFiniteNumber(opts.heightMm);
+    const title = typeof opts.title === 'string' && opts.title.trim().length > 0 ? opts.title : undefined;
     const html = typeof opts.html === 'string' && opts.html.trim().length > 0 ? opts.html : undefined;
+    const silent = opts.silent === true;
 
     if (html && deps.printService) {
       return deps.printService.printHtml({
@@ -346,7 +352,7 @@ export function registerDesktopIpcHandlers(deps: RegisterDesktopIpcDependencies)
         widthMm,
         heightMm,
         title,
-        silent: Boolean(opts.silent),
+        silent,
       });
     }
 
@@ -356,12 +362,7 @@ export function registerDesktopIpcHandlers(deps: RegisterDesktopIpcDependencies)
 
     return new Promise<boolean>((resolve, reject) => {
       wc.print(
-        {
-          silent: Boolean(opts.silent),
-          printBackground: true,
-          pageSize: sizeSpec.pageSize,
-          margins: sizeSpec.margins,
-        },
+        buildNativePrintOptions(sizeSpec, { silent }),
         (success, failureReason) => {
           if (success) {
             resolve(true);
@@ -371,9 +372,9 @@ export function registerDesktopIpcHandlers(deps: RegisterDesktopIpcDependencies)
             resolve(false);
             return;
           }
-          const reason = failureReason || 'Unknown printer error';
-          console.error(`[HariKripa Print] Native print failed (${sizeSpec.label}): ${reason}`);
-          reject(new Error(`Unable to print (${sizeSpec.label}): ${reason}`));
+          const formatted = formatNativePrintError(failureReason, sizeSpec.label);
+          console.error(`[HariKripa Print] ${formatted}`);
+          reject(new Error(formatted));
         }
       );
     });
@@ -382,9 +383,9 @@ export function registerDesktopIpcHandlers(deps: RegisterDesktopIpcDependencies)
   handle(IPC_CHANNELS.PRINT_EXPORT_PDF, async (options): Promise<Uint8Array | null> => {
     const opts = options && typeof options === 'object' ? (options as Record<string, unknown>) : {};
     const pageSize = asString(opts.pageSize, 'A4');
-    const widthMm = typeof opts.widthMm === 'number' ? opts.widthMm : undefined;
-    const heightMm = typeof opts.heightMm === 'number' ? opts.heightMm : undefined;
-    const title = typeof opts.title === 'string' ? opts.title : undefined;
+    const widthMm = asFiniteNumber(opts.widthMm);
+    const heightMm = asFiniteNumber(opts.heightMm);
+    const title = typeof opts.title === 'string' && opts.title.trim().length > 0 ? opts.title : undefined;
     const html = typeof opts.html === 'string' && opts.html.trim().length > 0 ? opts.html : undefined;
     const safeName = sanitizeExportFilename(opts.filename);
 
