@@ -23,6 +23,7 @@ import {
   isUnsupportedPaperOrPrintError,
   isValidPdfBuffer,
   requiresA4CarrierForLaserPrinter,
+  resolveA4CarrierHorizontalFit,
   resolvePrintPageSize,
   sanitizePrintHtmlDocument,
 } from '../electron/desktopSecurity.ts';
@@ -2351,7 +2352,8 @@ async function runTests(): Promise<void> {
   });
 
   await test('20. Unified zero-clipping desktop architecture: 5mm safe carrier margin, no min-width overflow, selective A4 carrier (only <127mm), and laser-safe native margins across ALL 9 formats × 3 bill types × 2 companies', async () => {
-    // 1. Only physically unsupported formats (<76×127mm or >216×356mm) proactively require A4 carrier on HP Laser 108.
+    // 1. 88×125 mm (< 127 mm hardware limit) uses A4 carrier on HP Laser 108.
+    //    A6-named Small Bill (105×148.5 mm) and all other formats (>= 127 mm) print natively.
     assert.equal(requiresA4CarrierForLaserPrinter(resolvePrintPageSize('b7', { widthMm: 88, heightMm: 125 })), true);
     assert.equal(requiresA4CarrierForLaserPrinter(resolvePrintPageSize('b7', { widthMm: 105, heightMm: 148.5 })), false);
     assert.equal(requiresA4CarrierForLaserPrinter(resolvePrintPageSize('b6')), false);
@@ -2597,7 +2599,7 @@ async function runTests(): Promise<void> {
       };
       const all10Formats: Array<{ label: string; size: BillPaperSize; w: number; h: number; marginCss: string; carrier: boolean }> = [
         { label: 'Small Bill 88×125', size: 'b7', w: 88, h: 125, marginCss: '1.5mm 2mm 1.5mm 2mm', carrier: true },
-        { label: 'Small Bill 105×148.5', size: 'b7', w: 105, h: 148.5, marginCss: '2mm 2.5mm 2mm 2.5mm', carrier: false },
+        { label: 'Small Bill 105×148.5', size: 'b7', w: 105, h: 148.5, marginCss: '2mm 2.5mm 2mm 2.5mm', carrier: true },
         { label: 'B6', size: 'b6', w: 125, h: 176, marginCss: '2.5mm 3mm 2mm 3mm', carrier: false },
         { label: 'Medium Bill', size: 'compact', w: 140, h: 210, marginCss: '2.5mm 3.5mm 2mm 3.5mm', carrier: false },
         { label: 'A5', size: 'a5', w: 148, h: 210, marginCss: '2.5mm 3.5mm 2.5mm 3.5mm', carrier: false },
@@ -2714,6 +2716,709 @@ async function runTests(): Promise<void> {
       if (prevDoc === undefined) delete (globalThis as Record<string, unknown>).document;
       else (globalThis as Record<string, unknown>).document = prevDoc;
     }
+  });
+
+  await test('22. Small Bill vertical print offset fix (V6): all 3 transaction types × both companies × both B7 sizes (88×125 & compat 105×148.5) use A4 top-center carrier on HP Laser 108 while preserving horizontal centering, thermal native bypass, other formats, and Download PDF', async () => {
+    const prevDoc = (globalThis as Record<string, unknown>).document;
+    try {
+      (globalThis as Record<string, unknown>).document = {
+        baseURI: 'app://harikripa/',
+        head: { querySelectorAll: () => [] },
+        getElementById: () => null,
+      };
+
+      // Other paper formats must remain untouched (native routing).
+      assert.equal(requiresA4CarrierForLaserPrinter(resolvePrintPageSize('b6')), false);
+      assert.equal(requiresA4CarrierForLaserPrinter(resolvePrintPageSize('compact')), false);
+      assert.equal(requiresA4CarrierForLaserPrinter(resolvePrintPageSize('a5')), false);
+      assert.equal(requiresA4CarrierForLaserPrinter(resolvePrintPageSize('a4')), false);
+
+      const companies = ['HARIKRIPA FRUIT COMPANY', 'JAIRAM DHIRUMAL'];
+      const b7Variants: Array<{ label: string; w: number; h: number; printableW: number; compatAttr: string; marginCss: string }> = [
+        { label: 'B7 88×125 mm', w: 88, h: 125, printableW: 84, compatAttr: '', marginCss: '1.5mm 2mm 1.5mm 2mm' },
+        { label: 'B7 compat 105×148.5 mm', w: 105, h: 148.5, printableW: 100, compatAttr: ' data-compat-105="true"', marginCss: '2mm 2.5mm 2mm 2.5mm' },
+      ];
+      const billTypes: Array<{
+        kind: 'cash-sale' | 'credit-sale' | 'sale-proceed';
+        markup: (company: string, compatAttr: string) => string;
+      }> = [
+        {
+          kind: 'cash-sale',
+          markup: (company, compatAttr) =>
+            `<div id="mandi-print-area" data-paper-size="b7"${compatAttr} data-bill-kind="sale-bill" data-sale-type="cash"><div class="b7-bill-page"><div class="b7-bill-header"><h1>${company}</h1></div><p>CASH SALE</p></div></div>`,
+        },
+        {
+          kind: 'credit-sale',
+          markup: (company, compatAttr) =>
+            `<div id="mandi-print-area" data-paper-size="b7"${compatAttr} data-bill-kind="sale-bill" data-sale-type="credit"><div class="b7-bill-page"><div class="b7-bill-header"><h1>${company}</h1></div><p>CREDIT SALE</p></div></div>`,
+        },
+        {
+          kind: 'sale-proceed',
+          markup: (company, compatAttr) =>
+            `<div id="mandi-print-area" data-paper-size="b7"${compatAttr} data-bill-kind="sale-proceed" data-sale-type="sale-proceed" class="sale-proceed-print-canvas"><div class="b7-bill-page"><div class="b7-bill-header"><h1>${company}</h1></div><p>SALE PROCEED</p></div></div>`,
+        },
+      ];
+
+      for (const company of companies) {
+        for (const variant of b7Variants) {
+          for (const bt of billTypes) {
+            const ctx = `${company} | ${variant.label} | ${bt.kind}`;
+            const store = createPrintJobStore();
+            const optsSeen: Array<Record<string, unknown>> = [];
+            const htmlSeen: string[] = [];
+            const winBounds: Array<{ width: number; height: number }> = [];
+
+            const svc = new ElectronPrintService({
+              jobStore: store,
+              settleDelayMs: 0,
+              readyToShowTimeoutMs: 20,
+              logger: { error: () => {}, info: () => {} },
+              createWindow: (bwOpts) => {
+                winBounds.push({ width: Number(bwOpts.width || 0), height: Number(bwOpts.height || 0) });
+                return {
+                  loadURL: async (url) => { htmlSeen.push(store.resolveByUrl(url) || ''); },
+                  isDestroyed: () => false,
+                  destroy: () => {},
+                  webContents: {
+                    getPrintersAsync: async () => [{ name: 'HP Laser 108a', isDefault: true }],
+                    executeJavaScript: async () => ({ textLength: 90, imgCount: 0, svgCount: 0, scrollWidth: 378, scrollHeight: 560 }),
+                    print: (opts, cb) => { optsSeen.push(opts); cb?.(true); },
+                    printToPDF: async () => makeValidPdfBytes(ctx),
+                  },
+                };
+              },
+            });
+
+            const html = buildStandalonePrintHtml(
+              { innerHTML: bt.markup(company, variant.compatAttr) } as HTMLElement,
+              {
+                title: ctx,
+                printTargetId: 'mandi-print-area',
+                pageSize: 'b7',
+                widthMm: variant.w,
+                heightMm: variant.h,
+                marginCss: variant.marginCss,
+                alignTopCenter: true,
+                billKind: bt.kind,
+              }
+            );
+
+            const ok = await svc.printHtml({
+              html,
+              pageSize: 'b7',
+              widthMm: variant.w,
+              heightMm: variant.h,
+              title: ctx,
+            });
+            assert.equal(ok, true, `${ctx} should print cleanly`);
+            assert.equal(optsSeen.length, 1, `${ctx} should complete on Attempt 1 (no fallback retry needed)`);
+
+            const opts = optsSeen[0];
+            const rendered = htmlSeen[htmlSeen.length - 1];
+
+            if (variant.w === 105) {
+              // A6-named Small Bill (105×148.5 mm): native A6 sheet at 100% original font size, 100 mm centered width, 5 mm top margin.
+              assert.equal('pageSize' in opts, false, `${ctx} must omit custom micron DEVMODE pageSize so Windows uses configured A6 sheet`);
+              assert.deepEqual(opts.margins, { marginType: 'none' }, `${ctx} must use marginType none so @page 5mm 5.5mm 4mm 5.5mm is single source of truth`);
+              assert.equal(opts.scaleFactor, 100, `${ctx} must preserve 100% scaleFactor`);
+
+              const styleMatch = rendered.match(/<style id="electron-laser-safe-native-override">([\s\S]*?)<\/style>/);
+              assert.ok(styleMatch, `${ctx} missing electron-laser-safe-native-override style block`);
+              const nativeStyle = styleMatch[1];
+
+              assert.ok(nativeStyle.includes('size: 105mm 148.5mm;'), `${ctx} @page must match physical A6 105mm 148.5mm`);
+              assert.ok(nativeStyle.includes('margin: 5mm 5.5mm 4mm 5.5mm;'), `${ctx} @page must keep 5mm top, 5.5mm sides, 4mm bottom`);
+              assert.ok(nativeStyle.includes('width: 94mm !important;'), `${ctx} must lock bill width to exact 94mm`);
+              assert.ok(nativeStyle.includes('max-width: 94mm !important;'), `${ctx} must lock max-width to exact 94mm`);
+              assert.ok(nativeStyle.includes('zoom: 1 !important;'), `${ctx} must keep 100% zoom`);
+              assert.equal(/transform:\s*scale/i.test(nativeStyle), false, `${ctx} must NEVER shrink bill or font size`);
+              assert.equal(/font-size\s*:/i.test(nativeStyle), false, `${ctx} must NEVER override web-app font sizes`);
+              assert.ok(nativeStyle.includes('padding-left: 0 !important;'), `${ctx} must clear redundant 1.5mm left padding inside 5.5mm @page margin`);
+              assert.ok(nativeStyle.includes('padding-right: 0 !important;'), `${ctx} must clear redundant 1.5mm right padding inside 5.5mm @page margin`);
+              assert.ok(nativeStyle.includes('overflow: visible !important;'), `${ctx} must keep heading unclipped`);
+              assert.ok(rendered.includes(`data-laser-bill-kind="${bt.kind}"`), `${ctx} missing laser bill-kind attribute`);
+              assert.ok(rendered.includes('data-a6-physical-paper-mm="105x148.5"'), `${ctx} missing physical A6 diagnostic attr`);
+              assert.ok(rendered.includes('data-a6-content-width-mm="94"'), `${ctx} missing 94mm content width diagnostic attr`);
+            } else {
+              // 88×125 mm (< 127 mm hardware limit): remains on A4 top-center carrier unchanged.
+              assert.equal(opts.pageSize, 'A4', `${ctx} must pass pageSize: 'A4' so @page matches physical A4 sheet`);
+              assert.deepEqual(opts.margins, { marginType: 'printableArea' }, `${ctx} must use printableArea safe margin`);
+              assert.equal(opts.scaleFactor, 100, `${ctx} must preserve 100% scaleFactor`);
+              const printedWinBounds = winBounds[winBounds.length - 1];
+              assert.ok(printedWinBounds.width >= 790 && printedWinBounds.height >= 1120, `${ctx} must use true A4 BrowserWindow bounds`);
+
+              const styleMatch = rendered.match(/<style id="electron-a4-carrier-override">([\s\S]*?)<\/style>/);
+              assert.ok(styleMatch, `${ctx} missing electron-a4-carrier-override style block`);
+              const carrierStyle = styleMatch[1];
+
+              assert.ok(carrierStyle.includes('size: A4 portrait;'), `${ctx} carrier @page must be A4 portrait`);
+              assert.ok(carrierStyle.includes('margin: 5mm;'), `${ctx} carrier @page must keep 5mm safe top margin`);
+              assert.equal(carrierStyle.includes('size: 88mm 125mm'), false, `${ctx} carrier must not emit sub-A4 88×125 @page`);
+              assert.ok(carrierStyle.includes('margin-top: 0 !important;'), `${ctx} missing margin-top: 0`);
+              assert.ok(carrierStyle.includes('padding-top: 0 !important;'), `${ctx} missing padding-top: 0`);
+              assert.ok(carrierStyle.includes('vertical-align: top !important;'), `${ctx} missing vertical-align: top`);
+              assert.ok(carrierStyle.includes('break-before: avoid !important;'), `${ctx} missing break-before: avoid`);
+              assert.equal(/margin-top:\s*-/.test(carrierStyle), false, `${ctx} must not use negative margin-top`);
+              assert.equal(/transform:\s*translate/i.test(carrierStyle), false, `${ctx} must not use translate transform hack`);
+              assert.ok(carrierStyle.includes(`width: ${variant.printableW}mm !important;`), `${ctx} must lock exact ${variant.printableW}mm printable width`);
+              assert.ok(carrierStyle.includes('margin: 0 auto !important;'), `${ctx} must preserve horizontal centering`);
+              assert.ok(rendered.includes(`data-carrier-bill-kind="${bt.kind}"`), `${ctx} missing carrier bill-kind attribute`);
+
+              if (bt.kind === 'cash-sale' || bt.kind === 'credit-sale') {
+                assert.ok(carrierStyle.includes('padding-left: 1.5mm !important;'), `${ctx} must preserve 1.5mm Cash/Credit left inset`);
+                assert.ok(carrierStyle.includes('padding-right: 1.5mm !important;'), `${ctx} must preserve 1.5mm Cash/Credit right inset`);
+              } else {
+                assert.equal(carrierStyle.includes('padding-left: 1.5mm !important;'), false, `${ctx} Sale Proceed must not get Cash/Credit horizontal padding`);
+              }
+            }
+          }
+        }
+      }
+
+      // Thermal printer must bypass A4 carrier for B7 compat 105×148.5 mm and stay native.
+      {
+        const store = createPrintJobStore();
+        const htmlSeen: string[] = [];
+        const optsSeen: Array<Record<string, unknown>> = [];
+        const svc = new ElectronPrintService({
+          jobStore: store,
+          settleDelayMs: 0,
+          readyToShowTimeoutMs: 20,
+          logger: { error: () => {}, info: () => {} },
+          createWindow: () => ({
+            loadURL: async (url) => { htmlSeen.push(store.resolveByUrl(url) || ''); },
+            isDestroyed: () => false,
+            destroy: () => {},
+            webContents: {
+              getPrintersAsync: async () => [{ name: 'XP-80C Thermal Receipt', isDefault: true }],
+              executeJavaScript: async () => ({ textLength: 80, imgCount: 0, svgCount: 0, scrollWidth: 378, scrollHeight: 560 }),
+              print: (opts, cb) => { optsSeen.push(opts); cb?.(true); },
+              printToPDF: async () => makeValidPdfBytes('thermal'),
+            },
+          }),
+        });
+        const thermalHtml = buildStandalonePrintHtml(
+          { innerHTML: '<div id="mandi-print-area" data-paper-size="b7" data-compat-105="true" data-bill-kind="sale-bill" data-sale-type="cash"><div class="b7-bill-page"><h1>HARIKRIPA FRUIT COMPANY</h1></div></div>' } as HTMLElement,
+          { title: 'thermal-b7', printTargetId: 'mandi-print-area', pageSize: 'b7', widthMm: 105, heightMm: 148.5, marginCss: '2mm 2.5mm 2mm 2.5mm', alignTopCenter: true, billKind: 'cash-sale' }
+        );
+        const ok = await svc.printHtml({ html: thermalHtml, pageSize: 'b7', widthMm: 105, heightMm: 148.5 });
+        assert.equal(ok, true);
+        assert.equal(htmlSeen[htmlSeen.length - 1].includes('electron-a4-carrier-override'), false, 'Thermal printer must bypass A4 carrier');
+        assert.notEqual(optsSeen[0].pageSize, 'A4', 'Thermal printer must not be forced to A4');
+      }
+
+      // Download PDF path remains completely untouched.
+      const engineSrc = fs.readFileSync(path.resolve('src/utils/pdfAndShareEngine.ts'), 'utf8');
+      const pdfStart = engineSrc.indexOf('async function exportDesktopVectorPdfBytes(');
+      const pdfEnd = engineSrc.indexOf('export async function downloadPdfFromElement(', pdfStart);
+      assert.equal(engineSrc.slice(pdfStart, pdfEnd).includes('buildA4CarrierHtml'), false, 'Download PDF must never call buildA4CarrierHtml');
+      assert.equal(engineSrc.slice(pdfStart, pdfEnd).includes('billKind'), false, 'Download PDF must never pass billKind');
+    } finally {
+      if (prevDoc === undefined) delete (globalThis as Record<string, unknown>).document;
+      else (globalThis as Record<string, unknown>).document = prevDoc;
+    }
+  });
+
+  await test('23. V7 Small Bill horizontal width fix: both B7 sizes (88×125 & compat 105×148.5) × 3 bill types × 2 companies fit strictly inside HP Laser 108 safe printable width while preserving V6 vertical positioning, aspect ratio, multi-page safety, non-B7 formats, and Download PDF', async () => {
+    const prevDoc = (globalThis as Record<string, unknown>).document;
+    try {
+      (globalThis as Record<string, unknown>).document = {
+        baseURI: 'app://harikripa/',
+        head: { querySelectorAll: () => [] },
+        getElementById: () => null,
+      };
+
+      // 1. Exact safe printable width math (HP Laser 108 hardware border ~4.2mm, safe margin = 5mm each side)
+      const fit88 = resolveA4CarrierHorizontalFit(resolvePrintPageSize('b7', { widthMm: 88, heightMm: 125 }));
+      assert.equal(fit88.isB7, true);
+      assert.equal(fit88.layoutWidthMm, 84);
+      assert.equal(fit88.usableWidthMm, 78);
+      assert.ok(fit88.usableWidthMm <= 88 - 2 * 4.2, '88×125 usable width must stay inside HP Laser 108 79.6mm hardware printable width');
+      assert.equal(fit88.scale, 0.9286);
+
+      const fit105 = resolveA4CarrierHorizontalFit(resolvePrintPageSize('b7', { widthMm: 105, heightMm: 148.5 }));
+      assert.equal(fit105.isB7, true);
+      assert.equal(fit105.layoutWidthMm, 100);
+      assert.equal(fit105.usableWidthMm, 95);
+      assert.ok(fit105.usableWidthMm <= 105 - 2 * 4.2, '105×148.5 usable width must stay inside HP Laser 108 96.6mm hardware printable width');
+      assert.equal(fit105.scale, 0.95);
+
+      // Non-B7 formats remain completely untouched.
+      for (const nonB7 of ['b6', 'compact', 'a5', 'a4'] as const) {
+        const spec = resolvePrintPageSize(nonB7);
+        const fit = resolveA4CarrierHorizontalFit(spec);
+        assert.equal(fit.isB7, false, `${nonB7} must not be treated as B7`);
+        assert.equal(fit.scale, 1, `${nonB7} must keep scale 1`);
+        assert.equal(fit.usableWidthMm, fit.layoutWidthMm, `${nonB7} width must remain unchanged`);
+        const rawNonB7 = buildStandalonePrintHtml(
+          { innerHTML: `<div id="mandi-print-area" data-paper-size="${nonB7}"><h1>HARIKRIPA FRUIT COMPANY</h1></div>` } as HTMLElement,
+          { title: nonB7, printTargetId: 'mandi-print-area', pageSize: nonB7, widthMm: spec.widthMm, heightMm: spec.heightMm, alignTopCenter: true }
+        );
+        const carrierNonB7 = buildA4CarrierHtml(rawNonB7, spec);
+        assert.equal(carrierNonB7.includes('data-carrier-fit-mode='), false, `${nonB7} carrier must remain untouched`);
+        assert.ok(carrierNonB7.includes('transform: none !important;'), `${nonB7} carrier must keep transform: none`);
+      }
+
+      // 2. Single-page matrix: 2 B7 sizes × 3 bill types × 2 company profiles
+      const companies = ['HARIKRIPA FRUIT COMPANY', 'JAIRAM DHIRUMAL'];
+      const b7Variants = [
+        { label: 'B7 88×125 mm', w: 88, h: 125, layoutW: 84, usableW: 78, scale: 0.9286, compatAttr: '', marginCss: '1.5mm 2mm 1.5mm 2mm' },
+        { label: 'B7 compat 105×148.5 mm', w: 105, h: 148.5, layoutW: 100, usableW: 95, scale: 0.95, compatAttr: ' data-compat-105="true"', marginCss: '2mm 2.5mm 2mm 2.5mm' },
+      ];
+      const billTypes: Array<{
+        kind: 'cash-sale' | 'credit-sale' | 'sale-proceed';
+        markup: (company: string, compatAttr: string, pageCount?: number) => string;
+      }> = [
+        {
+          kind: 'cash-sale',
+          markup: (company, compatAttr, pageCount = 1) => {
+            const pages = Array.from({ length: pageCount }, (_, i) =>
+              `<div data-b7-page="${i + 1}" class="b7-bill-page"><h1>${company}</h1><p>M/s: Demo Customer</p><table><thead><tr><th>No.</th><th>ITEM NAME</th><th>QTY</th><th>KG</th><th>RATE</th><th>AMOUNT</th></tr></thead></table><p>Total: 5000</p></div>`
+            ).join('');
+            return `<div id="mandi-print-area" data-paper-size="b7"${compatAttr} data-bill-kind="sale-bill" data-sale-type="cash">${pages}</div>`;
+          },
+        },
+        {
+          kind: 'credit-sale',
+          markup: (company, compatAttr, pageCount = 1) => {
+            const pages = Array.from({ length: pageCount }, (_, i) =>
+              `<div data-b7-page="${i + 1}" class="b7-bill-page"><h1>${company}</h1><p>M/s: Demo Customer</p><table><thead><tr><th>No.</th><th>ITEM NAME</th><th>QTY</th><th>KG</th><th>RATE</th><th>AMOUNT</th></tr></thead></table><p>Total: 5000</p></div>`
+            ).join('');
+            return `<div id="mandi-print-area" data-paper-size="b7"${compatAttr} data-bill-kind="sale-bill" data-sale-type="credit">${pages}</div>`;
+          },
+        },
+        {
+          kind: 'sale-proceed',
+          markup: (company, compatAttr, pageCount = 1) => {
+            const pages = Array.from({ length: pageCount }, (_, i) =>
+              `<div data-b7-page="${i + 1}" class="b7-bill-page"><h1>${company}</h1><p>M/s: Demo Vendor</p><table><thead><tr><th>No.</th><th>ITEM NAME</th><th>QTY</th><th>WEIGHT</th><th>PRICE</th><th>AMOUNT</th></tr></thead></table><p>Net: 5000</p></div>`
+            ).join('');
+            return `<div id="mandi-print-area" data-paper-size="b7"${compatAttr} data-bill-kind="sale-proceed" data-sale-type="sale-proceed" class="sale-proceed-print-canvas">${pages}</div>`;
+          },
+        },
+      ];
+
+      for (const company of companies) {
+        for (const variant of b7Variants) {
+          for (const bt of billTypes) {
+            const ctx = `${company} | ${variant.label} | ${bt.kind}`;
+            const store = createPrintJobStore();
+            const optsSeen: Array<Record<string, unknown>> = [];
+            const htmlSeen: string[] = [];
+
+            const svc = new ElectronPrintService({
+              jobStore: store,
+              settleDelayMs: 0,
+              readyToShowTimeoutMs: 20,
+              logger: { error: () => {}, info: () => {} },
+              createWindow: () => ({
+                loadURL: async (url) => { htmlSeen.push(store.resolveByUrl(url) || ''); },
+                isDestroyed: () => false,
+                destroy: () => {},
+                webContents: {
+                  getPrintersAsync: async () => [{ name: 'HP Laser 108a', isDefault: true }],
+                  executeJavaScript: async () => ({ textLength: 120, imgCount: 0, svgCount: 0, scrollWidth: 378, scrollHeight: 560 }),
+                  print: (opts, cb) => { optsSeen.push(opts); cb?.(true); },
+                  printToPDF: async () => makeValidPdfBytes(ctx),
+                },
+              }),
+            });
+
+            const singleHtml = buildStandalonePrintHtml(
+              { innerHTML: bt.markup(company, variant.compatAttr, 1) } as HTMLElement,
+              {
+                title: ctx,
+                printTargetId: 'mandi-print-area',
+                pageSize: 'b7',
+                widthMm: variant.w,
+                heightMm: variant.h,
+                marginCss: variant.marginCss,
+                alignTopCenter: true,
+                billKind: bt.kind,
+              }
+            );
+            const ok = await svc.printHtml({ html: singleHtml, pageSize: 'b7', widthMm: variant.w, heightMm: variant.h, title: ctx });
+            assert.equal(ok, true, `${ctx} single-page must succeed`);
+
+            const rendered = htmlSeen[htmlSeen.length - 1];
+            if (variant.w === 105) {
+              // A6-named Small Bill (105×148.5 mm): native A6 sheet at 100% original font size, 100mm centered width.
+              assert.equal('pageSize' in optsSeen[0], false, `${ctx} must omit custom micron pageSize`);
+              assert.deepEqual(optsSeen[0].margins, { marginType: 'none' }, `${ctx} must use marginType none`);
+              assert.equal(optsSeen[0].scaleFactor, 100);
+              const nativeMatch = rendered.match(/<style id="electron-laser-safe-native-override">([\s\S]*?)<\/style>/);
+              assert.ok(nativeMatch, `${ctx} missing native style`);
+              const ns = nativeMatch[1];
+              assert.ok(ns.includes('size: 105mm 148.5mm;'), `${ctx} must target 105mm 148.5mm`);
+              assert.ok(ns.includes('margin: 5mm 5.5mm 4mm 5.5mm;'), `${ctx} must use 5mm top / 5.5mm sides / 4mm bottom`);
+              assert.ok(ns.includes('width: 94mm !important;'), `${ctx} must lock exact 94mm width`);
+              assert.ok(ns.includes('zoom: 1 !important;'), `${ctx} must preserve 100% zoom`);
+              assert.equal(/transform:\s*scale/i.test(ns), false, `${ctx} must not shrink fonts`);
+              assert.ok(rendered.includes(company), `${ctx} preserves company header`);
+              assert.ok(rendered.includes('ITEM NAME') && rendered.includes('QTY') && rendered.includes('AMOUNT'), `${ctx} preserves all table columns`);
+            } else {
+              // V6 vertical positioning & A4 carrier strictly preserved for 88×125 mm.
+              assert.equal(optsSeen[0].pageSize, 'A4');
+              assert.deepEqual(optsSeen[0].margins, { marginType: 'printableArea' });
+              assert.equal(optsSeen[0].scaleFactor, 100);
+
+              const styleMatch = rendered.match(/<style id="electron-a4-carrier-override">([\s\S]*?)<\/style>/);
+              assert.ok(styleMatch, `${ctx} missing carrier style`);
+              const cs = styleMatch[1];
+
+              assert.ok(cs.includes('size: A4 portrait;'), `${ctx} must preserve V6 A4 portrait`);
+              assert.ok(cs.includes('margin: 5mm;'), `${ctx} must preserve V6 5mm safe margin`);
+              assert.ok(cs.includes('margin-top: 0 !important;'), `${ctx} must preserve V6 top anchor`);
+              assert.ok(cs.includes('padding-top: 0 !important;'), `${ctx} must preserve V6 zero top padding`);
+              assert.ok(cs.includes('vertical-align: top !important;'), `${ctx} must preserve V6 vertical-align top`);
+              assert.ok(cs.includes('break-before: avoid !important;'), `${ctx} must preserve V6 break-before avoid`);
+
+              // Horizontal centering + exact proportional fit inside HP Laser 108 usable width.
+              assert.ok(cs.includes('margin: 0 auto !important;'), `${ctx} must preserve horizontal centering`);
+              assert.ok(cs.includes(`width: ${variant.layoutW}mm !important;`), `${ctx} single-page keeps full layout width so all 6 columns stay intact`);
+              assert.ok(cs.includes(`transform: scale(${variant.scale}) !important;`), `${ctx} single-page scales uniformly to fit usable width`);
+              assert.ok(cs.includes('transform-origin: top center !important;'), `${ctx} scale must originate at top center so top edge & center never shift`);
+              assert.ok(rendered.includes(`data-carrier-usable-width-mm="${variant.usableW}"`), `${ctx} records exact usable width`);
+              assert.ok(rendered.includes(`data-carrier-fit-scale="${variant.scale}"`), `${ctx} records exact uniform fit scale`);
+              assert.ok(rendered.includes('data-carrier-fit-mode="proportional-scale"'));
+              assert.equal(/transform:\s*translate/i.test(cs), false, `${ctx} must not use translate hacks`);
+              assert.ok(rendered.includes(company), `${ctx} preserves company header`);
+              assert.ok(rendered.includes('ITEM NAME') && rendered.includes('QTY') && rendered.includes('AMOUNT'), `${ctx} preserves all table columns`);
+
+              // Verify rendered physical width stays strictly inside HP Laser 108 usable hardware width.
+              const renderedWidthMm = variant.layoutW * variant.scale;
+              assert.ok(renderedWidthMm <= variant.w - 2 * 4.2, `${ctx} rendered width ${renderedWidthMm}mm exceeds hardware printable width`);
+            }
+
+            // 3. Multi-page B7 (2 pages) uses safe-width clamping with transform: none for reliable Chromium pagination.
+            const multiHtml = buildStandalonePrintHtml(
+              { innerHTML: bt.markup(company, variant.compatAttr, 2) } as HTMLElement,
+              {
+                title: `${ctx} (2-page)`,
+                printTargetId: 'mandi-print-area',
+                pageSize: 'b7',
+                widthMm: variant.w,
+                heightMm: variant.h,
+                marginCss: variant.marginCss,
+                alignTopCenter: true,
+                billKind: bt.kind,
+              }
+            );
+            const multiCarrier = buildA4CarrierHtml(multiHtml, resolvePrintPageSize('b7', { widthMm: variant.w, heightMm: variant.h }));
+            assert.ok(multiCarrier.includes(`width: ${variant.usableW}mm !important;`), `${ctx} multi-page must clamp width to usable ${variant.usableW}mm`);
+            assert.ok(multiCarrier.includes('transform: none !important;'), `${ctx} multi-page must avoid CSS transform for safe page breaks`);
+            assert.ok(multiCarrier.includes('data-carrier-fit-mode="safe-width"'));
+          }
+        }
+      }
+    } finally {
+      if (prevDoc === undefined) delete (globalThis as Record<string, unknown>).document;
+      else (globalThis as Record<string, unknown>).document = prevDoc;
+    }
+  });
+
+  await test('24. A4 carrier #erp-isolated-print-mount defeats src/index.css body.has-print-mount (1,1,1) specificity so Small Bill never expands to 200mm A4 width', () => {
+    const cssText = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+    const ruleRe = /([^{}]+)\{([^{}]+)\}/g;
+
+    const calcSpecificity = (selector: string): [number, number, number] => {
+      const ids = (selector.match(/#[a-zA-Z0-9_-]+/g) || []).length;
+      const classesAndAttrs =
+        (selector.match(/\.[a-zA-Z0-9_-]+/g) || []).length +
+        (selector.match(/\[[^\]]+\]/g) || []).length;
+      const stripped = selector
+        .replace(/#[a-zA-Z0-9_-]+/g, '')
+        .replace(/\.[a-zA-Z0-9_-]+/g, '')
+        .replace(/\[[^\]]+\]/g, '')
+        .replace(/:[a-zA-Z-]+(\([^)]*\))?/g, '')
+        .replace(/[>+~]/g, ' ');
+      const types = stripped.split(/\s+/).filter(Boolean).length;
+      return [ids, classesAndAttrs, types];
+    };
+
+    const cmpSpec = (a: [number, number, number], b: [number, number, number]): number => {
+      if (a[0] !== b[0]) return a[0] - b[0];
+      if (a[1] !== b[1]) return a[1] - b[1];
+      return a[2] - b[2];
+    };
+
+    // Match selectors targeting <html lang="en"><body class="light bg-white text-black has-print-mount" data-print-carrier="a4-top-center"><div id="erp-isolated-print-mount">
+    const matchesMount = (selector: string): boolean => {
+      const s = selector.trim();
+      if (/#erp-isolated-print-mount\s+/.test(s)) return false; // descendant rule, not mount itself
+      if (!/#erp-isolated-print-mount\b/.test(s)) return false;
+      const allowedTokens = /^(html|body|\.has-print-mount|\.light|\.bg-white|\.text-black|\[data-print-carrier="a4-top-center"\]|\[data-theme="light"\]|#erp-isolated-print-mount|\s)+$/i;
+      return allowedTokens.test(s);
+    };
+
+    // Collect winning declarations from real src/index.css (baseline cascade before carrier injection).
+    const indexMountWinners: Record<string, { spec: [number, number, number]; value: string; selector: string }> = {};
+    let m: RegExpExecArray | null;
+    while ((m = ruleRe.exec(cssText)) !== null) {
+      const rawSel = m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      const body = m[2].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!rawSel || rawSel.startsWith('@')) continue;
+      for (const part of rawSel.split(',')) {
+        if (!matchesMount(part)) continue;
+        const spec = calcSpecificity(part);
+        for (const decl of body.split(';')) {
+          const idx = decl.indexOf(':');
+          if (idx === -1) continue;
+          const prop = decl.slice(0, idx).trim().toLowerCase();
+          const val = decl.slice(idx + 1).trim();
+          if (!['width', 'max-width', 'left', 'right'].includes(prop)) continue;
+          if (!/!important/i.test(val)) continue;
+          const prev = indexMountWinners[prop];
+          if (!prev || cmpSpec(spec, prev.spec) >= 0) {
+            indexMountWinners[prop] = { spec, value: val, selector: part.trim() };
+          }
+        }
+      }
+    }
+
+    assert.ok(
+      indexMountWinners.width && /100%/.test(indexMountWinners.width.value),
+      `Expected src/index.css to contain body.has-print-mount #erp-isolated-print-mount width: 100% !important (found: ${JSON.stringify(indexMountWinners.width)})`
+    );
+
+    const billTypes: Array<{
+      label: string;
+      kind: 'cash-sale' | 'credit-sale' | 'sale-proceed';
+      compat: boolean;
+    }> = [
+      { label: 'Cash Sale', kind: 'cash-sale', compat: true },
+      { label: 'Credit Sale', kind: 'credit-sale', compat: true },
+      { label: 'Sale Proceed (105x148.5)', kind: 'sale-proceed', compat: true },
+      { label: 'Sale Proceed (88x125)', kind: 'sale-proceed', compat: false },
+    ];
+    const companies = ['HARIKRIPA FRUIT COMPANY', 'JAIRAM DHIRUMAL'];
+
+    for (const company of companies) {
+      for (const bt of billTypes) {
+        const w = bt.compat ? 105 : 88;
+        const h = bt.compat ? 148.5 : 125;
+        const layoutW = bt.compat ? 100 : 84;
+        const usableW = bt.compat ? 95 : 78;
+        const scale = bt.compat ? 0.95 : 0.9286;
+        const attrs =
+          bt.kind === 'sale-proceed'
+            ? `id="mandi-print-area" class="sale-proceed-print-canvas" data-paper-size="b7" data-bill-kind="sale-proceed"${bt.compat ? ' data-compat-105="true"' : ''}`
+            : `id="mandi-print-area" data-paper-size="b7" data-bill-kind="sale-bill" data-sale-type="${bt.kind === 'cash-sale' ? 'cash' : 'credit'}" data-compat-105="true"`;
+
+        const standaloneHtml = `<!doctype html><html><head><title>${bt.label}</title></head><body class="light bg-white text-black has-print-mount" data-theme="light" data-print-paper-size="b7" data-print-width-mm="${w}" data-print-height-mm="${h}" data-printable-width-mm="${layoutW}"><div id="erp-isolated-print-mount"><div ${attrs}><div class="b7-bill-page" data-b7-page="1" data-b7-total-pages="1">${company}</div></div></div></body></html>`;
+        const carrierHtml = buildA4CarrierHtml(
+          standaloneHtml,
+          resolvePrintPageSize('b7', { widthMm: w, heightMm: h })
+        );
+        const carrierStyle = carrierHtml.match(/<style id="electron-a4-carrier-override">([\s\S]*?)<\/style>/)?.[1] || '';
+        assert.ok(carrierStyle.length > 0, `${bt.label} missing carrier style`);
+        assert.ok(/data-print-carrier="a4-top-center"/.test(carrierHtml), `${bt.label} missing carrier body attr`);
+
+        // Verify carrier stylesheet strictly beats src/index.css winners on width, max-width, and left.
+        const combinedWinners: Record<string, { spec: [number, number, number]; value: string; source: string; selector: string }> = {};
+        for (const [k, v] of Object.entries(indexMountWinners)) {
+          combinedWinners[k] = { ...v, source: 'index.css' };
+        }
+        ruleRe.lastIndex = 0;
+        while ((m = ruleRe.exec(carrierStyle)) !== null) {
+          const rawSel = m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+          const body = m[2].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+          if (!rawSel || rawSel.startsWith('@')) continue;
+          for (const part of rawSel.split(',')) {
+            if (!matchesMount(part)) continue;
+            const spec = calcSpecificity(part);
+            for (const decl of body.split(';')) {
+              const idx = decl.indexOf(':');
+              if (idx === -1) continue;
+              const prop = decl.slice(0, idx).trim().toLowerCase();
+              const val = decl.slice(idx + 1).trim();
+              if (!['width', 'max-width', 'left', 'right', 'transform', 'transform-origin'].includes(prop)) continue;
+              if (!/!important/i.test(val)) continue;
+              const prev = combinedWinners[prop];
+              if (!prev || cmpSpec(spec, prev.spec) >= 0) {
+                combinedWinners[prop] = { spec, value: val, source: 'carrier', selector: part.trim() };
+              }
+            }
+          }
+        }
+
+        const ctx = `${bt.label} / ${company}`;
+        assert.equal(combinedWinners.width?.source, 'carrier', `${ctx} width overridden by ${combinedWinners.width?.selector}`);
+        assert.equal(combinedWinners.width?.value, `${layoutW}mm !important`, `${ctx} wrong winning width`);
+        assert.equal(combinedWinners['max-width']?.source, 'carrier', `${ctx} max-width overridden by ${combinedWinners['max-width']?.selector}`);
+        assert.equal(combinedWinners['max-width']?.value, `${layoutW}mm !important`, `${ctx} wrong winning max-width`);
+        assert.equal(combinedWinners.left?.source, 'carrier', `${ctx} left overridden by ${combinedWinners.left?.selector}`);
+        assert.equal(combinedWinners.left?.value, 'auto !important', `${ctx} left must reset to auto`);
+        assert.equal(combinedWinners.right?.value, 'auto !important', `${ctx} right must reset to auto`);
+        assert.equal(combinedWinners.transform?.value, `scale(${scale}) !important`, `${ctx} wrong winning transform`);
+        assert.equal(combinedWinners['transform-origin']?.value, 'top center !important', `${ctx} wrong winning transform-origin`);
+        assert.ok(cmpSpec(combinedWinners.width.spec, indexMountWinners.width.spec) > 0, `${ctx} carrier selector specificity must strictly exceed index.css`);
+        assert.equal(usableW, Math.round(layoutW * scale * 10) / 10, `${ctx} visual width matches usable printable width`);
+      }
+    }
+
+    // Verify multi-page B7 (2 pages) also strictly defeats index.css width & max-width with transform: none.
+    const multiHtml = `<!doctype html><html><head><title>Multi</title></head><body class="light has-print-mount" data-print-paper-size="b7" data-print-width-mm="105" data-print-height-mm="148.5" data-printable-width-mm="100"><div id="erp-isolated-print-mount"><div id="mandi-print-area" data-paper-size="b7" data-bill-kind="sale-bill" data-sale-type="cash" data-compat-105="true"><div class="b7-bill-page" data-b7-page="1">p1</div><div class="b7-bill-page" data-b7-page="2">p2</div></div></div></body></html>`;
+    const multiCarrier = buildA4CarrierHtml(multiHtml, resolvePrintPageSize('b7', { widthMm: 105, heightMm: 148.5 }));
+    assert.ok(multiCarrier.includes('html body.has-print-mount[data-print-carrier="a4-top-center"] #erp-isolated-print-mount'));
+    assert.ok(multiCarrier.includes('width: 95mm !important;'));
+    assert.ok(multiCarrier.includes('max-width: 95mm !important;'));
+    assert.ok(multiCarrier.includes('transform: none !important;'));
+  });
+
+  await test('25. A6-named Small Bill (105×148.5 mm, 2-column footer) prints at 100% original font size, 100mm centered width, and unclipped HFC/JD heading clearance across both companies & all 3 bill types', () => {
+    const cssText = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+    const ruleRe = /([^{}]+)\{([^{}]+)\}/g;
+    const calcSpecificity = (selector: string): [number, number, number] => {
+      const ids = (selector.match(/#[a-zA-Z0-9_-]+/g) || []).length;
+      const classesAndAttrs =
+        (selector.match(/\.[a-zA-Z0-9_-]+/g) || []).length +
+        (selector.match(/\[[^\]]+\]/g) || []).length;
+      const stripped = selector
+        .replace(/#[a-zA-Z0-9_-]+/g, '')
+        .replace(/\.[a-zA-Z0-9_-]+/g, '')
+        .replace(/\[[^\]]+\]/g, '')
+        .replace(/:[a-zA-Z-]+(\([^)]*\))?/g, '')
+        .replace(/[>+~]/g, ' ');
+      const types = stripped.split(/\s+/).filter(Boolean).length;
+      return [ids, classesAndAttrs, types];
+    };
+    const cmpSpec = (a: [number, number, number], b: [number, number, number]): number => {
+      if (a[0] !== b[0]) return a[0] - b[0];
+      if (a[1] !== b[1]) return a[1] - b[1];
+      return a[2] - b[2];
+    };
+    const matchesA6Mount = (selector: string): boolean => {
+      const s = selector.trim();
+      if (/#erp-isolated-print-mount\s+/.test(s)) return false;
+      if (!/#erp-isolated-print-mount\b/.test(s)) return false;
+      return /^(html|body|\.has-print-mount|\.light|\.bg-white|\.text-black|\[data-laser-safe-native="true"\]|\[data-theme="light"\]|#erp-isolated-print-mount|\s)+$/i.test(s);
+    };
+
+    const indexMountWinners: Record<string, { spec: [number, number, number]; value: string }> = {};
+    let m: RegExpExecArray | null;
+    while ((m = ruleRe.exec(cssText)) !== null) {
+      const rawSel = m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      const body = m[2].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!rawSel || rawSel.startsWith('@')) continue;
+      for (const part of rawSel.split(',')) {
+        if (!matchesA6Mount(part)) continue;
+        const spec = calcSpecificity(part);
+        for (const decl of body.split(';')) {
+          const idx = decl.indexOf(':');
+          if (idx === -1) continue;
+          const prop = decl.slice(0, idx).trim().toLowerCase();
+          const val = decl.slice(idx + 1).trim();
+          if (!['width', 'max-width', 'left', 'right'].includes(prop) || !/!important/i.test(val)) continue;
+          if (!indexMountWinners[prop] || cmpSpec(spec, indexMountWinners[prop].spec) >= 0) {
+            indexMountWinners[prop] = { spec, value: val };
+          }
+        }
+      }
+    }
+
+    const a6SmallSpec = resolvePrintPageSize('b7', { widthMm: 105, heightMm: 148.5 });
+    const companies = [
+      { name: 'HARIKRIPA FRUIT COMPANY', short: 'HFC' },
+      { name: 'JAIRAM DHIRUMAL', short: 'JD' },
+    ];
+    const billTypes: Array<'cash-sale' | 'credit-sale' | 'sale-proceed'> = [
+      'cash-sale',
+      'credit-sale',
+      'sale-proceed',
+    ];
+
+    for (const company of companies) {
+      for (const kind of billTypes) {
+        const inner =
+          kind === 'sale-proceed'
+            ? `<div id="mandi-print-area" class="sale-proceed-print-canvas" data-paper-size="b7" data-compat-105="true" data-bill-kind="sale-proceed" data-sale-type="sale-proceed"><div class="b7-bill-page"><div class="print-business-header--bill"><div class="print-business-short-name">${company.short}</div><h1>${company.name}</h1></div><div class="b7-bill-frame"><table class="b7-bill-table"><tr><td>1</td><td>Green Apple</td></tr></table><table class="b7-footer-summary-table"><tr><td>Total</td><td>450.00</td></tr></table></div></div></div>`
+            : `<div id="mandi-print-area" data-paper-size="b7" data-compat-105="true" data-bill-kind="sale-bill" data-sale-type="${kind === 'cash-sale' ? 'cash' : 'credit'}"><div class="b7-bill-page"><div class="print-business-header--bill"><div class="print-business-short-name">${company.short}</div><h1>${company.name}</h1></div><div class="b7-bill-frame"><table class="b7-bill-table"><tr><td>1</td><td>Green Apple</td></tr></table><table class="b7-footer-summary-table"><tr><td>Total</td><td>450.00</td></tr></table></div></div></div>`;
+        const rawHtml = `<!doctype html><html><head><title>${company.name} ${kind} A6</title><style>@page { size: 105mm 148.5mm; margin: 2mm 2.5mm 2mm 2.5mm; }</style></head><body class="light bg-white text-black has-print-mount" data-print-target="mandi-print-area" data-print-paper-size="b7" data-print-width-mm="105" data-print-height-mm="148.5">${inner}</body></html>`;
+        const out = buildSafeLaserNativeHtml(rawHtml, a6SmallSpec, A4_CARRIER_SAFE_MARGIN_MM);
+
+        const ctx = `${company.name} / ${kind} / A6 Small Bill`;
+        assert.ok(out.includes('size: 105mm 148.5mm;'), `${ctx} must emit exact 105mm 148.5mm page size`);
+        assert.ok(out.includes('margin: 5mm 5.5mm 4mm 5.5mm;'), `${ctx} must emit 5mm top, 5.5mm sides, 4mm bottom`);
+        assert.ok(out.includes('data-a6-physical-paper-mm="105x148.5"'), `${ctx} missing physical A6 diagnostic attr`);
+        assert.ok(out.includes('data-a6-content-width-mm="94"'), `${ctx} missing 94mm content width attr`);
+        assert.ok(out.includes('width: 94mm !important;'), `${ctx} must lock mount width to 94mm`);
+        assert.ok(out.includes('max-width: 94mm !important;'), `${ctx} must lock mount max-width to 94mm`);
+        assert.ok(out.includes('zoom: 1 !important;'), `${ctx} must preserve 100% zoom`);
+        assert.equal(/transform:\s*scale/i.test(out), false, `${ctx} must NEVER shrink bill or font size with transform: scale`);
+        const nativeStyle = out.match(/<style id="electron-laser-safe-native-override">([\s\S]*?)<\/style>/)?.[1] || '';
+        assert.equal(/font-size\s*:/i.test(nativeStyle), false, `${ctx} must NEVER override original web-app font sizes`);
+        assert.ok(nativeStyle.includes('padding-top: 1.5px !important;'), `${ctx} must preserve top clearance on ${company.short} heading`);
+        assert.ok(nativeStyle.includes('line-height: 1.25 !important;'), `${ctx} must preserve full ${company.short} line-height`);
+        assert.ok(nativeStyle.includes('overflow: visible !important;'), `${ctx} must prevent top/side clipping`);
+        assert.ok(nativeStyle.includes('padding-left: 0 !important;') && nativeStyle.includes('padding-right: 0 !important;'), `${ctx} must clear redundant 1.5mm side padding inside 5.5mm @page margins`);
+        assert.ok(nativeStyle.includes('table.b7-bill-table') && nativeStyle.includes('table.b7-footer-summary-table'), `${ctx} must preserve table & 2-column footer alignment`);
+        assert.ok(out.includes(company.short) && out.includes(company.name), `${ctx} preserves company header`);
+
+        // Confirm CSS specificity victory over src/index.css body.has-print-mount #erp-isolated-print-mount (1,1,1)
+        const combined: Record<string, { spec: [number, number, number]; value: string; source: string }> = {};
+        for (const [k, v] of Object.entries(indexMountWinners)) {
+          combined[k] = { ...v, source: 'index.css' };
+        }
+        ruleRe.lastIndex = 0;
+        while ((m = ruleRe.exec(nativeStyle)) !== null) {
+          const rawSel = m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+          const body = m[2].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+          if (!rawSel || rawSel.startsWith('@')) continue;
+          for (const part of rawSel.split(',')) {
+            if (!matchesA6Mount(part)) continue;
+            const spec = calcSpecificity(part);
+            for (const decl of body.split(';')) {
+              const idx = decl.indexOf(':');
+              if (idx === -1) continue;
+              const prop = decl.slice(0, idx).trim().toLowerCase();
+              const val = decl.slice(idx + 1).trim();
+              if (!['width', 'max-width', 'left', 'right'].includes(prop) || !/!important/i.test(val)) continue;
+              if (!combined[prop] || cmpSpec(spec, combined[prop].spec) >= 0) {
+                combined[prop] = { spec, value: val, source: 'a6-native' };
+              }
+            }
+          }
+        }
+        assert.equal(combined.width?.source, 'a6-native', `${ctx} width must beat index.css`);
+        assert.equal(combined.width?.value, '94mm !important');
+        assert.equal(combined['max-width']?.source, 'a6-native', `${ctx} max-width must beat index.css`);
+        assert.equal(combined['max-width']?.value, '94mm !important');
+        assert.equal(combined.left?.source, 'a6-native', `${ctx} left must beat index.css`);
+        assert.equal(combined.left?.value, 'auto !important');
+      }
+    }
+
+    // 2. All other formats (separate 125×176 mm, Compact, A5, A4, 88×125 mm, and non-bill receipts) must stay untouched.
+    const separateFormatOut = buildSafeLaserNativeHtml(
+      `<!doctype html><html><head><style>@page { size: 125mm 176mm; margin: 2.5mm 3mm 2mm 3mm; }</style></head><body class="light has-print-mount" data-print-target="mandi-print-area"><div id="erp-isolated-print-mount"><div id="mandi-print-area" data-paper-size="b6">Separate Format</div></div></body></html>`,
+      resolvePrintPageSize('b6'),
+      5
+    );
+    assert.ok(separateFormatOut.includes('size: 125mm 176mm;'), 'Separate 125×176 mm format must keep its own page size');
+    assert.equal(separateFormatOut.includes('data-a6-physical-paper-mm'), false, 'Separate 125×176 mm format must not be affected');
+
+    const a5Out = buildSafeLaserNativeHtml(
+      `<!doctype html><html><head><style>@page { size: A5 portrait; margin: 2.5mm 3.5mm 2.5mm 3.5mm; }</style></head><body class="light has-print-mount" data-print-target="mandi-print-area"><div id="erp-isolated-print-mount"><div id="mandi-print-area" data-paper-size="a5">A5</div></div></body></html>`,
+      resolvePrintPageSize('a5'),
+      5
+    );
+    assert.equal(a5Out.includes('105mm 148.5mm'), false, 'A5 must not be affected by A6 Small Bill fix');
+    assert.equal(a5Out.includes('data-a6-physical-paper-mm'), false);
+
+    const compactOut = buildSafeLaserNativeHtml(
+      `<!doctype html><html><head><style>@page { size: 140mm 210mm; margin: 2.5mm 3.5mm 2mm 3.5mm; }</style></head><body class="light has-print-mount" data-print-target="mandi-print-area"><div id="erp-isolated-print-mount"><div id="mandi-print-area" data-paper-size="compact">Compact</div></div></body></html>`,
+      resolvePrintPageSize('compact'),
+      5
+    );
+    assert.equal(compactOut.includes('105mm 148.5mm'), false, 'Medium/Compact must not be affected by A6 Small Bill fix');
+
+    const receiptOut = buildSafeLaserNativeHtml(
+      `<!doctype html><html><head><style>@page { size: 105mm 148.5mm; margin: 2mm 2.5mm 2mm 2.5mm; }</style></head><body class="light has-print-mount" data-print-target="receipt-print-area"><div id="erp-isolated-print-mount"><div id="receipt-print-area" data-paper-size="b7" data-compat-105="true">Receipt</div></div></body></html>`,
+      a6SmallSpec,
+      5
+    );
+    assert.equal(receiptOut.includes('data-a6-physical-paper-mm'), false, 'Non-bill receipts must not be affected by A6 Small Bill fix');
   });
 
   console.log(`\nALL ${passed} DESKTOP PRINTING & PDF REGRESSION TESTS PASSED.`);

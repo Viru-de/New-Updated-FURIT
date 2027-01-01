@@ -308,17 +308,45 @@ export function isDriverSafeStandardPaperSize(sizeSpec: ElectronPrintSizeOption)
   return typeof sizeSpec.pageSize === 'string';
 }
 
+export const A6_SMALL_BILL_WIDTH_MM = 105;
+export const A6_SMALL_BILL_HEIGHT_MM = 148.5;
+export const A6_SMALL_BILL_TOP_MARGIN_MM = 5;
+export const A6_SMALL_BILL_SIDE_MARGIN_MM = 5.5;
+export const A6_SMALL_BILL_BOTTOM_MARGIN_MM = 4;
+export const A6_SMALL_BILL_CONTENT_WIDTH_MM = 94;
+
 /**
- * Returns true only when a paper format falls physically outside standard A4 office
- * laser hardware media limits (HP Laser 108 supports 76×127 mm to 216×356 mm).
+ * Matches the existing A6-named Small Bill format (105 × 148.5 mm, 2-column footer).
+ * Excludes the 88 × 125 mm format (which is shorter than HP Laser 108's 127 mm minimum)
+ * and excludes all other print formats.
+ */
+export function isA6SmallBill105Spec(sizeSpec: ElectronPrintSizeOption): boolean {
+  return (
+    sizeSpec.label.trim().toUpperCase().startsWith('B7') &&
+    sizeSpec.widthMm === A6_SMALL_BILL_WIDTH_MM &&
+    sizeSpec.heightMm >= 145 &&
+    sizeSpec.heightMm <= 150
+  );
+}
+
+/**
+ * Returns true when a paper format must use the A4 top-center carrier on standard
+ * A4 office laser printers (e.g. HP Laser 108, hardware media limits 76×127 mm to 216×356 mm).
  *
- * - Small Bill 88×125 mm -> true (125 mm < 127 mm minimum length -> needs A4 carrier)
- * - Small Bill 105×148.5 mm, B6 (125×176 mm), Compact (140×210 mm), A5, A4 -> false
- *   (prints natively first to match the working web app; only falls back to A4 carrier
- *   if the Windows printer driver rejects the job with 0x80040004 / 0x800705b4).
+ * - A6-named Small Bill (105 × 148.5 mm) -> false
+ *   Because 148.5 mm exceeds HP Laser 108's 127 mm minimum length, printing natively at
+ *   105 × 148.5 mm with `zoom: 1; transform: none;` preserves 100% original web-app font
+ *   sizes, 100 mm centered width, unclipped HFC/JD heading clearance (5 mm top margin),
+ *   and eliminates the ~0.48× A4-to-A6 shrink that left the lower half blank.
+ * - 88 × 125 mm Small Bill -> true (physically shorter than 127 mm minimum length).
+ * - Other formats (125×176 mm, Compact 140×210 mm, A5, A4) -> false.
  */
 export function requiresA4CarrierForLaserPrinter(sizeSpec: ElectronPrintSizeOption): boolean {
   if (isDriverSafeStandardPaperSize(sizeSpec)) return false;
+  if (isA6SmallBill105Spec(sizeSpec)) return false;
+  if (sizeSpec.label.trim().toUpperCase().startsWith('B7')) {
+    return true;
+  }
   return (
     sizeSpec.widthMm < HP_LASER_MIN_WIDTH_MM ||
     sizeSpec.heightMm < HP_LASER_MIN_HEIGHT_MM ||
@@ -572,14 +600,72 @@ const A4_CARRIER_CONTAINER_SELECTORS = [
   '#erp-isolated-print-mount #report-print-area',
 ].join(',\n    ');
 
+export interface CarrierHorizontalFitSpec {
+  isB7: boolean;
+  layoutWidthMm: number;
+  usableWidthMm: number;
+  scale: number;
+  safeSideMarginMm: number;
+}
+
+/**
+ * Computes the usable horizontal printable width on an A4 office laser carrier
+ * after reserving safe left/right hardware margins (HP Laser 108 unprintable border
+ * is ~4.2 mm per side; we reserve `A4_CARRIER_SAFE_MARGIN_MM` = 5 mm per side).
+ *
+ * - Small Bill (B7 88×125 mm): layout 84 mm -> usable 78 mm (scale 0.9286)
+ * - Small Bill (B7 105×148.5 mm): layout 100 mm -> usable 95 mm (scale 0.95)
+ *   (matches V5's effective printable width: 105 - 5 - 5 = 95 mm)
+ * - All non-B7 formats (B6, Compact, A5, A4, statements): unchanged (scale 1).
+ */
+export function resolveA4CarrierHorizontalFit(
+  sizeSpec: ElectronPrintSizeOption,
+  html?: string,
+  safeSideMarginMm: number = A4_CARRIER_SAFE_MARGIN_MM
+): CarrierHorizontalFitSpec {
+  const layoutWidthMm = resolvePrintableWidthMmForSpec(sizeSpec, html);
+  const isB7 = sizeSpec.label.trim().toUpperCase().startsWith('B7');
+  if (!isB7) {
+    return {
+      isB7: false,
+      layoutWidthMm,
+      usableWidthMm: layoutWidthMm,
+      scale: 1,
+      safeSideMarginMm,
+    };
+  }
+  const usableWidthMm = Math.min(
+    layoutWidthMm,
+    Math.max(40, sizeSpec.widthMm - safeSideMarginMm * 2)
+  );
+  const rawScale = layoutWidthMm > 0 ? usableWidthMm / layoutWidthMm : 1;
+  const scale =
+    Number.isFinite(rawScale) && rawScale > 0 && rawScale < 1
+      ? Number(rawScale.toFixed(4))
+      : 1;
+  return {
+    isB7: true,
+    layoutWidthMm,
+    usableWidthMm,
+    scale,
+    safeSideMarginMm,
+  };
+}
+
 /**
  * Wraps an already-rendered bill HTML document inside a driver-safe A4 portrait
- * carrier sheet while locking the bill itself to its exact physical printable width
- * at 100% scale, flush to the TOP-LEFT printable corner (never centered, never resized,
- * zero unintended vertical offset).
+ * carrier sheet while keeping V6's exact top-center vertical anchor untouched.
  *
- * Used strictly for physical printing on A4 laser printers (such as HP Laser 108)
- * that cannot accept custom sub-A5 paper dimensions like 88×125 mm.
+ * For Small Bill (B7: both 88×125 mm and compat 105×148.5 mm), ensures the
+ * complete original bill fits within the usable printable width after HP Laser 108's
+ * 5 mm left/right hardware margins (78 mm for 88×125, 95 mm for 105×148.5):
+ * - Single-page B7: preserves full layout width (84 mm / 100 mm) so all 6 table
+ *   columns keep exact proportions and applies uniform `transform: scale(...)`
+ *   with `transform-origin: top center` (zero vertical or horizontal shift).
+ * - Multi-page B7: uses `width: ${usableWidthMm}mm` with `transform: none` so
+ *   Chromium page-break pagination stays completely reliable.
+ *
+ * Non-B7 formats (B6, Compact, A5, A4, statements) are completely unchanged.
  * Download PDF NEVER passes through this function and keeps exact native PDF dimensions.
  */
 export function buildA4CarrierHtml(
@@ -587,13 +673,37 @@ export function buildA4CarrierHtml(
   sizeSpec: ElectronPrintSizeOption,
   explicitPrintableWidthMm?: number
 ): string {
-  const printableWidthMm =
+  const fit =
     typeof explicitPrintableWidthMm === 'number' &&
     Number.isFinite(explicitPrintableWidthMm) &&
     explicitPrintableWidthMm >= 40 &&
     explicitPrintableWidthMm <= 210
-      ? explicitPrintableWidthMm
-      : resolvePrintableWidthMmForSpec(sizeSpec, html);
+      ? {
+          isB7: sizeSpec.label.trim().toUpperCase().startsWith('B7'),
+          layoutWidthMm: explicitPrintableWidthMm,
+          usableWidthMm: sizeSpec.label.trim().toUpperCase().startsWith('B7')
+            ? Math.min(
+                explicitPrintableWidthMm,
+                Math.max(40, sizeSpec.widthMm - A4_CARRIER_SAFE_MARGIN_MM * 2)
+              )
+            : explicitPrintableWidthMm,
+          scale: sizeSpec.label.trim().toUpperCase().startsWith('B7')
+            ? Number(
+                Math.min(
+                  1,
+                  Math.max(40, sizeSpec.widthMm - A4_CARRIER_SAFE_MARGIN_MM * 2) /
+                    explicitPrintableWidthMm
+                ).toFixed(4)
+              )
+            : 1,
+          safeSideMarginMm: A4_CARRIER_SAFE_MARGIN_MM,
+        }
+      : resolveA4CarrierHorizontalFit(sizeSpec, html, A4_CARRIER_SAFE_MARGIN_MM);
+  const printableWidthMm = fit.layoutWidthMm;
+  const b7PageCount = fit.isB7 ? (html.match(/data-b7-page\s*=\s*"/gi) || []).length : 0;
+  const useProportionalScale = fit.isB7 && fit.scale < 1 && b7PageCount <= 1;
+  const mountWidthMm = fit.isB7 && !useProportionalScale ? fit.usableWidthMm : fit.layoutWidthMm;
+  const mountTransformCss = useProportionalScale ? `scale(${fit.scale})` : 'none';
   const billKind = detectBillKindFromPrintHtml(html);
   const billKindCss = buildBillKindLaserCss(billKind);
 
@@ -627,14 +737,19 @@ export function buildA4CarrierHtml(
       page-break-before: auto !important;
       overflow: visible !important;
     }
+    html body.has-print-mount[data-print-carrier="a4-top-center"] #erp-isolated-print-mount,
+    body.has-print-mount #erp-isolated-print-mount,
     #erp-isolated-print-mount {
       display: block !important;
       position: static !important;
+      left: auto !important;
+      right: auto !important;
       top: 0 !important;
       bottom: auto !important;
       box-sizing: border-box !important;
-      width: ${printableWidthMm}mm !important;
-      max-width: 100% !important;
+      width: ${mountWidthMm}mm !important;
+      max-width: ${mountWidthMm}mm !important;
+      min-width: 0 !important;
       height: auto !important;
       min-height: 0 !important;
       max-height: none !important;
@@ -650,7 +765,7 @@ export function buildA4CarrierHtml(
       padding-left: 0 !important;
       vertical-align: top !important;
       zoom: 1 !important;
-      transform: none !important;
+      transform: ${mountTransformCss} !important;
       transform-origin: top center !important;
       break-before: avoid !important;
       page-break-before: avoid !important;
@@ -722,10 +837,13 @@ export function buildA4CarrierHtml(
 
   let out = html;
   // Annotate <body> for diagnostics, preview clarity, and automated regression checks.
+  const b7DiagAttrs = fit.isB7
+    ? ` data-carrier-usable-width-mm="${fit.usableWidthMm}" data-carrier-fit-scale="${useProportionalScale ? fit.scale : 1}" data-carrier-fit-mode="${useProportionalScale ? 'proportional-scale' : 'safe-width'}"`
+    : '';
   if (/<body\b/i.test(out)) {
     out = out.replace(
       /<body\b([^>]*)>/i,
-      `<body$1 data-print-carrier="a4-top-center" data-carrier-align="top-center" data-carrier-bill-kind="${billKind}" data-carrier-margin-mm="${A4_CARRIER_SAFE_MARGIN_MM}" data-requested-paper-mm="${sizeSpec.widthMm}x${sizeSpec.heightMm}" data-carrier-printable-width-mm="${printableWidthMm}">`
+      `<body$1 data-print-carrier="a4-top-center" data-carrier-align="top-center" data-carrier-bill-kind="${billKind}" data-carrier-margin-mm="${A4_CARRIER_SAFE_MARGIN_MM}" data-requested-paper-mm="${sizeSpec.widthMm}x${sizeSpec.heightMm}" data-carrier-printable-width-mm="${printableWidthMm}"${b7DiagAttrs}>`
     );
   }
   const styleTag = `<style id="electron-a4-carrier-override">${carrierCss}</style>`;
@@ -756,40 +874,147 @@ function parsePageMarginShorthandMm(raw: string, minMm: number): string {
 }
 
 /**
- * Ensures native direct-print HTML (for B7 105×148.5, B6, Compact, A5, A4, and all
- * 4 statement formats) maintains at least `minMarginMm` (default 5 mm) on every side
- * when printing to an office laser printer like HP Laser 108 whose physical unprintable
- * border is ~4.2 mm.
+ * Ensures native direct-print HTML maintains safe margins on every side when printing
+ * to an office laser printer like HP Laser 108 whose physical unprintable border is ~4.2 mm.
  *
- * Preserves exact horizontal centering (`margin: 0 auto`) and larger statement margins
- * (e.g. A4 Long/Short ST 7mm/6mm/9mm) verbatim while keeping the bill anchored cleanly
- * at the top printable origin with zero horizontal or vertical clipping.
- * Download PDF NEVER calls this helper.
+ * For the existing A6-named Small Bill format (105 × 148.5 mm, 2-column footer,
+ * `#mandi-print-area[data-paper-size="b7"][data-compat-105="true"]`):
+ * - Matches `@page` directly to `105mm 148.5mm` with `margin: 5mm 5.5mm 4mm 5.5mm`:
+ *   - 5 mm top safely clears HP Laser 108's ~4.2 mm hardware top cutoff so HFC/JD is never clipped.
+ *   - 5.5 mm left/right keeps both outer vertical border lines completely inside HP Laser 108's
+ *     horizontal printable area (~6.2 mm left / ~2.9 mm right observed cutoff) while centered at 94 mm.
+ *   - 4 mm bottom prevents unnecessary blank space below the bill.
+ * - Defeats `src/index.css`'s `body.has-print-mount #erp-isolated-print-mount` (1,1,1) rule
+ *   so `#erp-isolated-print-mount` locks cleanly to 94 mm at `zoom: 1; transform: none;`
+ *   (100% original web-app font sizes, zero shrinking).
+ * - Clears redundant outer horizontal/vertical padding across Cash Sale, Credit Sale, and
+ *   Sale Proceed so all 6 table columns, borders, totals, and the 2-column footer align identically.
+ * - Leaves all other print formats, Download PDF, and browser printing untouched.
  */
 export function buildSafeLaserNativeHtml(
   html: string,
   sizeSpec: ElectronPrintSizeOption,
   minMarginMm: number = A4_CARRIER_SAFE_MARGIN_MM
 ): string {
-  const sizeRule =
-    typeof sizeSpec.pageSize === 'string'
-      ? `${sizeSpec.pageSize} portrait`
-      : `${sizeSpec.widthMm}mm ${sizeSpec.heightMm}mm`;
+  const isA6SmallBillOnSheet =
+    isA6SmallBill105Spec(sizeSpec) &&
+    /(?:id\s*=\s*"mandi-print-area"|data-print-target\s*=\s*"mandi-print-area")/i.test(html);
+
+  const sizeRule = isA6SmallBillOnSheet
+    ? `${A6_SMALL_BILL_WIDTH_MM}mm ${A6_SMALL_BILL_HEIGHT_MM}mm`
+    : typeof sizeSpec.pageSize === 'string'
+    ? `${sizeSpec.pageSize} portrait`
+    : `${sizeSpec.widthMm}mm ${sizeSpec.heightMm}mm`;
 
   // Extract the effective margin from the last @page block in the document so larger margins
   // (like A4 Long/Short ST 7mm 6mm 9mm 6mm) are preserved verbatim.
-  let baseMarginCss = `${minMarginMm}mm`;
-  const pageMatches = html.match(/@page\s*\{[^}]*margin\s*:\s*([^;}\n]+)/gi);
-  if (pageMatches && pageMatches.length > 0) {
-    const lastMatch = pageMatches[pageMatches.length - 1];
-    const m = lastMatch.match(/margin\s*:\s*([^;}\n]+)/i);
-    if (m && m[1]) {
-      baseMarginCss = parsePageMarginShorthandMm(m[1], minMarginMm);
+  let baseMarginCss = isA6SmallBillOnSheet
+    ? `${A6_SMALL_BILL_TOP_MARGIN_MM}mm ${A6_SMALL_BILL_SIDE_MARGIN_MM}mm ${A6_SMALL_BILL_BOTTOM_MARGIN_MM}mm ${A6_SMALL_BILL_SIDE_MARGIN_MM}mm`
+    : `${minMarginMm}mm`;
+  if (!isA6SmallBillOnSheet) {
+    const pageMatches = html.match(/@page\s*\{[^}]*margin\s*:\s*([^;}\n]+)/gi);
+    if (pageMatches && pageMatches.length > 0) {
+      const lastMatch = pageMatches[pageMatches.length - 1];
+      const m = lastMatch.match(/margin\s*:\s*([^;}\n]+)/i);
+      if (m && m[1]) {
+        baseMarginCss = parsePageMarginShorthandMm(m[1], minMarginMm);
+      }
     }
   }
 
   const billKind = detectBillKindFromPrintHtml(html);
   const billKindCss = buildBillKindLaserCss(billKind);
+
+  const a6SmallBillNativeCss = isA6SmallBillOnSheet
+    ? `
+      html body.has-print-mount[data-laser-safe-native="true"] #erp-isolated-print-mount,
+      body.has-print-mount #erp-isolated-print-mount,
+      #erp-isolated-print-mount {
+        box-sizing: border-box !important;
+        position: static !important;
+        left: auto !important;
+        right: auto !important;
+        top: 0 !important;
+        bottom: auto !important;
+        width: ${A6_SMALL_BILL_CONTENT_WIDTH_MM}mm !important;
+        max-width: ${A6_SMALL_BILL_CONTENT_WIDTH_MM}mm !important;
+        min-width: 0 !important;
+        margin: 0 auto !important;
+        margin-top: 0 !important;
+        margin-right: auto !important;
+        margin-bottom: 0 !important;
+        margin-left: auto !important;
+        padding: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        vertical-align: top !important;
+        overflow: visible !important;
+        zoom: 1 !important;
+        transform: none !important;
+        transform-origin: top center !important;
+        break-before: avoid !important;
+        page-break-before: avoid !important;
+      }
+      html body.has-print-mount[data-laser-safe-native="true"] #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"],
+      html body.has-print-mount[data-laser-safe-native="true"] #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-page,
+      html body.has-print-mount[data-laser-safe-native="true"] #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="cash"] .b7-bill-page,
+      html body.has-print-mount[data-laser-safe-native="true"] #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-bill"][data-sale-type="credit"] .b7-bill-page,
+      html body.has-print-mount[data-laser-safe-native="true"] #erp-isolated-print-mount #mandi-print-area[data-bill-kind="sale-proceed"] .b7-bill-page,
+      html body.has-print-mount[data-laser-safe-native="true"] #erp-isolated-print-mount #mandi-print-area.sale-proceed-print-canvas .b7-bill-page {
+        display: block !important;
+        position: static !important;
+        left: auto !important;
+        right: auto !important;
+        top: 0 !important;
+        bottom: auto !important;
+        box-sizing: border-box !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        margin-top: 0 !important;
+        margin-right: auto !important;
+        margin-bottom: 0 !important;
+        margin-left: auto !important;
+        padding: 0 !important;
+        padding-top: 0 !important;
+        padding-right: 0 !important;
+        padding-bottom: 0 !important;
+        padding-left: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        zoom: 1 !important;
+        transform: none !important;
+        transform-origin: top center !important;
+      }
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .print-business-header--bill {
+        padding-top: 1px !important;
+        margin-top: 0 !important;
+        overflow: visible !important;
+      }
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .print-business-header--bill .print-business-short-name {
+        padding-top: 1.5px !important;
+        line-height: 1.25 !important;
+        overflow: visible !important;
+      }
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .print-business-header--bill h1 {
+        overflow: visible !important;
+      }
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] .b7-bill-frame,
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] table.b7-bill-table,
+      #erp-isolated-print-mount #mandi-print-area[data-paper-size="b7"][data-compat-105="true"] table.b7-footer-summary-table {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+      }
+      #erp-isolated-print-mount .b7-bill-page:first-child {
+        break-before: avoid !important;
+        page-break-before: avoid !important;
+      }
+    `
+    : '';
 
   const safeCss = `
     @page {
@@ -837,15 +1062,19 @@ export function buildSafeLaserNativeHtml(
         margin-right: auto !important;
         margin-top: 0 !important;
       }
+      ${a6SmallBillNativeCss}
       ${billKindCss}
     }
   `;
 
   let out = html;
+  const a6DiagAttrs = isA6SmallBillOnSheet
+    ? ` data-a6-physical-paper-mm="${A6_SMALL_BILL_WIDTH_MM}x${A6_SMALL_BILL_HEIGHT_MM}" data-a6-content-width-mm="${A6_SMALL_BILL_CONTENT_WIDTH_MM}"`
+    : '';
   if (/<body\b/i.test(out)) {
     out = out.replace(
       /<body\b([^>]*)>/i,
-      `<body$1 data-laser-safe-native="true" data-laser-bill-kind="${billKind}" data-laser-safe-min-margin-mm="${minMarginMm}">`
+      `<body$1 data-laser-safe-native="true" data-laser-bill-kind="${billKind}" data-laser-safe-min-margin-mm="${minMarginMm}"${a6DiagAttrs}>`
     );
   }
   const styleTag = `<style id="electron-laser-safe-native-override">${safeCss}</style>`;

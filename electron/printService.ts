@@ -4,6 +4,7 @@ import {
   buildNativePrintOptions,
   buildSafeLaserNativeHtml,
   detectBillKindFromPrintHtml,
+  isA6SmallBill105Spec,
   isAllowedInternalNavigationUrl,
   isDriverSafeStandardPaperSize,
   isKnownA4LaserPrinter,
@@ -509,10 +510,18 @@ export class ElectronPrintService {
     const isStandardSize = isDriverSafeStandardPaperSize(sizeSpec);
     const needsCarrierOnLaser = requiresA4CarrierForLaserPrinter(sizeSpec);
     const billKind: DesktopPrintBillKind = detectBillKindFromPrintHtml(req.html);
+    const isA6SmallBill105 = isA6SmallBill105Spec(sizeSpec);
     const resolveNativeLaserMarginType = (
       laserDetected: boolean
     ): 'default' | 'none' | 'printableArea' => {
       if (!laserDetected) return sizeSpec.margins.marginType;
+      // A6-named Small Bill (105 × 148.5 mm): buildSafeLaserNativeHtml supplies the exact
+      // target margins (5mm top, 5.5mm sides, 4mm bottom -> 94mm centered width so both
+      // vertical border lines stay inside HP Laser 108 printable edges). Use 'none'
+      // so driver printableArea never stacks on top across Cash Sale, Credit Sale, or Sale Proceed.
+      if (isA6SmallBill105) {
+        return 'none';
+      }
       // Cash Sale & Credit Sale: anchor strictly inside hardware printable area so HP Laser 108
       // never clips the left outer border / No. column while remaining horizontally centered.
       if (billKind === 'cash-sale' || billKind === 'credit-sale') {
@@ -532,10 +541,9 @@ export class ElectronPrintService {
         !parentCtx.defaultIsThermalOrLabel && Boolean(parentCtx.a4LaserPrinterName);
       let detectedPrinterName: string | null =
         parentCtx.a4LaserPrinterName || parentCtx.defaultPrinterName;
-      // Only formats physically outside office laser media limits (e.g. Small Bill 88×125 mm,
-      // shorter than HP Laser 108's 127 mm minimum length) proactively switch to A4 carrier.
-      // B6 (125×176), Compact (140×210), Small Bill 105×148.5, A5, A4, and all statements print
-      // natively first—matching the working web app—and only fall back to A4 carrier if rejected.
+      // A6-named Small Bill (105 × 148.5 mm) prints natively at 100% scale with exact
+      // 100 mm centered width and 5 mm top clearance. Only the shorter 88 × 125 mm size
+      // (< 127 mm hardware minimum) proactively uses the A4 top-center carrier.
       let shouldUseA4Carrier = needsCarrierOnLaser && hasA4LaserPrinter;
 
       if (shouldUseA4Carrier) {
@@ -617,9 +625,9 @@ export class ElectronPrintService {
       };
 
       // Attempt 1:
-      // - Physically unsupported formats (e.g. Small Bill 88×125 mm) on A4 laser -> A4 carrier with safe 5 mm margin.
-      // - All supported formats (B7 105×148.5, B6, Compact, A5, A4, all 4 statements) -> native printing,
-      //   adding safe >=5 mm @page margins only when an A4 laser printer is detected so hairline borders never clip.
+      // - 88×125 mm (< 127 mm hardware limit) on A4 laser -> A4 carrier with safe 5 mm margin.
+      // - A6-named Small Bill (105×148.5 mm) -> native 105×148.5 mm, 100% font size, 100 mm centered width, 5 mm top margin.
+      // - All other supported formats -> native printing, untouched.
       let attempt = await executePrintAttempt({
         useA4Carrier: shouldUseA4Carrier,
         marginType: shouldUseA4Carrier
